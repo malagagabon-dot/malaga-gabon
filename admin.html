@@ -1836,6 +1836,13 @@
 <script src="reservations-admin.js"></script>
 <script src="guide.js?v=1792402174" defer></script>
 <script src="admin-sync.js?v=2" defer></script>
+<script type="module">
+import { auth, db, doc, getDoc, setDoc, serverTimestamp } from "./firebase-config.js";
+import { TYPES_BIEN, EQUIPEMENTS, COMMUNES } from "./malaga-reference.js";
+import { initZoomImport } from "./zoom-import.js?v=2";
+initZoomImport({ db, auth, doc, getDoc, setDoc, serverTimestamp, ref: { TYPES_BIEN, EQUIPEMENTS, COMMUNES } });
+</script>
+
 <script src="./nettoyage-annonces.js?v=1"></script>
 </body>
 </html>
