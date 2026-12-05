@@ -105,13 +105,14 @@
           <button type="button" class="nt-voir">👁️ Voir</button>
           ${g.supprimable ? '<button type="button" class="nt-del">🗑️ Supprimer ce groupe</button>' : ''}
         </div>
-        ${g.supprimable ? '' : '<div class="nt-keep">Groupe protégé : aucune suppression possible ici.</div>'}
+        ${g.supprimable ? '' : '<div class="nt-keep">Groupe protégé : pas de suppression en bloc. Ouvre « Voir » pour choisir les annonces à supprimer.</div>'}
         <div class="nt-liste" hidden></div></div>`).join('');
     out.querySelectorAll('.nt-row').forEach((row) => {
       const g = groupes[+row.dataset.i];
       row.querySelector('.nt-voir').onclick = () => {
         const box = row.querySelector('.nt-liste');
         box.hidden = !box.hidden;
+        if (g.id === 'proprietaires') { if (!box.hidden) voirSelection(g, box); return; }
         box.innerHTML = g.items.slice(0, 15).map((a) =>
           '<div>• ' + esc(a.titre || a.proprietaireNom || a.id) + (a.quartier ? ' — ' + esc(a.quartier) : '') +
           (a.prix ? ' — ' + Number(a.prix).toLocaleString('fr-FR') + ' FCFA' : '') + '</div>').join('') +
@@ -120,6 +121,52 @@
       const del = row.querySelector('.nt-del');
       if (del) del.onclick = () => supprimer(g);
     });
+  }
+
+  function voirSelection(g, box) {
+    const st = 'display:block;padding:6px 0;text-align:left;';
+    box.innerHTML = '<label style="' + st + '"><input type="checkbox" class="nt-tout"> <b>Tout sélectionner</b></label>' +
+      g.items.map((a, k) => '<label style="' + st + '"><input type="checkbox" class="nt-ck" data-k="' + k + '"> ' +
+        esc(a.titre || a.proprietaireNom || a.id) + (a.quartier ? ' — ' + esc(a.quartier) : '') +
+        (a.prix ? ' — ' + Number(a.prix).toLocaleString('fr-FR') + ' FCFA' : '') + '</label>').join('') +
+      '<button type="button" class="nt-del nt-delsel" disabled style="margin-top:8px">🗑️ Supprimer la sélection (0)</button>';
+    const cks = Array.from(box.querySelectorAll('.nt-ck'));
+    const tout = box.querySelector('.nt-tout');
+    const bt = box.querySelector('.nt-delsel');
+    const maj = () => {
+      const n = cks.filter((c) => c.checked).length;
+      bt.disabled = !n; bt.textContent = '🗑️ Supprimer la sélection (' + n + ')';
+      tout.checked = n === cks.length;
+    };
+    tout.onchange = () => { cks.forEach((c) => { c.checked = tout.checked; }); maj(); };
+    cks.forEach((c) => { c.onchange = maj; });
+    bt.onclick = () => supprimerSelection(g, cks.filter((c) => c.checked).map((c) => g.items[+c.dataset.k]));
+  }
+
+  async function supprimerSelection(g, sel) {
+    if (!sel.length) return;
+    const exemples = sel.slice(0, 5).map((a) => '• ' + (a.titre || a.proprietaireNom || a.id)).join('\n');
+    if (!confirm('Supprimer définitivement ' + sel.length + ' annonce(s) de vrais propriétaires ?\n\n' +
+      exemples + (sel.length > 5 ? '\n…' : '') + '\n\nCette action est irréversible.')) return;
+    if (sel.length === g.items.length) {
+      const rep = prompt('Tu vas supprimer TOUTES les annonces des vrais propriétaires (' + sel.length + '). Tape SUPPRIMER pour confirmer.');
+      if (rep !== 'SUPPRIMER') return;
+    }
+    const out = document.getElementById('ntOut');
+    out.insertAdjacentHTML('afterbegin', '<div class="nt-msg">⏳ Suppression…</div>');
+    try {
+      for (let i = 0; i < sel.length; i += 400) {
+        const batch = window.dbAdmin.batch();
+        sel.slice(i, i + 400).forEach((a) => batch.delete(window.dbAdmin.collection('annonces').doc(a.id)));
+        await batch.commit();
+      }
+      await analyser();
+      document.getElementById('ntOut').insertAdjacentHTML('afterbegin',
+        '<div class="nt-msg">✅ ' + sel.length + ' annonce(s) supprimée(s).</div>');
+    } catch (e) {
+      console.error(e);
+      out.insertAdjacentHTML('afterbegin', '<div class="nt-msg">❌ ' + esc(e.message) + '</div>');
+    }
   }
 
   async function supprimer(g) {
