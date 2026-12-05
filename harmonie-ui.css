@@ -1,0 +1,30 @@
+/* Harmonisation : contraste, gras, contours, tuiles de services alignées */
+body:not(.theme-sombre) .hero h1.titre-lux { filter: drop-shadow(0 0 5px rgba(255,255,255,.95)) drop-shadow(0 0 2px rgba(255,255,255,.95)); }
+body:not(.theme-sombre) #liste-annonces { display: inline-block; background: rgba(255,255,255,.92); padding: 3px 12px; border-radius: 12px; }
+
+/* Tuiles de services : même gabarit */
+body .select-hotels-motels, body .btn-catalogues, body .btn-pres-de-moi, body .fa-header {
+  box-sizing: border-box !important; width: 100% !important; height: 52px !important; min-height: 52px !important;
+  border: 2px solid rgba(0,0,0,.45) !important; border-radius: 14px !important;
+  font-family: inherit !important; font-size: 15px !important; font-weight: 800 !important;
+  box-shadow: 0 3px 8px rgba(0,0,0,.28) !important; margin-top: 0 !important; margin-bottom: 0 !important;
+}
+body .btn-catalogues, body .btn-pres-de-moi { display: flex !important; align-items: center !important; justify-content: center !important; }
+body .select-hotels-motels { text-align: center; text-align-last: center; }
+body .fa-header { align-items: center !important; }
+body .fa-header h3 { font-family: inherit !important; font-size: 15px !important; font-weight: 800 !important; margin: 0 !important; }
+body .hotels-motels-bar, body .pres-de-moi-bar { margin-top: 10px !important; margin-bottom: 0 !important; }
+body .filters-bar:has(> .btn-catalogues) { margin-top: 10px !important; margin-bottom: 0 !important; }
+body .filtres-avances-panel { margin-top: 10px !important; }
+
+/* Filtres, décomptes, légende, recherche : contours visibles + gras */
+body .filters-bar select, body .filters-bar input { border-width: 2px !important; font-weight: 700 !important; }
+body .stat-dispo, body .stat-zone, body .stat-public { border-width: 2px !important; }
+body .stat-label { font-weight: 700 !important; color: var(--texte-secondaire) !important; }
+body #legendePrix { border: 2px solid rgba(0,0,0,.30); }
+body .hero input { border: 2px solid var(--vert-fonce) !important; font-weight: 600 !important; }
+
+/* Cartes d'annonces : un seul contour, titres en gras */
+body:not(.theme-sombre) .carte-annonce.carte-annonce { border: 2px solid var(--vert-fonce) !important; font-weight: 600; }
+body.theme-sombre .carte-annonce.carte-annonce { border: 2px solid rgba(255,255,255,.35) !important; }
+body .carte-annonce h2, body .carte-annonce h3, body .carte-annonce h4 { font-weight: 800 !important; }
