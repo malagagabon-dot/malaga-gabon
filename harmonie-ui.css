@@ -28,3 +28,12 @@ body .hero input { border: 2px solid var(--vert-fonce) !important; font-weight: 
 body:not(.theme-sombre) .carte-annonce.carte-annonce { border: 2px solid var(--vert-fonce) !important; font-weight: 600; }
 body.theme-sombre .carte-annonce.carte-annonce { border: 2px solid rgba(255,255,255,.35) !important; }
 body .carte-annonce h2, body .carte-annonce h3, body .carte-annonce h4 { font-weight: 800 !important; }
+
+/* PASSE 2 : tuiles de rôle, compteur, modes d'affichage */
+body .home-role-carte { border: 2px solid rgba(0,0,0,.45) !important; box-shadow: 0 3px 8px rgba(0,0,0,.28) !important; }
+body .home-role-carte .titre { font-weight: 800 !important; text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+body .home-role-carte .desc { color: #fff !important; opacity: 1 !important; font-weight: 700 !important; text-shadow: 0 1px 3px rgba(0,0,0,.65); }
+body:not(.theme-sombre) #count-annonces { background: rgba(255,255,255,.92); color: #1A2332 !important; font-weight: 700; padding: 3px 10px; border-radius: 12px; }
+body .vue-modes button { border: 2px solid rgba(0,0,0,.35) !important; font-weight: 700 !important; }
+body .vue-modes .vm-label { font-weight: 700 !important; }
+body.theme-sombre .vue-modes button { border-color: rgba(255,255,255,.35) !important; }
