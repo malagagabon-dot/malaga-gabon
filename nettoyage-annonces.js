@@ -1,0 +1,148 @@
+/* ============================================================
+   MALAGA — Répartition et nettoyage des annonces (panneau admin)
+   - Compte les annonces par ORIGINE (démo, OpenStreetMap, import…,
+     propriétaires réels, origine inconnue).
+   - Permet de supprimer un groupe à la fois, après aperçu.
+   - Les annonces publiées par de vrais propriétaires sont protégées
+     (aucun bouton de suppression sur ce groupe).
+   - Masque les boutons de génération de démos.
+   Script classique : à charger APRÈS admin.js. Utilise window.dbAdmin.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- 1. Classement (fonction pure) ---------- */
+  function groupeDe(a) {
+    if (a.demo === true) return { id: 'demo', label: '🧪 Fausses annonces (démos)', supprimable: true };
+    if (a.source === 'osm') return { id: 'osm', label: '🗺️ Importées depuis OpenStreetMap', supprimable: true };
+    if (a.source === 'zoomhebdo') return { id: 'zoomhebdo', label: '📰 Import Zoom Hebdo (test)', supprimable: true };
+    if (a.source) return { id: 'src:' + a.source, label: '📥 Importées — source « ' + a.source + ' »', supprimable: true };
+    if (a.proprietaireId) return { id: 'proprietaires', label: '✅ Publiées par de vrais propriétaires', supprimable: false };
+    return { id: 'inconnue', label: '❓ Origine inconnue (ni propriétaire, ni source)', supprimable: true };
+  }
+
+  function regrouper(liste) {
+    const groupes = new Map();
+    liste.forEach((a) => {
+      const g = groupeDe(a);
+      if (!groupes.has(g.id)) groupes.set(g.id, { ...g, items: [] });
+      groupes.get(g.id).items.push(a);
+    });
+    // protégé en dernier, le reste par taille décroissante
+    return [...groupes.values()].sort((x, y) =>
+      (x.supprimable === y.supprimable ? y.items.length - x.items.length : x.supprimable ? -1 : 1));
+  }
+
+  if (typeof module !== 'undefined') module.exports = { groupeDe, regrouper };
+  if (typeof document === 'undefined') return;
+
+  /* ---------- 2. Interface ---------- */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  const CSS = `
+  #nettoyageCard{background:var(--card,#fff);border:1px solid rgba(0,158,96,.35);border-radius:16px;padding:14px;margin:12px 0;box-sizing:border-box}
+  #nettoyageCard h3{margin:0 0 4px;color:#009E60;font-size:18px}
+  #nettoyageCard .nt-sub{font-size:13px;opacity:.8;margin-bottom:10px}
+  #nettoyageCard .nt-btn{display:block;width:100%;box-sizing:border-box;padding:12px;border:0;border-radius:12px;background:#009E60;color:#fff;font:700 15px inherit;font-family:inherit;cursor:pointer}
+  #nettoyageCard .nt-btn[disabled]{opacity:.5}
+  #nettoyageCard .nt-row{border-top:1px solid rgba(0,158,96,.2);padding:10px 0}
+  #nettoyageCard .nt-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700}
+  #nettoyageCard .nt-n{background:#009E60;color:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+  #nettoyageCard .nt-act{display:flex;gap:8px;margin-top:8px}
+  #nettoyageCard .nt-act button{flex:1;padding:9px;border-radius:10px;font:600 13px inherit;font-family:inherit;cursor:pointer;background:transparent;border:1px solid #009E60;color:#009E60}
+  #nettoyageCard .nt-act .nt-del{border-color:#d93025;color:#d93025}
+  #nettoyageCard .nt-liste{font-size:12.5px;margin-top:8px;opacity:.9}
+  #nettoyageCard .nt-liste div{padding:2px 0}
+  #nettoyageCard .nt-keep{font-size:12.5px;margin-top:6px;opacity:.8}
+  #nettoyageCard .nt-msg{margin-top:8px;font-size:13.5px}`;
+
+  let derniers = [];
+
+  function monter() {
+    if (document.getElementById('nettoyageCard')) return;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+    // 3 boutons de génération de démos masqués (la suppression passe par ce panneau)
+    document.querySelectorAll(
+      '[onclick*="supprimerAnnoncesDemo"],[onclick*="semerAnnoncesDemo"],[onclick*="semerAnnoncesHotelsDemo"]'
+    ).forEach((b) => { b.style.display = 'none'; });
+
+    const card = document.createElement('div');
+    card.id = 'nettoyageCard';
+    card.innerHTML = `<h3>🧹 Répartition des annonces</h3>
+      <div class="nt-sub">Vois d'où viennent tes annonces et supprime uniquement les groupes que tu ne reconnais pas.</div>
+      <button class="nt-btn" id="ntAnalyser" type="button">🔍 Analyser mes annonces</button>
+      <div id="ntOut"></div>`;
+    const ancre = document.querySelector('[onclick*="semerAnnoncesDemo"],[onclick*="ouvrirModalImportOSM"]');
+    if (ancre && ancre.parentNode) ancre.parentNode.insertBefore(card, ancre.parentNode.firstChild);
+    else document.body.appendChild(card);
+    card.querySelector('#ntAnalyser').addEventListener('click', analyser);
+  }
+
+  async function analyser() {
+    const out = document.getElementById('ntOut');
+    const btn = document.getElementById('ntAnalyser');
+    if (!window.dbAdmin) { out.innerHTML = '<div class="nt-msg">❌ Base non prête, recharge la page.</div>'; return; }
+    btn.disabled = true; out.innerHTML = '<div class="nt-msg">⏳ Lecture des annonces…</div>';
+    try {
+      const snap = await window.dbAdmin.collection('annonces').get();
+      derniers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      afficher();
+    } catch (e) {
+      console.error(e);
+      out.innerHTML = '<div class="nt-msg">❌ ' + esc(e.message) + '</div>';
+    }
+    btn.disabled = false;
+  }
+
+  function afficher() {
+    const out = document.getElementById('ntOut');
+    const groupes = regrouper(derniers);
+    out.innerHTML = `<div class="nt-msg"><b>${derniers.length}</b> annonce(s) au total.</div>` +
+      groupes.map((g, i) => `<div class="nt-row" data-i="${i}">
+        <div class="nt-head"><span>${esc(g.label)}</span><span class="nt-n">${g.items.length}</span></div>
+        <div class="nt-act">
+          <button type="button" class="nt-voir">👁️ Voir</button>
+          ${g.supprimable ? '<button type="button" class="nt-del">🗑️ Supprimer ce groupe</button>' : ''}
+        </div>
+        ${g.supprimable ? '' : '<div class="nt-keep">Groupe protégé : aucune suppression possible ici.</div>'}
+        <div class="nt-liste" hidden></div></div>`).join('');
+    out.querySelectorAll('.nt-row').forEach((row) => {
+      const g = groupes[+row.dataset.i];
+      row.querySelector('.nt-voir').onclick = () => {
+        const box = row.querySelector('.nt-liste');
+        box.hidden = !box.hidden;
+        box.innerHTML = g.items.slice(0, 15).map((a) =>
+          '<div>• ' + esc(a.titre || a.proprietaireNom || a.id) + (a.quartier ? ' — ' + esc(a.quartier) : '') +
+          (a.prix ? ' — ' + Number(a.prix).toLocaleString('fr-FR') + ' FCFA' : '') + '</div>').join('') +
+          (g.items.length > 15 ? '<div>… et ' + (g.items.length - 15) + ' autres</div>' : '');
+      };
+      const del = row.querySelector('.nt-del');
+      if (del) del.onclick = () => supprimer(g);
+    });
+  }
+
+  async function supprimer(g) {
+    const exemples = g.items.slice(0, 5).map((a) => '• ' + (a.titre || a.proprietaireNom || a.id)).join('\n');
+    if (!confirm('Supprimer définitivement ' + g.items.length + ' annonce(s) du groupe\n« ' + g.label + ' » ?\n\n' +
+      exemples + (g.items.length > 5 ? '\n…' : '') + '\n\nCette action est irréversible.')) return;
+    const out = document.getElementById('ntOut');
+    out.insertAdjacentHTML('afterbegin', '<div class="nt-msg">⏳ Suppression…</div>');
+    try {
+      for (let i = 0; i < g.items.length; i += 400) {
+        const batch = window.dbAdmin.batch();
+        g.items.slice(i, i + 400).forEach((a) => batch.delete(window.dbAdmin.collection('annonces').doc(a.id)));
+        await batch.commit();
+      }
+      await analyser();
+      document.getElementById('ntOut').insertAdjacentHTML('afterbegin',
+        '<div class="nt-msg">✅ ' + g.items.length + ' annonce(s) supprimée(s).</div>');
+    } catch (e) {
+      console.error(e);
+      out.insertAdjacentHTML('afterbegin', '<div class="nt-msg">❌ ' + esc(e.message) + '</div>');
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', monter);
+  else monter();
+})();
