@@ -8,6 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=20260822e">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="tel-gabon.js"></script>
 </head>
 <body>
 
@@ -655,7 +656,7 @@
           proprietaireRaisonSociale: profil?.raisonSociale || "",
           proprietaireLogoUrl: profil?.logoUrl || "",
           proprietaireStatutEntreprise: profil?.statutEntreprise || "",
-          whatsapp: document.getElementById("whatsapp").value.trim(),
+          whatsapp: window.normaliserTelGabon(document.getElementById("whatsapp").value),
           titre: document.getElementById("titre").value.trim(),
           type: typeChoisi,
           prix: Number(document.getElementById("prix").value),
@@ -711,7 +712,7 @@
           commune: document.getElementById("commune").value,
           quartier: document.getElementById("quartier").value.trim(),
           proprietaire: profil?.nom || "",
-          tel: document.getElementById("whatsapp").value.trim()
+          tel: window.normaliserTelGabon(document.getElementById("whatsapp").value)
         });
 
         document.getElementById("formAnnonce").style.display = "none";

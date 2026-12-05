@@ -8,9 +8,10 @@ var ROLES=[
 "Voir la carte et les annonces sans compte.",
 "Filtrer par commune, arrondissement, type, budget, prix exact ou type d'annonceur (agence, société, particulier).",
 "Voir les logements les plus proches avec « Près de chez moi ».",
-"Garder mes annonces préférées en ❤️ Favoris.",
+"Garder mes annonces préférées en ❤️ Favoris (gardés sur cet appareil).",
 "Contacter le propriétaire par appel ou WhatsApp.",
-"Réserver une visite gratuite.",
+"Demander une visite gratuite (connexion requise).",
+"Suivre mes demandes dans mon profil.",
 "Signaler une annonce suspecte."]},
 {t:"⚠️ Ce que je dois faire",p:[
 "Donner une date et une heure de visite réelles.",
@@ -20,23 +21,24 @@ var ROLES=[
 "Accueil : choisissez vos filtres puis regardez la carte ou la liste.",
 "Touchez une annonce : photos pièce par pièce, prix, détails.",
 "Touchez ❤️ pour la garder.",
-"Touchez « Réserver une visite », choisissez la date et l'heure, puis envoyez par WhatsApp.",
-"Menu ☰ → « Signaler un problème » en cas de doute."]},
+"Touchez « Réserver une visite » (connexion requise), choisissez la date et l'heure, puis envoyez : WhatsApp s'ouvre pour prévenir le propriétaire.",
+"Suivez la réponse dans votre profil : En attente, Programmées, Refusées, Expirées.",
+"Touchez 🚩 Signaler sur la fiche, ou Menu ☰ → « Signaler un problème » en cas de doute."]},
 {t:"⭐ Points importants",p:[
 "Ne payez jamais avant d'avoir visité le logement.",
 "Vérifiez le bien sur place avant de vous engager.",
-"Les prix sont en FCFA par mois."]}]},
+"Les prix sont en FCFA : par mois pour un logement, par nuit pour une chambre d'hôtel."]}]},
 {id:"prop",label:"🏠 Propriétaire",intro:"Je publie et je gère mes logements (particulier, agence, société ou hôtelier).",secs:[
 {t:"✅ Ce que je peux faire",p:[
 "Publier des annonces de logements ou de services hôteliers.",
 "Ajouter des photos par pièce : façade, salon, chambre, cuisine, douche, terrasse.",
 "Choisir les moyens de paiement que j'accepte.",
 "Modifier, masquer ou supprimer mes annonces.",
-"Recevoir les demandes de visite sur WhatsApp."]},
+"Recevoir les demandes de visite par notification et sur WhatsApp."]},
 {t:"⚠️ Ce que je dois faire",p:[
 "Donner des informations exactes : prix, zone, caractéristiques.",
 "Publier de vraies photos de mon bien.",
-"Indiquer un numéro WhatsApp valide.",
+"Indiquer un numéro WhatsApp valide (le +241 est ajouté automatiquement).",
 "Répondre vite aux demandes de visite.",
 "Masquer l'annonce dès que le bien est loué."]},
 {t:"🔧 Comment faire",p:[
@@ -44,7 +46,7 @@ var ROLES=[
 "Touchez ➕ puis remplissez le formulaire de publication.",
 "Ajoutez les photos de chaque pièce puis publiez.",
 "Suivez vos annonces dans « Gérer mes annonces ».",
-"À chaque demande de visite, ouvrez le lien WhatsApp reçu pour accepter ou refuser.",
+"À chaque demande de visite, ouvrez le lien reçu (notification ou WhatsApp) pour accepter ou refuser depuis votre profil.",
 "Avec ce lien, vous pouvez aussi masquer l'annonce temporairement ou la supprimer."]},
 {t:"⭐ Points importants",p:[
 "Des photos réelles et un bon prix attirent plus de visites.",
@@ -76,15 +78,36 @@ var modal,body,tabs;
 function render(id){
 var r=ROLES.filter(function(x){return x.id===id})[0]||ROLES[0];
 tabs.innerHTML=ROLES.map(function(x){return "<button class='mg-g-tab"+(x.id===r.id?" on":"")+"' data-r='"+x.id+"'>"+x.label+"</button>"}).join("");
-body.innerHTML="<p class='mg-g-intro'>"+r.intro+"</p>"+r.secs.map(function(s){return "<h4>"+s.t+"</h4><ol>"+s.p.map(function(x){return "<li>"+x+"</li>"}).join("")+"</ol>"}).join("");
+body.innerHTML="<p class='mg-g-intro'>"+r.intro+"</p>"+parBtn(r.id)+r.secs.map(function(s){return "<h4>"+s.t+"</h4><ol>"+s.p.map(function(x){return "<li>"+x+"</li>"}).join("")+"</ol>"}).join("");
 modal.querySelector(".mg-g-card").scrollTop=0;}
+var PARC={
+cher:{bouton:"🗺️ Voir le parcours chercheur",titre:"Parcours du chercheur",st:[
+["1","Chercher","Filtres, « Près de chez moi », carte ou liste. Sans compte.","g","↓"],
+["2","Ouvrir une annonce","Photos, prix, détails. ❤️ pour garder, 🚩 pour signaler.","g","↓"],
+["fork","Contacter, au choix"],
+["A","Appel ou WhatsApp","Sans compte. Vous échangez directement. Pas de suivi dans le profil.","t","ou"],
+["B","Réserver une visite","Connexion requise. Date et heure, puis envoi : WhatsApp prévient le propriétaire.","t","↓"],
+["3","Réponse du propriétaire","Il accepte ou refuse depuis son profil.","p","↓"],
+["4","Suivi dans le profil","Onglets : En attente, Programmées, Refusées, Expirées.","p","↓"],
+["5","Visite sur place","Ne payez jamais avant d'avoir visité le logement.","g",""]]},
+prop:{bouton:"🗺️ Voir en tant que propriétaire",titre:"Parcours du propriétaire",st:[
+["1","Créer un compte","Choisissez le rôle « Propriétaire ».","g","↓"],
+["2","Publier une annonce","Touchez ➕. Prix, zone, caractéristiques, numéro WhatsApp, photos par pièce, paiements acceptés.","t","↓"],
+["3","Annonce visible","Les chercheurs la trouvent par filtres, carte ou « Près de chez moi ».","t","↓"],
+["4","Demande de visite reçue","Notification, puis message WhatsApp avec un lien vers la demande.","p","↓"],
+["5","Répondre","Depuis votre profil : accepter (Programmée) ou refuser.","p","↓"],
+["6","Gérer mes annonces","Modifier, masquer ou supprimer. Masquez dès que le bien est loué.","g",""]]}};
+function parBtn(id){return PARC[id]?"<button class='mg-g-par' data-par='"+id+"'>"+PARC[id].bouton+"</button>":"";}
+function parHTML(id){var P=PARC[id];return "<button class='mg-g-back' data-back='"+id+"'>← Retour</button><h4>"+P.titre+"</h4>"+P.st.map(function(x){if(x[0]==="fork")return "<div class='mg-g-fork'>"+x[1]+"</div>";return "<div class='mg-g-step mg-c-"+x[3]+"'><span class='mg-g-n'>"+x[0]+"</span><div><b>"+x[1]+"</b><small>"+x[2]+"</small></div></div>"+(x[4]?"<div class='mg-g-arr'>"+x[4]+"</div>":"");}).join("");}
+function showPar(id){body.innerHTML=parHTML(id);modal.querySelector(".mg-g-card").scrollTop=0;}
+var st2=document.createElement("style");st2.textContent=".mg-g-par{display:block;width:100%;margin:10px 0;padding:11px;border:0;border-radius:12px;background:#10b981;color:#fff;font-weight:700;font-size:15px}.mg-g-back{background:none;border:0;color:#6ee7b7;font-size:15px;padding:4px 0;margin-bottom:6px}.mg-g-step{display:flex;gap:10px;align-items:flex-start;padding:11px;border-radius:12px;border:1px solid}.mg-c-g{background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.5)}.mg-c-t{background:rgba(16,185,129,.16);border-color:#10b981}.mg-c-p{background:rgba(129,140,248,.18);border-color:#818cf8}.mg-g-n{flex:none;min-width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}.mg-g-step b{display:block;font-size:15px}.mg-g-step small{display:block;font-size:13px;opacity:.85;margin-top:2px;line-height:1.4}.mg-g-arr{text-align:center;opacity:.7;padding:3px 0;font-size:14px}.mg-g-fork{margin:10px 0 6px;font-weight:700;color:#fcd34d;font-size:14px}";document.head.appendChild(st2);
 function openGuide(){
 if(!modal){modal=document.createElement("div");modal.className="mg-g-modal";
 modal.innerHTML="<div class='mg-g-card'><button class='mg-g-x' aria-label='Fermer'>✕</button><h3>❓ Comment ça marche</h3><div class='mg-g-tabs'></div><div class='mg-g-body'></div></div>";
 tabs=modal.querySelector(".mg-g-tabs");body=modal.querySelector(".mg-g-body");
 modal.addEventListener("click",function(e){var t=e.target;
 if(t===modal||t.className==="mg-g-x")modal.classList.remove("on");
-else if(t.getAttribute&&t.getAttribute("data-r"))render(t.getAttribute("data-r"));});
+else if(t.getAttribute&&t.getAttribute("data-r"))render(t.getAttribute("data-r"));else if(t.getAttribute&&t.getAttribute("data-par"))showPar(t.getAttribute("data-par"));else if(t.getAttribute&&t.getAttribute("data-back"))render(t.getAttribute("data-back"));});
 document.body.appendChild(modal);}
 render(isAdmin?"admin":"cher");modal.classList.add("on");}
 function addMenu(){

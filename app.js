@@ -1299,7 +1299,7 @@ function afficherDetail(a) {
   // s'affiche elle aussi en plein écran du téléphone, au-dessus de la carte
   // (voir règles CSS #detailModal.ouverte / .modal-plein-ecran).
   modal.classList.toggle("modal-plein-ecran", carteEnPleinEcran);
-  const numeroWhatsApp = (a.whatsapp || a.tel || "").replace(/[^\d]/g, "");
+  const numeroWhatsApp = normaliserTelGabon(a.whatsapp || a.tel);
   const texteWhatsAppContact = encodeURIComponent(
     `Bonjour${a.proprietaireNom ? " " + a.proprietaireNom : ""}, je suis intéressé(e) par votre annonce "${a.titre}" (${formatPrixAnnonce(a)}) sur MALAGA. Pouvez-vous me préciser les modalités de paiement du loyer ?`
   );
@@ -1405,6 +1405,7 @@ function afficherDetail(a) {
           ${numeroWhatsApp ? `<a href="https://wa.me/${numeroWhatsApp}?text=${texteWhatsAppContact}" target="_blank" class="btn btn-vert">💬 WhatsApp</a>` : ""}
           ${a.proprietaireTel ? `<a href="tel:${escapeHTML(a.proprietaireTel)}" class="btn btn-bleu">📞 Appeler</a>` : ""}
           ${a.proprietaireEmail ? `<a href="mailto:${escapeHTML(a.proprietaireEmail)}" class="btn btn-outline">✉️ Email</a>` : ""}
+          <button type="button" class="btn btn-outline" onclick="window.ouvrirSignalementAnnonce && window.ouvrirSignalementAnnonce('${escapeHTML(String(a.id))}', ${escapeHTML(JSON.stringify(a.titre || ""))})">🚩 Signaler</button>
         </div>
       </div>
     </div>
@@ -1554,7 +1555,7 @@ function ouvrirModalReservation(a) {
   modal.dataset.annoncePrix = a.prix ?? "";
   modal.dataset.proprietaireId = a.proprietaireId || "";
   modal.dataset.proprietaireNom = a.proprietaireNom || "";
-  modal.dataset.proprietaireWhatsapp = (a.whatsapp || a.tel || "").replace(/[^\d]/g, "");
+  modal.dataset.proprietaireWhatsapp = normaliserTelGabon(a.whatsapp || a.tel);
   modal.dataset.estHotel = estHotel ? "1" : "";
 }
 
@@ -1752,3 +1753,6 @@ function construireCatalogues() {
 
 
 
+
+
+function normaliserTelGabon(t){let n=String(t||"").replace(/[^\d]/g,"");if(!n)return "";if(n.startsWith("00"))n=n.slice(2);if(n.startsWith("241"))return n;if(n.startsWith("0"))return "241"+n.replace(/^0+/,"");if(n.length<=8)return "241"+n;return n;}
