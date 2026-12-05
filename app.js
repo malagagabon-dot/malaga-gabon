@@ -699,9 +699,9 @@ function palierPrix(prix) {
 
 // Zoom à partir duquel une bulle isolée (donc plus lisible, zone type "quartier")
 // affiche en plus le nom de l'établissement à côté du rond coloré.
-const ZOOM_NOM_ETABLISSEMENT = 17;
+const ZOOM_NOM_ETABLISSEMENT = 16;
 
-function iconMarqueur(annonce, zoomActuel) {
+function iconMarqueur(annonce, zoomActuel, force) {
   const disponible = annonce.statut === "disponible";
   // La bulle affiche désormais l'abréviation de la catégorie de l'annonce
   // (H, M, Au, AP...) au lieu du prix, dans la couleur stable de son type
@@ -718,10 +718,19 @@ function iconMarqueur(annonce, zoomActuel) {
   // sinon le titre de l'annonce), accrochée au bord du rond en position
   // absolute — le point d'ancrage du marqueur sur la carte ne bouge donc pas.
   let etiquette = "";
-  if (zoom >= ZOOM_NOM_ETABLISSEMENT) {
+  if (zoom >= ZOOM_NOM_ETABLISSEMENT || force) {
     const nomBrut = (annonce.nomEtablissement || annonce.titre || "").replace(/\s*—\s*à compléter$/i, "");
-    if (nomBrut) {
-      etiquette = `<div style="position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:5px;max-width:170px;background:#fff;color:#1a1a1a;font-size:11.5px;font-weight:700;line-height:1.25;padding:3px 9px;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(nomBrut)}</div>`;
+    let desc = String(annonce.description || "").replace(/Annonce reprise du journal Zoom Hebdo[^\n]*/i, "").replace(/\s+/g, " ").trim();
+    if (desc.length > 70) desc = desc.slice(0, 67).trim() + "…";
+    let prixTxt = "";
+    try { prixTxt = formatPrixAnnonce(annonce) || ""; } catch (e) { prixTxt = ""; }
+    const ligne2 = [annonce.type, desc].filter(Boolean).join(" · ");
+    if (nomBrut || prixTxt) {
+      etiquette = `<div style="position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:6px;width:max-content;max-width:190px;background:#fff;color:#000;padding:4px 9px;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.4);line-height:1.25;white-space:normal;text-align:left;">`
+        + (prixTxt ? `<div style="font-size:12.5px;font-weight:800;">${prixTxt}</div>` : "")
+        + (nomBrut ? `<div style="font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(nomBrut)}</div>` : "")
+        + (ligne2 ? `<div style="font-size:10.5px;font-weight:600;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHTML(ligne2)}</div>` : "")
+        + `</div>`;
     }
   }
 
@@ -740,7 +749,7 @@ function iconMarqueur(annonce, zoomActuel) {
 function rafraichirIconesSelonZoom() {
   const zoom = map.getZoom();
   Object.values(markersParId).forEach(marker => {
-    if (marker._annonce) marker.setIcon(iconMarqueur(marker._annonce, zoom));
+    if (marker._annonce) marker.setIcon(iconMarqueur(marker._annonce, zoom, marker._etiq));
   });
 }
 
@@ -1191,7 +1200,7 @@ function rendreMarqueurs(liste) {
         <div style="font-size:11px;color:#888;">📍 ${escapeHTML(a.quartier || "")} — ${escapeHTML(a.arrondissement || "")}, ${escapeHTML(a.commune || "")}</div>
       </div>
     `);
-    marker.on("click", () => afficherDetail(a));
+    marker.on("click", () => { marker._etiq = true; marker.setZIndexOffset(1000); marker.setIcon(iconMarqueur(a, map.getZoom(), true)); afficherDetail(a); });
     markersParId[a.id] = marker;
     bounds.push([a.lat, a.lng]);
   });
