@@ -699,7 +699,7 @@ function palierPrix(prix) {
 
 // Zoom à partir duquel une bulle isolée (donc plus lisible, zone type "quartier")
 // affiche en plus le nom de l'établissement à côté du rond coloré.
-const ZOOM_NOM_ETABLISSEMENT = 16;
+const ZOOM_NOM_ETABLISSEMENT = 17;
 
 function iconMarqueur(annonce, zoomActuel, force) {
   const disponible = annonce.statut === "disponible";
