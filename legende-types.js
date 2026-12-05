@@ -6,7 +6,7 @@ const lp = document.getElementById("legendePrix");
 /* Légende au-dessus de la carte : carte blanche sur 2 colonnes, mêmes types, lettres et couleurs que les bulles */
 if (lp && carte && carte.parentNode && carte.parentNode.parentNode) {
   lp.textContent = "";
-  lp.style.cssText = "background:rgba(255,255,255,.96);color:#1a1a1a;border-radius:10px;padding:10px;margin:10px 14px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px;";
+  lp.style.cssText = "background:rgba(255,255,255,.96);color:#000;font-weight:800;border-radius:10px;padding:10px;margin:10px 14px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px;";
   const pastille = (texte, couleur, nom) => {
     const s = document.createElement("div");
     s.style.cssText = "display:flex;align-items:center;gap:6px;";
@@ -15,7 +15,7 @@ if (lp && carte && carte.parentNode && carte.parentNode.parentNode) {
     b.style.cssText = "flex:none;min-width:26px;padding:2px 7px;border-radius:12px;color:#fff;font-size:11.5px;font-weight:800;text-align:center;line-height:1.3;background:" + couleur + ";";
     const t = document.createElement("span");
     t.textContent = nom;
-    t.style.lineHeight = "1.2";
+    t.style.cssText = "line-height:1.2;color:#000;font-weight:800;font-size:13.5px;";
     s.appendChild(b); s.appendChild(t);
     return s;
   };
