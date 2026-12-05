@@ -5,6 +5,8 @@
    avec le lien source, sans doublons.
    ============================================================ */
 
+import { QUARTIERS } from "./malaga-reference.js";
+
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
 const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const DEFAULT_PARUTION = 'https://www.zoomhebdo.com/parution/663';
@@ -44,9 +46,43 @@ function resolveEquip(tags, ref) {
   return out;
 }
 
+/* ---------- 1b. LOCALISATION (division administrative réelle du site : malaga-reference.js) ---------- */
+const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const COMMUNE_INDICES = [['alenakiri', 'Owendo'], ['owendo', 'Owendo'], ['angondje', 'Akanda'], ['akanda', 'Akanda']];
+
+/* Cherche le quartier de l'annonce dans la liste du site ; l'arrondissement n'est renseigné que s'il est certain
+   (un quartier présent dans plusieurs arrondissements, comme Nzeng-Ayong, reste sans arrondissement). */
+export function localiser(a) {
+  const txt = ' ' + norm((a.quartier || '') + ' ' + (a.titre || '')) + ' ';
+  const hits = [];
+  Object.entries(QUARTIERS || {}).forEach(([cle, liste]) => {
+    const [commune, arr] = cle.split('|');
+    (liste || []).forEach((q) => { const n = norm(q); if (n.length >= 4 && txt.includes(' ' + n + ' ')) hits.push({ commune, arr, q, n: n.length }); });
+  });
+  if (hits.length) {
+    const best = Math.max(...hits.map((h) => h.n));
+    const top = hits.filter((h) => h.n === best);
+    const cles = new Set(top.map((h) => h.commune + '|' + h.arr));
+    const communes = new Set(top.map((h) => h.commune));
+    return { commune: communes.size === 1 ? top[0].commune : 'Libreville', arrondissement: cles.size === 1 ? top[0].arr : '', quartier: top[0].q };
+  }
+  const ind = COMMUNE_INDICES.find(([k]) => txt.includes(' ' + k + ' '));
+  return { commune: ind ? ind[1] : 'Libreville', arrondissement: '', quartier: a.quartier || '' };
+}
+
+/* Répare un titre déjà enregistré (« Lala- L A à Droite », « A U PK11 »…) */
+export function reparerTitre(t) {
+  let x = String(t || '');
+  x = x.replace(/(?:^| )(?:[A-Za-z] )+[A-Za-z](?= |$)/g, (m) => m.replace(/(?<=\S) (?=\S)/g, ''));
+  x = x.replace(/(\p{L}{2,})-\s(\p{L}{2,})/gu, (_, p, q) => p + q.toLowerCase());
+  x = x.replace(/Nzeng Ay\s?Ong/g, 'Nzeng Ayong').replace(/\bAU (PK\d+)/g, 'au $1');
+  return x.replace(/\s+/g, ' ').trim();
+}
+
 /* Document Firestore : mêmes champs que publier.html */
 export function mapDoc(a, ctx) {
   const resid = a.type !== 'terrain' && a.type !== 'local';
+  const loc = localiser(a);
   const owner = ctx.owner || {};
   const note = `Annonce reprise du journal Zoom Hebdo n°${ctx.meta.numero || '?'}${ctx.meta.date ? ' du ' + ctx.meta.date : ''}.`;
   return {
@@ -63,9 +99,9 @@ export function mapDoc(a, ctx) {
     type: resolveType(a.type, ctx.ref),
     prix: a.prix,
     description: [a.description, a.conditions && !/Modalités/i.test(a.description) ? 'Modalités : ' + a.conditions : '', note].filter(Boolean).join('\n\n'),
-    commune: resolveCommune(a, ctx.ref),
-    arrondissement: '',
-    quartier: a.quartier || '',
+    commune: loc.commune,
+    arrondissement: loc.arrondissement,
+    quartier: loc.quartier,
     pointRepere: '',
     zoneCaractere: '',
     lat: null, lng: null,
@@ -133,6 +169,9 @@ function stripJunk(s) {
 }
 
 function fixText(s) {
+  // 0) lettres capitales isolées (« L A », « D O », « A U ») recollées : le PDF espace les mots courts des titres justifiés
+  s = s.replace(/(?:^|(?<= ))(?:[A-Z] ){1,}[A-Z](?= |$)/g, (m) => m.replace(/ /g, ''));
+  s = s.replace(/NZENG[ -]*AY\s*ONG/g, 'NZENG AYONG');
   const unit = new RegExp(`((?:[${UP}0-9'’.\\/+()-]+\\s+){1,6}?)\\1`, 'g');
   // 1) lignes imprimées deux fois (le PDF double chaque ligne de titre)
   s = s.replace(unit, '$1');
@@ -205,9 +244,10 @@ function parseSegment(seg, code) {
   const all = titreRaw + ' ' + body;
   const pm = all.match(/(?:Prix|Loyer)\s*:?\s*(\d{1,3}(?:[.\s]\d{3})+|\d{4,})\s*F?\s*CFA/i)
     || all.match(/(\d{1,3}(?:[.\s]\d{3})+)\s*F\s*CFA/i);
-  const prix = pm ? parseInt(pm[1].replace(/[.\s]/g, ''), 10) : null;
+  let prix = pm ? parseInt(pm[1].replace(/[.\s]/g, ''), 10) : null;
   const vente = type === 'terrain' || /\bvend\b|à vendre/i.test(body)
     || (prix != null && prix >= 3000000 && !/loyer|caution/i.test(all));
+  if (!vente && prix != null && prix > 1500000) prix = null;   // loyer irréaliste : prix lu dans l'annonce voisine
 
   // quartier : après « À / AU » dans le titre, sinon premier lieu cité dans le texte
   let quartier = '';
@@ -361,6 +401,12 @@ async function imageToBlob(page, id) {
   return new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.92));
 }
 
+const PHOTO_GENERIQUE = 'https://placehold.co/800x600?text=Photo+%C3%A0+ajouter';
+async function photoParDefaut(type) {
+  try { if (window.chargerPhotosDefaut) await window.chargerPhotosDefaut(); } catch (e) { /* ignore */ }
+  return (window.MALAGA_PHOTOS_DEFAUT && window.MALAGA_PHOTOS_DEFAUT.obtenir(type)) || PHOTO_GENERIQUE;
+}
+
 async function uploadPhoto(blob) {
   const fd = new FormData();
   fd.append('file', new File([blob], 'zoomhebdo.jpg', { type: 'image/jpeg' }));
@@ -454,12 +500,45 @@ export function initZoomImport(opts) {
       <input type="text" id="ziUrl" value="${DEFAULT_PARUTION}" placeholder="Lien de la parution">
       <label class="zi-msg"><input type="checkbox" id="ziSales"> Inclure aussi les ventes (terrains, maisons à vendre)</label>
       <button class="zi-go" id="ziRun">Analyser</button>
+      <button class="zi-go zi-sec" id="ziFix">🔧 Corriger les annonces Zoom déjà publiées</button>
       <button class="zi-go zi-sec" id="ziClose">Fermer</button>
       <div id="ziOut"></div></div>`;
     document.body.appendChild(ov);
     const $ = (id) => ov.querySelector('#' + id);
     $('ziClose').onclick = () => ov.remove();
+    $('ziFix').onclick = () => corriger($);
     $('ziRun').onclick = () => analyse($, ov);
+  }
+
+
+  /* Remet à jour les annonces Zoom déjà publiées : titre, commune/arrondissement/quartier, photo générique du type */
+  async function corriger($) {
+    const out = $('ziOut'); const bt = $('ziFix');
+    bt.disabled = true; out.innerHTML = '<div class="zi-msg">⏳ Correction en cours…</div>';
+    try {
+      const snap = await window.dbAdmin.collection(collectionName).where('source', '==', 'zoomhebdo').get();
+      let n = 0, lot = window.dbAdmin.batch(), k = 0;
+      for (const d of snap.docs) {
+        const x = d.data(); const up = {};
+        const titre = reparerTitre(x.titre);
+        if (titre !== x.titre) up.titre = titre;
+        const quartierSrc = reparerTitre(x.quartier || '');
+        const l = localiser({ titre, quartier: quartierSrc });
+        if (l.commune !== x.commune) up.commune = l.commune;
+        if (l.arrondissement && l.arrondissement !== x.arrondissement) up.arrondissement = l.arrondissement;
+        const qFinal = l.quartier || quartierSrc;
+        if (qFinal && qFinal !== x.quartier) up.quartier = qFinal;
+        const vide = !Array.isArray(x.photos) || !x.photos.length || (x.photos.length === 1 && /placehold\.co/.test(x.photos[0] || ''));
+        if (vide) { const p = await photoParDefaut(x.type); if (p && p !== (x.photos || [])[0]) up.photos = [p]; }
+        if (!Object.keys(up).length) continue;
+        up.dateModification = firebase.firestore.FieldValue.serverTimestamp();
+        lot.update(d.ref, up); n++; k++;
+        if (k === 15) { await lot.commit(); lot = window.dbAdmin.batch(); k = 0; }
+      }
+      if (k) await lot.commit();
+      out.innerHTML = `<div class="zi-msg">✅ ${n} annonce(s) corrigée(s) sur ${snap.size}.</div>`;
+    } catch (e) { console.error(e); out.innerHTML = `<div class="zi-msg">❌ ${e.message}</div>`; }
+    bt.disabled = false;
   }
 
   async function analyse($) {
@@ -513,7 +592,7 @@ export function initZoomImport(opts) {
           try { urls.push(await uploadPhoto(b)); } catch (e) { console.error('photo', e); }
         }
         const data = { ...map(a, ctx), ...extra };
-        if (urls.length) data.photos = urls;      // photo d'origine du journal ; sinon photo par défaut du type
+        data.photos = urls.length ? urls : [await photoParDefaut(data.type)];      // photo d'origine du journal ; sinon photo par défaut du type
         await setDoc(dref, data);
         ok++;
       } catch (e) { console.error(e); ko++; }
