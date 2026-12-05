@@ -1,0 +1,16 @@
+/* Fond d'application : photo + voile clair/sombre, éléments en verre dépoli */
+body { background: transparent !important; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(rgba(245,246,250,.78), rgba(245,246,250,.90)), url("img/fond-malaga.jpg") center / cover no-repeat;
+}
+body.theme-sombre::before {
+  background: linear-gradient(rgba(13,18,28,.80), rgba(13,18,28,.92)), url("img/fond-malaga.jpg") center / cover no-repeat;
+}
+.filters-bar, .stats-section {
+  background: rgba(255,255,255,.80) !important;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+body.theme-sombre .filters-bar, body.theme-sombre .stats-section { background: rgba(21,27,38,.78) !important; }
+.carte-annonce { background: rgba(255,255,255,.93) !important; box-shadow: 0 2px 10px rgba(0,0,0,.10); }
+body.theme-sombre .carte-annonce { background: rgba(26,33,48,.93) !important; }
