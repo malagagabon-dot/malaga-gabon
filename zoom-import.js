@@ -9,34 +9,89 @@ const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.mi
 const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const DEFAULT_PARUTION = 'https://www.zoomhebdo.com/parution/663';
 
-/* ---------- 1. ALIGNEMENT AVEC TA BASE (à adapter si besoin) ---------- */
-export const TYPE_LABELS = {
-  studio: 'Studio', chambre: 'Chambre', appartement: 'Appartement',
-  maison: 'Maison', villa: 'Villa', local: 'Local commercial', terrain: 'Terrain'
-};
+/* ---------- 1. ALIGNEMENT AVEC LA BASE MALAGA (collection « annonces ») ---------- */
+function flat(x, out = []) {
+  if (typeof x === 'string') out.push(x);
+  else if (Array.isArray(x)) x.forEach((v) => flat(v, out));
+  else if (x && typeof x === 'object') Object.values(x).forEach((v) => flat(v, out));
+  return out;
+}
 
-/* Transforme une annonce extraite en document Firestore.
-   Renomme les champs ici pour qu'ils collent à ceux de ton formulaire « Publier ». */
+/* Retrouve la valeur EXACTE utilisée par ton site (TYPES_BIEN, EQUIPEMENTS, COMMUNES) */
+function resolveType(kind, ref) {
+  const list = flat(ref && ref.TYPES_BIEN).filter((t) => !/h[ôo]tel|motel|auberge/i.test(t));
+  const re = { studio: /studio/i, chambre: /chambre/i, appartement: /appart/i, maison: /maison/i,
+    villa: /villa/i, local: /local|magasin|boutique|commerc/i, terrain: /terrain|parcelle/i }[kind];
+  const hit = list.filter((t) => re.test(t)).sort((x, y) => x.length - y.length)[0];
+  return hit || { studio: 'Studio', chambre: 'Chambre', appartement: 'Appartement', maison: 'Maison',
+    villa: 'Villa', local: 'Local commercial', terrain: 'Terrain' }[kind];
+}
+
+function resolveCommune(a, ref) {
+  const list = flat(ref && ref.COMMUNES);
+  const want = /owendo|alenakiri/i.test(a.quartier + ' ' + a.titre) ? 'Owendo'
+    : /akanda|angondj/i.test(a.quartier + ' ' + a.titre) ? 'Akanda' : 'Libreville';
+  return list.find((c) => c.toLowerCase() === want.toLowerCase()) || (list.length ? '' : want);
+}
+
+function resolveEquip(tags, ref) {
+  const list = flat(ref && ref.EQUIPEMENTS);
+  const rx = { 'Climatisé': /climat/i, 'Parking': /parking/i, 'Gardien': /gardien/i, 'Wi-Fi': /wi-?fi/i,
+    'Vidéosurveillance': /vid[ée]o|cam[ée]ra|surveill/i, 'Forage': /forage/i, 'Surpresseur': /surpresseur/i,
+    'Chauffe-eau': /chauffe/i };
+  const out = [];
+  tags.forEach((t) => { const r = rx[t]; const h = r && list.find((e) => r.test(e)); if (h && !out.includes(h)) out.push(h); });
+  return out;
+}
+
+/* Document Firestore : mêmes champs que publier.html */
 export function mapDoc(a, ctx) {
+  const resid = a.type !== 'terrain' && a.type !== 'local';
+  const owner = ctx.owner || {};
+  const note = `Annonce reprise du journal Zoom Hebdo n°${ctx.meta.numero || '?'}${ctx.meta.date ? ' du ' + ctx.meta.date : ''}.`;
   return {
-    titre: a.titre,
-    type: TYPE_LABELS[a.type] || a.type,
-    mode: a.mode,                       // 'location' | 'vente'
-    prix: a.prix,
-    devise: 'FCFA',
-    ville: 'Libreville',
-    quartier: a.quartier || '',
-    description: a.description,
-    chambres: a.chambres,
-    salons: a.salons,
-    douches: a.douches,
-    equipements: a.equipements,
-    conditions: a.conditions || '',
-    telephone: a.telephone,
+    proprietaireId: owner.uid || '',
+    proprietaireNom: 'Annonce Zoom Hebdo',
+    proprietaireTel: a.telephone,
+    proprietaireEmail: '',
+    proprietaireCompteType: 'particulier',
+    proprietaireRaisonSociale: '',
+    proprietaireLogoUrl: '',
+    proprietaireStatutEntreprise: '',
     whatsapp: a.whatsapp,
-    photos: [],
+    titre: a.titre,
+    type: resolveType(a.type, ctx.ref),
+    prix: a.prix,
+    description: [a.description, a.conditions && !/Modalités/i.test(a.description) ? 'Modalités : ' + a.conditions : '', note].filter(Boolean).join('\n\n'),
+    commune: resolveCommune(a, ctx.ref),
+    arrondissement: '',
+    quartier: a.quartier || '',
+    pointRepere: '',
+    zoneCaractere: '',
+    lat: null, lng: null,
+    surface: null,
+    chambres: resid ? a.chambres : null,
+    salons: resid ? a.salons : null,
+    sdb: resid ? a.douches : null,
+    douches: resid ? a.douches : null,
+    cuisineType: '', doucheType: '', etat: '', numeroBien: '', etage: '', vue: '',
+    cloture: a.equipements.includes('Clôturé'),
+    materiau: '',
+    terrasse: a.equipements.includes('Terrasse'),
+    carreaux: a.equipements.includes('Carrelé'),
+    couleurMurale: '',
+    eau: '', electricite: '', compteur: '',
+    equipements: resolveEquip(a.equipements, ctx.ref),
+    moyensPaiement: [],
+    uniteTarif: a.mode === 'vente' ? '' : 'mois',
+    capacitePersonnes: null, typeLit: '', nbChambresCategorie: null,
+    photos: [], video: '',
     statut: 'disponible',
+    vues: 0,
+    dateCreation: ctx.serverTimestamp(),
+    dateModification: ctx.serverTimestamp(),
     // --- traçabilité de la source ---
+    mode: a.mode,
     source: 'zoomhebdo',
     sourceNom: 'Zoom Hebdo',
     sourceUrl: ctx.sourceUrl,
@@ -229,15 +284,111 @@ function loadScript(src) {
   });
 }
 
+/* Le PDF de Zoom Hebdo imprime les colonnes justifiées lettre par lettre :
+   « G A 0 4 3 », « N z e n g - A y o n g », « 1 7 0 . 0 0 0 F C FA ».
+   On recolle toute suite de 3 caractères isolés ou plus ; sinon les codes
+   d'annonce (GA043 261203 L0001) ne sont plus reconnus et presque rien n'est trouvé. */
+function despace(s) {
+  if (!/ \S(?: |$)/.test(s)) return s;
+  const out = []; let run = [];
+  const flush = () => { if (run.length >= 3) out.push(run.join('')); else out.push(...run); run = []; };
+  for (const w of s.split(' ')) { if (w.length === 1) run.push(w); else { flush(); out.push(w); } }
+  flush();
+  return out.join(' ').replace(/FC FA/g, 'FCFA');
+}
+
+/* ---------- 3b. PHOTOS D'ORIGINE (annonces avec photo dans le PDF) ---------- */
+const CLOUD = { name: 'enpphgwu', preset: 'malaga_photos' };   // mêmes réglages que publier.html
+const photosByRef = new Map();                                  // code d'annonce → [Blob JPEG]
+const mulM = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+
+/* Position de chaque image de la page (repère PDF) */
+export function placeImages(ops, OPS) {
+  const out = []; let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
+  ops.fnArray.forEach((fn, i) => {
+    const ar = ops.argsArray[i];
+    if (fn === OPS.save) st.push(ctm);
+    else if (fn === OPS.restore) ctm = st.pop() || ctm;
+    else if (fn === OPS.transform) ctm = mulM(ctm, ar);
+    else if (fn === OPS.paintFormXObjectBegin) { st.push(ctm); if (ar && ar[0]) ctm = mulM(ctm, ar[0]); }
+    else if (fn === OPS.paintFormXObjectEnd) ctm = st.pop() || ctm;
+    else if (fn === OPS.paintImageXObject) {
+      out.push({ id: ar[0], iw: ar[1], ih: ar[2], w: Math.abs(ctm[0]), h: Math.abs(ctm[3]),
+        x: Math.min(ctm[4], ctm[4] + ctm[0]), y: Math.min(ctm[5], ctm[5] + ctm[3]) });
+    }
+  });
+  return out;
+}
+
+/* Rattache chaque photo à l'annonce dont le code se trouve juste en dessous, dans la même colonne */
+export function photosParCode(places, items, pageW) {
+  const res = new Map();
+  places.filter((p) => p.iw >= 150 && p.ih >= 100 && p.w < pageW * 0.45 && p.w / p.h > 0.7 && p.w / p.h < 2.5)
+    .forEach((p) => {
+      const below = items.filter((t) => t.str.trim() && t.transform[5] < p.y + 2
+        && t.transform[4] >= p.x - 20 && t.transform[4] <= p.x + p.w)
+        .sort((a, b) => b.transform[5] - a.transform[5]);
+      const txt = below.slice(0, 200).map((t) => despace(t.str)).join(' ').replace(/\s+/g, ' ');
+      const m = new RegExp(CODE_RE.source).exec(txt);
+      if (!m) return;
+      const ref = m[0].replace(/\s+/g, '-');
+      const arr = res.get(ref) || [];
+      if (!arr.some((q) => q.id === p.id) && arr.length < 3) arr.push(p);
+      res.set(ref, arr);
+    });
+  res.forEach((arr) => arr.sort((a, b) => a.x - b.x));
+  return res;
+}
+
+async function imageToBlob(page, id) {
+  const img = await new Promise((ok, ko) => {
+    const t = setTimeout(() => ko(new Error('image illisible')), 8000);
+    page.objs.get(id, (o) => { clearTimeout(t); ok(o); });
+  });
+  const tmp = document.createElement('canvas'); tmp.width = img.width; tmp.height = img.height;
+  const tc = tmp.getContext('2d');
+  if (img.bitmap) tc.drawImage(img.bitmap, 0, 0);
+  else {
+    const n = img.width * img.height; const d = new Uint8ClampedArray(n * 4);
+    if (img.kind === 3) d.set(img.data.subarray(0, n * 4));
+    else if (img.kind === 2) for (let i = 0, j = 0; i < n; i++, j += 3) { d[i * 4] = img.data[j]; d[i * 4 + 1] = img.data[j + 1]; d[i * 4 + 2] = img.data[j + 2]; d[i * 4 + 3] = 255; }
+    else return null;
+    tc.putImageData(new ImageData(d, img.width, img.height), 0, 0);
+  }
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(tmp, 0, 0);
+  return new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.92));
+}
+
+async function uploadPhoto(blob) {
+  const fd = new FormData();
+  fd.append('file', new File([blob], 'zoomhebdo.jpg', { type: 'image/jpeg' }));
+  fd.append('upload_preset', CLOUD.preset);
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD.name}/auto/upload`, { method: 'POST', body: fd });
+  if (!r.ok) throw new Error('Échec de l\'envoi vers Cloudinary');
+  return (await r.json()).secure_url;
+}
+
 async function pdfToPages(buf) {
   await loadScript(PDFJS_URL);
   const lib = window.pdfjsLib;
   lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
   const pdf = await lib.getDocument({ data: buf }).promise;
+  photosByRef.clear();
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const c = await (await pdf.getPage(n)).getTextContent();
-    pages.push(c.items.map((it) => it.str + (it.hasEOL ? ' ' : ' ')).join(''));
+    pages.push(c.items.map((it) => despace(it.str) + ' ').join(''));
+    try {                                   // photos d'origine des annonces de cette page
+      const pg = await pdf.getPage(n);
+      const found = photosParCode(placeImages(await pg.getOperatorList(), lib.OPS), c.items, pg.view[2]);
+      for (const [ref, arr] of found) {
+        const blobs = [];
+        for (const p of arr) { try { const b = await imageToBlob(pg, p.id); if (b) blobs.push(b); } catch (e) { console.warn('photo ignorée', e); } }
+        if (blobs.length) photosByRef.set(ref, blobs);
+      }
+    } catch (e) { console.warn('photos non lues', e); }
   }
   return pages;
 }
@@ -277,7 +428,8 @@ const CSS = `
 `;
 
 export function initZoomImport(opts) {
-  const { db, doc, getDoc, setDoc, serverTimestamp } = opts;
+  const { db, doc, getDoc, setDoc, serverTimestamp, auth } = opts;
+  const ref = opts.ref || {};
   const collectionName = opts.collectionName || 'annonces';
   const proxy = opts.proxy || '';
   const map = opts.mapDoc || mapDoc;
@@ -330,11 +482,12 @@ export function initZoomImport(opts) {
       const { meta, ads } = parseZoomPages(await pdfToPages(buf));
       const withSales = $('ziSales').checked;
       const list = ads.filter((a) => a.telephone && (withSales || a.mode === 'location'));
+      list.forEach((a) => { a.photoBlobs = photosByRef.get(a.ref) || []; });
       if (!list.length) { out.innerHTML = '<div class="zi-msg">Aucune annonce immobilière trouvée.</div>'; run.disabled = false; return; }
       out.innerHTML = `<div class="zi-msg"><b>${list.length}</b> annonce(s) trouvée(s) — n°${meta.numero || '?'} du ${meta.date || '?'}. Les ⚠️ sont incomplètes (prix ou contact manquant) : elles ne sont pas cochées.</div>` +
         list.map((a, i) => `<label class="zi-row"><input type="checkbox" data-i="${i}" ${a.incomplete ? '' : 'checked'}>
           <span><b>${a.titre}</b>${a.incomplete ? ' ⚠️' : ''}<small>${a.mode === 'vente' ? 'Vente' : 'Location'} · ${a.prix ? a.prix.toLocaleString('fr-FR') + ' FCFA' : 'prix ?'} · ${a.quartier || 'quartier ?'}</small>
-          <small>${a.chambres ?? '?'} ch · ${a.telephone || 'sans contact'}</small></span></label>`).join('') +
+          <small>${a.chambres ?? '?'} ch · ${a.telephone || 'sans contact'}</small>${a.photoBlobs.length ? '<small>📷 ' + a.photoBlobs.length + ' photo(s) du journal</small>' + a.photoBlobs.map((b) => '<img src="' + URL.createObjectURL(b) + '" style="height:52px;border-radius:6px;margin:4px 4px 0 0">').join('') : ''}</span></label>`).join('') +
         '<button class="zi-go" id="ziSave">✅ Publier la sélection</button>';
       out.querySelector('#ziSave').onclick = () => save(out, list, { meta, sourceUrl });
     } catch (e) {
@@ -345,14 +498,23 @@ export function initZoomImport(opts) {
 
   async function save(out, list, ctx) {
     const picked = [...out.querySelectorAll('input[data-i]:checked')].map((c) => list[+c.dataset.i]);
+    const owner = auth && auth.currentUser;
+    if (!owner) { out.insertAdjacentHTML('afterbegin', '<div class="zi-msg">❌ Connecte-toi d\'abord en admin.</div>'); return; }
+    ctx = { ...ctx, owner, ref, serverTimestamp };
     const bt = out.querySelector('#ziSave'); bt.disabled = true;
     let ok = 0, dup = 0, ko = 0;
     for (const a of picked) {
       bt.textContent = `⏳ ${ok + dup + ko}/${picked.length}…`;
       try {
-        const ref = doc(db, collectionName, 'zh-' + a.ref);
-        if ((await getDoc(ref)).exists()) { dup++; continue; }
-        await setDoc(ref, { ...map(a, ctx), ...extra, createdAt: serverTimestamp() });
+        const dref = doc(db, collectionName, 'zh-' + a.ref);
+        if ((await getDoc(dref)).exists()) { dup++; continue; }
+        const urls = [];
+        for (const b of (a.photoBlobs || [])) {
+          try { urls.push(await uploadPhoto(b)); } catch (e) { console.error('photo', e); }
+        }
+        const data = { ...map(a, ctx), ...extra };
+        if (urls.length) data.photos = urls;      // photo d'origine du journal ; sinon photo par défaut du type
+        await setDoc(dref, data);
         ok++;
       } catch (e) { console.error(e); ko++; }
     }
