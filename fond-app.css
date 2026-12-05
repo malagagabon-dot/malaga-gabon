@@ -2,7 +2,7 @@
 body { background: transparent !important; }
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(rgba(245,246,250,.78), rgba(245,246,250,.90)), url("img/fond-malaga.jpg") center / cover no-repeat;
+  background: linear-gradient(rgba(245,246,250,.48), rgba(245,246,250,.62)), url("img/fond-malaga.jpg") center / cover no-repeat;
 }
 body.theme-sombre::before {
   background: linear-gradient(rgba(13,18,28,.80), rgba(13,18,28,.92)), url("img/fond-malaga.jpg") center / cover no-repeat;
