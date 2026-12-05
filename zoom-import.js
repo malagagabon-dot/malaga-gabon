@@ -329,7 +329,7 @@ export function initZoomImport(opts) {
       }
       const { meta, ads } = parseZoomPages(await pdfToPages(buf));
       const withSales = $('ziSales').checked;
-      const list = ads.filter((a) => withSales || a.mode === 'location');
+      const list = ads.filter((a) => a.telephone && (withSales || a.mode === 'location'));
       if (!list.length) { out.innerHTML = '<div class="zi-msg">Aucune annonce immobilière trouvée.</div>'; run.disabled = false; return; }
       out.innerHTML = `<div class="zi-msg"><b>${list.length}</b> annonce(s) trouvée(s) — n°${meta.numero || '?'} du ${meta.date || '?'}. Les ⚠️ sont incomplètes (prix ou contact manquant) : elles ne sont pas cochées.</div>` +
         list.map((a, i) => `<label class="zi-row"><input type="checkbox" data-i="${i}" ${a.incomplete ? '' : 'checked'}>
