@@ -1200,7 +1200,10 @@ function rendreMarqueurs(liste) {
         <div style="font-size:11px;color:#888;">📍 ${escapeHTML(a.quartier || "")} — ${escapeHTML(a.arrondissement || "")}, ${escapeHTML(a.commune || "")}</div>
       </div>
     `);
-    marker.on("click", () => { marker._etiq = true; marker.setZIndexOffset(1000); marker.setIcon(iconMarqueur(a, map.getZoom(), true)); afficherDetail(a); });
+    marker.on("click", () => {
+      try { afficherDetail(a); } catch (e) { console.error(e); alert("Fiche impossible : " + (e && e.message ? e.message : e)); }
+      try { map.closePopup(); marker._etiq = true; marker.setZIndexOffset(1000); marker.setIcon(iconMarqueur(a, map.getZoom(), true)); } catch (e) {}
+    });
     markersParId[a.id] = marker;
     bounds.push([a.lat, a.lng]);
   });
