@@ -550,7 +550,7 @@
           + ".partage-boutons .p-fb{background:#1877F2;border-color:#1877F2;color:#fff;}";
         document.head.appendChild(st);
       }
-      const lien = BASE_PUBLIQUE + "index.html?annonce=" + encodeURIComponent(a.id);
+      const lien = "https://malaga-partage.malagagabon.workers.dev/a/" + encodeURIComponent(a.id);
       const prix = String(formatPrixAnnonce(a) || "").replace(/<[^>]*>/g, "").trim();
       const texte = "🏠 " + (a.titre || "Annonce") + (prix ? " — " + prix : "") + (a.quartier ? " — 📍 " + a.quartier : "") + "\nVoir l'annonce sur MALAGA :";
       const texteComplet = texte + " " + lien;
