@@ -50,6 +50,28 @@ async function obtenirGeoloc() {
   return geoloc;
 }
 
+// Détection de l'appareil du visiteur : « Type · Système · Navigateur ».
+// (Le modèle exact du téléphone n'est pas fourni par les navigateurs.)
+function detecterAppareil() {
+  try {
+    const ua = navigator.userAgent || "";
+    const type = /iPad|Tablet|Android(?!.*Mobile)/i.test(ua) ? "Tablette"
+      : /Mobi|Android|iPhone|iPod/i.test(ua) ? "Mobile" : "Ordinateur";
+    const os = /Android/i.test(ua) ? "Android"
+      : /iPhone|iPad|iPod/i.test(ua) ? "iOS"
+      : /Windows/i.test(ua) ? "Windows"
+      : /Mac OS/i.test(ua) ? "macOS"
+      : /Linux/i.test(ua) ? "Linux" : "Autre";
+    const nav = /Edg\//i.test(ua) ? "Edge"
+      : /OPR|Opera/i.test(ua) ? "Opera"
+      : /SamsungBrowser/i.test(ua) ? "Samsung Internet"
+      : /Firefox|FxiOS/i.test(ua) ? "Firefox"
+      : /Chrome|CriOS/i.test(ua) ? "Chrome"
+      : /Safari/i.test(ua) ? "Safari" : "Autre";
+    return `${type} · ${os} · ${nav}`;
+  } catch (e) { return null; }
+}
+
 export async function enregistrerVisite(type, cible, titre = null) {
   try {
     const [{ ville, pays, region }, user] = await Promise.all([obtenirGeoloc(), attendreAuth()]);
@@ -58,6 +80,7 @@ export async function enregistrerVisite(type, cible, titre = null) {
       uid: user?.uid || null,
       session: getSessionId(),
       ville, pays, region,
+      appareil: detecterAppareil(),
       dateCreation: serverTimestamp()
     });
   } catch (e) {

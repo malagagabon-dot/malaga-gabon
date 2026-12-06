@@ -1011,7 +1011,7 @@ function filtrerProprioActifs() {
   clearInterval(intervalChronoProprio);
 
   if (!liste.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="table-empty">Aucun propriétaire actif.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Aucun propriétaire actif.</td></tr>';
     return;
   }
 
@@ -1579,7 +1579,7 @@ function loadDashboard() {
 
   const tbody = document.getElementById('dashAnnoncesBody');
   if (annoncesData.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="table-empty">Aucune annonce pour le moment</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Aucune annonce pour le moment</td></tr>';
   } else {
     tbody.innerHTML = annoncesData.slice(0, 5).map(a => {
       const titre = texte(a, 'titre', 'title');
@@ -4473,7 +4473,7 @@ function toast(msg) {
 function escConn(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 async function loadConnexions(){
   var body=document.getElementById('connexionsBody'); if(!body||!window.dbAdmin) return;
-  body.innerHTML='<tr><td colspan="5">Chargement…</td></tr>';
+  body.innerHTML='<tr><td colspan="6">Chargement…</td></tr>';
   try{
     var res=await Promise.all([
       window.dbAdmin.collection('visites').orderBy('dateCreation','desc').limit(3000).get(),
@@ -4486,8 +4486,8 @@ async function loadConnexions(){
     res[0].forEach(function(d){var v=d.data(); if(v.type!=='page'||!v.dateCreation) return;
       var t=v.dateCreation.toDate(); var jour=t.toLocaleDateString('fr-CA');
       var k=(v.session||d.id)+'|'+jour; var s=sess[k];
-      if(!s){sess[k]={t:t,jour:jour,uid:v.uid||null,ville:v.ville,pays:v.pays,region:v.region};}
-      else{ if(t<s.t) s.t=t; if(!s.uid&&v.uid) s.uid=v.uid; if(!s.ville&&v.ville) s.ville=v.ville; if(!s.pays&&v.pays) s.pays=v.pays; if(!s.region&&v.region) s.region=v.region; }
+      if(!s){sess[k]={t:t,jour:jour,uid:v.uid||null,ville:v.ville,pays:v.pays,region:v.region,appareil:v.appareil||''};}
+      else{ if(t<s.t) s.t=t; if(!s.uid&&v.uid) s.uid=v.uid; if(!s.ville&&v.ville) s.ville=v.ville; if(!s.pays&&v.pays) s.pays=v.pays; if(!s.region&&v.region) s.region=v.region; if(!s.appareil&&v.appareil) s.appareil=v.appareil; }
     });
     var liste=Object.keys(sess).map(function(k){return sess[k];}).sort(function(a,b){return a.t-b.t;});
     var cpt={};
@@ -4498,10 +4498,10 @@ async function loadConnexions(){
     var parJour={}; liste.forEach(function(s){parJour[s.jour]=(parJour[s.jour]||0)+1;});
     liste.forEach(function(s){
       if(s.jour!==jourCourant){jourCourant=s.jour;
-        html+='<tr><td colspan="5" style="background:#eef6f1;font-weight:800;">📅 '+escConn(s.t.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' — '+parJour[s.jour]+' connexion(s)</td></tr>';}
-      html+='<tr><td>'+escConn(s.t.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))+'</td><td>'+(s.membre?'👤 ':'❔ ')+escConn(s.nom)+'</td><td>'+escConn(s.pays||'—')+'</td><td>'+escConn(s.region||'—')+'</td><td>'+escConn(s.ville||'—')+'</td></tr>';
+        html+='<tr><td colspan="6" style="background:#eef6f1;font-weight:800;">📅 '+escConn(s.t.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' — '+parJour[s.jour]+' connexion(s)</td></tr>';}
+      html+='<tr><td>'+escConn(s.t.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))+'</td><td>'+(s.membre?'👤 ':'❔ ')+escConn(s.nom)+'</td><td>'+escConn(s.pays||'—')+'</td><td>'+escConn(s.region||'—')+'</td><td>'+escConn(s.ville||'—')+'</td><td>'+escConn(s.appareil||'—')+'</td></tr>';
     });
-    body.innerHTML=html||'<tr><td colspan="5">Aucune connexion enregistrée.</td></tr>';
+    body.innerHTML=html||'<tr><td colspan="6">Aucune connexion enregistrée.</td></tr>';
     var r=document.getElementById('connexionsResume'); if(r) r.textContent=tot+' connexions · '+mem+' membres · '+(tot-mem)+' inconnus';
-  }catch(e){console.error(e); body.innerHTML='<tr><td colspan="5">Erreur de chargement : '+escConn(e.message)+'</td></tr>';}
+  }catch(e){console.error(e); body.innerHTML='<tr><td colspan="6">Erreur de chargement : '+escConn(e.message)+'</td></tr>';}
 }

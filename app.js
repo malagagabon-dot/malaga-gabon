@@ -1114,9 +1114,30 @@ function mettreAJourStatutPresDeMoi(liste) {
   statutEl.textContent = libelles[meilleurNiveau] || "";
 }
 
-function rendreListe(liste) {
+/* Par défaut, une seule annonce (la plus récente) est affichée ; un bouton permet
+   de voir toutes les annonces. Dès qu'un filtre / une recherche / les favoris / « près de
+   moi » est actif, toute la liste filtrée s'affiche. */
+let afficherToutesAnnonces = false;
+function filtresActifs() {
+  if (modeFavoris || presDeMoiActif) return true;
+  return Object.keys(filtres).some(k => Array.isArray(filtres[k]) ? filtres[k].length > 0 : !!filtres[k]);
+}
+function timestampAnnonce(a) {
+  const d = a.dateCreation;
+  return d?.toMillis ? d.toMillis() : (d?.seconds ? d.seconds * 1000 : (d instanceof Date ? d.getTime() : 0));
+}
+
+function rendreListe(listeComplete) {
   const container = document.getElementById("liste-annonces-grille");
   container.innerHTML = "";
+  document.getElementById("btn-toutes-annonces")?.remove();
+
+  let liste = listeComplete;
+  const reduire = !afficherToutesAnnonces && !filtresActifs() && listeComplete.length > 1;
+  if (reduire) {
+    const plusRecente = listeComplete.reduce((m, a) => timestampAnnonce(a) > timestampAnnonce(m) ? a : m, listeComplete[0]);
+    liste = [plusRecente];
+  }
 
   if (liste.length === 0) {
     container.innerHTML = modeFavoris
@@ -1182,6 +1203,17 @@ function rendreListe(liste) {
 
     container.appendChild(carte);
   });
+
+  // Bouton « Voir toutes / Réduire » (seulement quand aucun filtre n'est actif)
+  if (!filtresActifs() && listeComplete.length > 1) {
+    const btn = document.createElement("button");
+    btn.id = "btn-toutes-annonces";
+    btn.type = "button";
+    btn.style.cssText = "display:block;width:100%;margin:12px 0;padding:12px;border:0;border-radius:12px;background:#009E60;color:#fff;font-weight:700;font-size:15px;cursor:pointer;grid-column:1/-1;";
+    btn.textContent = reduire ? `📋 Voir les ${listeComplete.length} annonces` : "▲ Réduire";
+    btn.onclick = () => { afficherToutesAnnonces = !afficherToutesAnnonces; rendreTout(); };
+    container.appendChild(btn);
+  }
 }
 
 function rendreMarqueurs(liste) {
