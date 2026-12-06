@@ -641,6 +641,7 @@ async function enregistrerPrefNotifFirestore(actif) {
    permission. N'affiche jamais rien qui bloque l'usage du site. */
 function notifierNatif(titre, corps) {
   if (!estNotifsActives()) return;
+  if (window.malagaNotif) { window.malagaNotif.afficher(titre, corps); return; }
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   try { new Notification(titre, { body: corps, icon: "img/favicon-180.png" }); } catch { /* ignoré */ }
 }
