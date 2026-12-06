@@ -1293,6 +1293,85 @@ async function ouvrirAnnonceDepuisURL() {
 }
 
 /* ══════════ MODAL DÉTAIL ══════════ */
+/* ══════════ PARTAGE DEPUIS LA FICHE (visible par tous, sans connexion) ══════════ */
+const URL_PUBLIQUE_PARTAGE = "https://malagagabon-dot.github.io/malaga-gabon/";
+
+function ajouterPartageDetail(panneau, a) {
+  if (!panneau || panneau.querySelector(".partage-annonce")) return;
+  if (!document.getElementById("styleSharePartage")) {
+    const st = document.createElement("style");
+    st.id = "styleSharePartage";
+    st.textContent = ".partage-annonce{margin-top:16px;padding:12px;background:#f4f7f5;border:1px solid #dfe8e2;border-radius:12px;}"
+      + ".partage-annonce h3{font-size:14px;font-weight:700;margin:0 0 8px;color:#1A2332;}"
+      + ".partage-lien{font-size:11.5px;color:#0a6b42;word-break:break-all;margin-bottom:8px;user-select:all;}"
+      + ".partage-boutons{display:flex;flex-wrap:wrap;gap:6px;}"
+      + ".partage-boutons button,.partage-boutons a{font-size:12px;font-weight:700;padding:8px 12px;border-radius:8px;border:1px solid #009E60;background:#fff;color:#009E60;text-decoration:none;cursor:pointer;}"
+      + ".partage-boutons .p-wa{background:#25D366;border-color:#25D366;color:#fff;}"
+      + ".partage-boutons .p-fb{background:#1877F2;border-color:#1877F2;color:#fff;}";
+    document.head.appendChild(st);
+  }
+  const lien = URL_PUBLIQUE_PARTAGE + "index.html?annonce=" + encodeURIComponent(a.id);
+  const prix = String(formatPrixAnnonce(a) || "").replace(/<[^>]*>/g, "").trim();
+  const texte = "🏠 " + (a.titre || "Annonce") + (prix ? " — " + prix : "") + (a.quartier ? " — 📍 " + a.quartier : "") + "\nVoir l'annonce sur MALAGA :";
+  const texteComplet = texte + " " + lien;
+
+  const bloc = document.createElement("div");
+  bloc.className = "partage-annonce";
+  const titre = document.createElement("h3");
+  titre.textContent = "🔗 Partager cette annonce";
+  bloc.appendChild(titre);
+
+  const zoneLien = document.createElement("div");
+  zoneLien.className = "partage-lien";
+  zoneLien.textContent = lien;
+  bloc.appendChild(zoneLien);
+
+  const boutons = document.createElement("div");
+  boutons.className = "partage-boutons";
+
+  const btnCopier = document.createElement("button");
+  btnCopier.type = "button";
+  btnCopier.textContent = "📋 Copier le lien";
+  btnCopier.onclick = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(lien); ok = true; } catch (e) {}
+    if (!ok) {
+      const ta = document.createElement("textarea");
+      ta.value = lien; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (ok) { btnCopier.textContent = "✅ Copié"; setTimeout(() => btnCopier.textContent = "📋 Copier le lien", 2000); }
+    else { window.prompt("Copiez ce lien :", lien); }
+  };
+  boutons.appendChild(btnCopier);
+
+  if (navigator.share) {
+    const btnNatif = document.createElement("button");
+    btnNatif.type = "button";
+    btnNatif.textContent = "📤 Partager";
+    btnNatif.onclick = () => { navigator.share({ title: a.titre || "MALAGA", text: texte, url: lien }).catch(() => {}); };
+    boutons.appendChild(btnNatif);
+  }
+
+  const wa = document.createElement("a");
+  wa.className = "p-wa"; wa.target = "_blank"; wa.rel = "noopener";
+  wa.href = "https://wa.me/?text=" + encodeURIComponent(texteComplet);
+  wa.textContent = "💬 WhatsApp";
+  boutons.appendChild(wa);
+
+  const fb = document.createElement("a");
+  fb.className = "p-fb"; fb.target = "_blank"; fb.rel = "noopener";
+  fb.href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(lien) + "&quote=" + encodeURIComponent(texte);
+  fb.textContent = "📘 Facebook";
+  boutons.appendChild(fb);
+
+  bloc.appendChild(boutons);
+  const conteneur = panneau.querySelector('div[style*="padding:20px;"]') || panneau;
+  conteneur.appendChild(bloc);
+}
+
 function afficherDetail(a) {
   enregistrerVisite("annonce", a.id, a.titre);
   const modal = document.getElementById("detailModal");
@@ -1406,7 +1485,7 @@ function afficherDetail(a) {
         <div style="font-size:13px;margin-bottom:10px;color:#1A2332;"><strong>${escapeHTML(a.proprietaireNom || "")}</strong></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${numeroWhatsApp ? `<a href="https://wa.me/${numeroWhatsApp}?text=${texteWhatsAppContact}" target="_blank" class="btn btn-vert">💬 WhatsApp</a>` : ""}
-          ${a.proprietaireTel ? `<a href="tel:${escapeHTML(a.proprietaireTel)}" class="btn btn-bleu">📞 Appeler</a>` : ""}
+          ${(a.proprietaireTel || a.tel || a.whatsapp) ? `<a href="tel:${escapeHTML(a.proprietaireTel || a.tel || a.whatsapp)}" class="btn btn-bleu">📞 Appeler</a>` : ""}
           ${a.proprietaireEmail ? `<a href="mailto:${escapeHTML(a.proprietaireEmail)}" class="btn btn-outline">✉️ Email</a>` : ""}
           <button type="button" class="btn btn-outline" onclick="window.ouvrirSignalementAnnonce && window.ouvrirSignalementAnnonce('${escapeHTML(String(a.id))}', ${escapeHTML(JSON.stringify(a.titre || ""))})">🚩 Signaler</button>
         </div>
@@ -1558,6 +1637,7 @@ function ouvrirModalReservation(a) {
   modal.dataset.annoncePrix = a.prix ?? "";
   modal.dataset.proprietaireId = a.proprietaireId || "";
   modal.dataset.proprietaireNom = a.proprietaireNom || "";
+  ajouterPartageDetail(panneau, a);
   modal.dataset.proprietaireWhatsapp = normaliserTelGabon(a.whatsapp || a.tel);
   modal.dataset.estHotel = estHotel ? "1" : "";
 }
