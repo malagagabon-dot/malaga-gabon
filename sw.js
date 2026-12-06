@@ -119,8 +119,8 @@ self.addEventListener('push', function (event) {
   var p = {};
   try { p = event.data ? event.data.json() : {}; } catch (e) { p = { notification: { title: 'MALAGA', body: event.data ? event.data.text() : '' } }; }
   var n = p.notification || {}, d = p.data || {};
-  var title = n.title || d.title || p.title || 'MALAGA';
-  var body = n.body || d.body || p.body || '';
+  var title = n.title || d.title || d.titre || p.title || 'MALAGA';
+  var body = n.body || d.body || d.message || p.body || '';
   var url = d.url || d.link || (p.fcmOptions && p.fcmOptions.link) || './index.html';
   var type = _malagaType((d.type || d.tag || '') + ' ' + title + ' ' + body);
   var options = {

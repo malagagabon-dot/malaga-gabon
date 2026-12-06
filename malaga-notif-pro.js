@@ -78,5 +78,6 @@
     sec.parentNode.insertBefore(box(),sec.nextSibling);perm();
   }
   var essais=0;var iv=setInterval(function(){inserer();if(document.getElementById('malagaNotifPro')){perm();}if(++essais>40)clearInterval(iv);},700);
+  document.addEventListener('change',function(e){if(e.target&&e.target.id==='switchNotifs'){setTimeout(function(){if('Notification' in window&&Notification.permission==='granted'&&window.malagaEnregistrerToken)window.malagaEnregistrerToken();},1500);}});
   save();
 })();

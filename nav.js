@@ -735,6 +735,7 @@ const ADMIN_EMAIL = "malagagabon@gmail.com";
    visite...). Best-effort total : navigateur non compatible, permission
    refusée, hors-ligne... rien de tout ça ne doit jamais bloquer la
    connexion normale au site. */
+window.malagaEnregistrerToken = () => (auth.currentUser ? enregistrerTokenFCM(auth.currentUser.uid) : null);
 async function enregistrerTokenFCM(uid) {
   try {
     if (!messaging || !("Notification" in window)) return;
@@ -743,7 +744,11 @@ async function enregistrerTokenFCM(uid) {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") return;
 
+    if (!("serviceWorker" in navigator)) return;
+    if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register("./sw.js");
+    const swReg = await navigator.serviceWorker.ready;
     const token = await getToken(messaging, {
+      serviceWorkerRegistration: swReg,
       vapidKey: "BMAM8iupaxOmKxreF_ZXKwWo2ExHgOOPC7n7jQIhuEOXDX2pXfoue1i7Cnf-zZJ0aH1edSNlZ_po2q6VsyiUlck"
     });
     if (token) {
