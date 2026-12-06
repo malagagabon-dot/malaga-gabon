@@ -173,6 +173,9 @@
     <a class="nav-item" onclick="showPage('stats')" data-page="stats">
       <span class="nav-icon">📈</span> Statistiques
     </a>
+    <a class="nav-item" onclick="showPage('connexions')" data-page="connexions">
+      <span class="nav-icon">🕒</span> Connexions
+    </a>
     <a class="nav-item" onclick="showPage('classement')" data-page="classement">
       <span class="nav-icon">🔥</span> Classement
     </a>
@@ -1067,6 +1070,19 @@
   </div>
 
   <!-- ═══ PAGE : MESSAGES ═══ -->
+  <div class="page" id="page-connexions">
+    <div class="page-header"><h1>🕒 Historique des connexions</h1></div>
+    <div class="card">
+      <div id="connexionsResume" style="padding:10px 14px;font-weight:600;"></div>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Heure</th><th>Nom</th><th>Pays</th><th>Région</th><th>Ville</th></tr></thead>
+          <tbody id="connexionsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <div class="page" id="page-messages">
     <div class="page-header">
       <h1 data-i18n>✉️ Messages reçus</h1>
@@ -1832,8 +1848,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check-compat.js"></script>
 <script src="firebase-config-compat.js"></script>
-<script src="admin.js?v=20260828c"></script>
-<script src="reservations-admin.js"></script>
+<script src="admin.js?v=1796554557"></script>
+<script src="reservations-admin.js?v=1796554557"></script>
 <script src="guide.js?v=1792402174" defer></script>
 <script src="admin-sync.js?v=2" defer></script>
 <script type="module">

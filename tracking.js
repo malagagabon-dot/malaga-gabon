@@ -43,21 +43,21 @@ async function obtenirGeoloc() {
   try {
     const rep = await fetch("https://ipwho.is/");
     const data = await rep.json();
-    geoloc = data?.success ? { ville: data.city || null, pays: data.country || null } : { ville: null, pays: null };
+    geoloc = data?.success ? { ville: data.city || null, pays: data.country || null, region: data.region || null } : { ville: null, pays: null, region: null };
   } catch (e) {
-    geoloc = { ville: null, pays: null };
+    geoloc = { ville: null, pays: null, region: null };
   }
   return geoloc;
 }
 
 export async function enregistrerVisite(type, cible, titre = null) {
   try {
-    const [{ ville, pays }, user] = await Promise.all([obtenirGeoloc(), attendreAuth()]);
+    const [{ ville, pays, region }, user] = await Promise.all([obtenirGeoloc(), attendreAuth()]);
     await addDoc(collection(db, "visites"), {
       type, cible, titre,
       uid: user?.uid || null,
       session: getSessionId(),
-      ville, pays,
+      ville, pays, region,
       dateCreation: serverTimestamp()
     });
   } catch (e) {

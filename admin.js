@@ -1363,6 +1363,7 @@ function showPage(pageId) {
     'signalements': 'Signalements',
     'reservations': 'Demandes de visite',
     'messages': 'Messages',
+    'connexions': '🕒 Connexions',
     'stats': 'Statistiques',
     'publier': 'Publier une annonce',
     'classement': '🔥 Classement des likes',
@@ -1388,6 +1389,7 @@ function showPage(pageId) {
   else if (pageId === 'signalements') loadSignalements();
   else if (pageId === 'reservations' && window.chargerReservations) window.chargerReservations();
   else if (pageId === 'messages') loadMessages();
+  else if (pageId === 'connexions') loadConnexions();
   else if (pageId === 'stats') demarrerEcouteVisites();
   else if (pageId === 'publier') { initPubMiniMap(); adapterPubFormulaireAuType(); }
   else if (pageId === 'classement') { demarrerEcouteLikes(); rendreClassement(); }
@@ -4465,3 +4467,41 @@ function toast(msg) {
 }
 
 
+
+
+/* ══════════ HISTORIQUE DES CONNEXIONS (depuis "visites") ══════════ */
+function escConn(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function loadConnexions(){
+  var body=document.getElementById('connexionsBody'); if(!body||!window.dbAdmin) return;
+  body.innerHTML='<tr><td colspan="5">Chargement…</td></tr>';
+  try{
+    var res=await Promise.all([
+      window.dbAdmin.collection('visites').orderBy('dateCreation','desc').limit(3000).get(),
+      window.dbAdmin.collection('users').get()
+    ]);
+    var noms={};
+    res[1].forEach(function(d){var u=d.data();
+      noms[d.id]=u.nom||u.displayName||u.pseudo||[u.prenom,u.nomFamille].filter(Boolean).join(' ')||u.email||'Membre';});
+    var sess={};
+    res[0].forEach(function(d){var v=d.data(); if(v.type!=='page'||!v.dateCreation) return;
+      var t=v.dateCreation.toDate(); var jour=t.toLocaleDateString('fr-CA');
+      var k=(v.session||d.id)+'|'+jour; var s=sess[k];
+      if(!s){sess[k]={t:t,jour:jour,uid:v.uid||null,ville:v.ville,pays:v.pays,region:v.region};}
+      else{ if(t<s.t) s.t=t; if(!s.uid&&v.uid) s.uid=v.uid; if(!s.ville&&v.ville) s.ville=v.ville; if(!s.pays&&v.pays) s.pays=v.pays; if(!s.region&&v.region) s.region=v.region; }
+    });
+    var liste=Object.keys(sess).map(function(k){return sess[k];}).sort(function(a,b){return a.t-b.t;});
+    var cpt={};
+    liste.forEach(function(s){ if(s.uid){s.nom=noms[s.uid]||'Membre';s.membre=true;}
+      else{cpt[s.jour]=(cpt[s.jour]||0)+1; s.nom='Inconnu '+cpt[s.jour];} });
+    liste.reverse();
+    var html='',jourCourant='',tot=liste.length,mem=liste.filter(function(s){return s.membre;}).length;
+    var parJour={}; liste.forEach(function(s){parJour[s.jour]=(parJour[s.jour]||0)+1;});
+    liste.forEach(function(s){
+      if(s.jour!==jourCourant){jourCourant=s.jour;
+        html+='<tr><td colspan="5" style="background:#eef6f1;font-weight:800;">📅 '+escConn(s.t.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' — '+parJour[s.jour]+' connexion(s)</td></tr>';}
+      html+='<tr><td>'+escConn(s.t.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))+'</td><td>'+(s.membre?'👤 ':'❔ ')+escConn(s.nom)+'</td><td>'+escConn(s.pays||'—')+'</td><td>'+escConn(s.region||'—')+'</td><td>'+escConn(s.ville||'—')+'</td></tr>';
+    });
+    body.innerHTML=html||'<tr><td colspan="5">Aucune connexion enregistrée.</td></tr>';
+    var r=document.getElementById('connexionsResume'); if(r) r.textContent=tot+' connexions · '+mem+' membres · '+(tot-mem)+' inconnus';
+  }catch(e){console.error(e); body.innerHTML='<tr><td colspan="5">Erreur de chargement : '+escConn(e.message)+'</td></tr>';}
+}
