@@ -536,6 +536,79 @@
       });
     }
 
+    const BASE_PUBLIQUE = "https://malagagabon-dot.github.io/malaga-gabon/";
+
+    function ajouterPartage(ligne, a) {
+      if (!document.getElementById("styleSharePartage")) {
+        const st = document.createElement("style");
+        st.id = "styleSharePartage";
+        st.textContent = ".partage-annonce{margin-top:10px;padding:8px 10px;background:#f4f7f5;border:1px solid #dfe8e2;border-radius:10px;}"
+          + ".partage-lien{font-size:11.5px;color:#0a6b42;word-break:break-all;margin-bottom:6px;user-select:all;}"
+          + ".partage-boutons{display:flex;flex-wrap:wrap;gap:6px;}"
+          + ".partage-boutons button,.partage-boutons a{font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;border:1px solid #009E60;background:#fff;color:#009E60;text-decoration:none;cursor:pointer;}"
+          + ".partage-boutons .p-wa{background:#25D366;border-color:#25D366;color:#fff;}"
+          + ".partage-boutons .p-fb{background:#1877F2;border-color:#1877F2;color:#fff;}";
+        document.head.appendChild(st);
+      }
+      const lien = BASE_PUBLIQUE + "index.html?annonce=" + encodeURIComponent(a.id);
+      const prix = String(formatPrixAnnonce(a) || "").replace(/<[^>]*>/g, "").trim();
+      const texte = "🏠 " + (a.titre || "Annonce") + (prix ? " — " + prix : "") + (a.quartier ? " — 📍 " + a.quartier : "") + "\nVoir l'annonce sur MALAGA :";
+      const texteComplet = texte + " " + lien;
+
+      const bloc = document.createElement("div");
+      bloc.className = "partage-annonce";
+
+      const zoneLien = document.createElement("div");
+      zoneLien.className = "partage-lien";
+      zoneLien.textContent = lien;
+      bloc.appendChild(zoneLien);
+
+      const boutons = document.createElement("div");
+      boutons.className = "partage-boutons";
+
+      const btnCopier = document.createElement("button");
+      btnCopier.type = "button";
+      btnCopier.textContent = "📋 Copier le lien";
+      btnCopier.onclick = async () => {
+        let ok = false;
+        try { await navigator.clipboard.writeText(lien); ok = true; } catch (e) {}
+        if (!ok) {
+          const ta = document.createElement("textarea");
+          ta.value = lien; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          try { ok = document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+        if (ok) { btnCopier.textContent = "✅ Copié"; setTimeout(() => btnCopier.textContent = "📋 Copier le lien", 2000); }
+        else { window.prompt("Copiez ce lien :", lien); }
+      };
+      boutons.appendChild(btnCopier);
+
+      if (navigator.share) {
+        const btnNatif = document.createElement("button");
+        btnNatif.type = "button";
+        btnNatif.textContent = "📤 Partager";
+        btnNatif.onclick = () => { navigator.share({ title: a.titre || "MALAGA", text: texte, url: lien }).catch(() => {}); };
+        boutons.appendChild(btnNatif);
+      }
+
+      const wa = document.createElement("a");
+      wa.className = "p-wa"; wa.target = "_blank"; wa.rel = "noopener";
+      wa.href = "https://wa.me/?text=" + encodeURIComponent(texteComplet);
+      wa.textContent = "💬 WhatsApp";
+      boutons.appendChild(wa);
+
+      const fb = document.createElement("a");
+      fb.className = "p-fb"; fb.target = "_blank"; fb.rel = "noopener";
+      fb.href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(lien) + "&quote=" + encodeURIComponent(texte);
+      fb.textContent = "📘 Facebook";
+      boutons.appendChild(fb);
+
+      bloc.appendChild(boutons);
+      const colonneInfo = ligne.children[1] || ligne;
+      colonneInfo.appendChild(bloc);
+    }
+
     function rendreListe(annonces) {
       const container = document.getElementById("listeDashboard");
       const disponibles = annonces.filter(a => a.statut === "disponible").length;
@@ -583,6 +656,7 @@
         });
         ligne.querySelector(".btn-modifier").onclick = () => ouvrirModification(a);
         ligne.querySelector(".btn-supprimer").onclick = () => supprimerAnnonce(a.id, a.titre);
+        ajouterPartage(ligne, a);
         const miniaturePhoto = ligne.querySelector(".miniature-photo");
         if (miniaturePhoto && a.photos && a.photos.length) {
           miniaturePhoto.onclick = (e) => { e.stopPropagation(); ouvrirLightbox(a.photos, 0); };
