@@ -990,7 +990,7 @@
 
   <!-- Contenu : liste des annonces -->
   <div class="split-layout">
-    <div class="liste-col mg-repli">
+    <div class="liste-col">
       <div class="section-header">
         <h2 id="liste-annonces">Annonces disponibles</h2>
         <span id="count-annonces">Chargement…</span>
@@ -1328,7 +1328,7 @@ document.getElementById("mgFb")?.addEventListener("click",function(e){e.preventD
 var col=document.querySelector(".liste-col"),h2=document.getElementById("liste-annonces");
 if(!col||!h2)return;
 var bar=h2.parentElement;
-bar.classList.add("mg-btn-ann");bar.setAttribute("role","button");bar.setAttribute("tabindex","0");bar.setAttribute("aria-expanded","false");
+bar.classList.add("mg-btn-ann");bar.setAttribute("role","button");bar.setAttribute("tabindex","0");bar.setAttribute("aria-expanded","true");
 var f=document.createElement("span");f.className="mg-fleche";f.textContent="\u25BC";f.setAttribute("aria-hidden","true");bar.appendChild(f);
 function maj(){bar.setAttribute("aria-expanded",col.classList.contains("mg-repli")?"false":"true");}
 function ouvrir(){col.classList.remove("mg-repli");maj();}
