@@ -9,7 +9,7 @@
 
 // Change ce numéro à chaque mise à jour importante du site pour forcer
 // les navigateurs à recharger les fichiers en cache.
-const CACHE_NAME = "malaga-cache-v5";
+const CACHE_NAME = "malaga-cache-v6";
 
 const FICHIERS_A_METTRE_EN_CACHE = [
   "./",
