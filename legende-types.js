@@ -22,4 +22,9 @@ if (lp && carte && carte.parentNode && carte.parentNode.parentNode) {
   TYPES_BIEN.forEach((t) => lp.appendChild(pastille(abregeType(t), couleurTypeBien(t), t)));
   lp.appendChild(pastille("●", "#9CA3AF", "Occupé"));
   carte.parentNode.parentNode.insertBefore(lp, carte.parentNode);
+  const astuce = document.createElement("div");
+  astuce.id = "legendeAstuce";
+  astuce.textContent = "Cliquez sur le type d'appartement recherché";
+  astuce.style.cssText = "margin:8px 14px -4px;text-align:center;font-size:11px;font-weight:600;line-height:1.2;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+  lp.parentNode.insertBefore(astuce, lp);
 }
