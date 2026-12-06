@@ -1492,6 +1492,7 @@ function afficherDetail(a) {
       </div>
     </div>
   `;
+  ajouterPartageDetail(panneau, a);
   modal.classList.add("ouverte");
   document.getElementById("fermerModal").onclick = () => modal.classList.remove("ouverte");
   modal.onclick = (e) => { if (e.target === modal) modal.classList.remove("ouverte"); };
@@ -1637,7 +1638,6 @@ function ouvrirModalReservation(a) {
   modal.dataset.annoncePrix = a.prix ?? "";
   modal.dataset.proprietaireId = a.proprietaireId || "";
   modal.dataset.proprietaireNom = a.proprietaireNom || "";
-  ajouterPartageDetail(panneau, a);
   modal.dataset.proprietaireWhatsapp = normaliserTelGabon(a.whatsapp || a.tel);
   modal.dataset.estHotel = estHotel ? "1" : "";
 }
