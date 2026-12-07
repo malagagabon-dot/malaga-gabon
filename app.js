@@ -823,6 +823,8 @@ function initFiltres() {
     resynchroniserSelectHebergement();
     rendreTout();
   };
+  const selectPhotos = document.getElementById("filterPhotos");
+  if (selectPhotos) selectPhotos.onchange = () => { filtres.photos = selectPhotos.value; rendreTout(); };
   selectPrix.onchange = () => { filtres.prixMax = selectPrix.value; rendreTout(); };
   if (inputPrixExact) {
     inputPrixExact.oninput = () => {
@@ -836,7 +838,7 @@ function appliquerFiltres(liste) {
   const resultat = liste.filter(a => {
     const okCommune = !filtres.commune || a.commune === filtres.commune;
     const okArr = !filtres.arrondissement || a.arrondissement === filtres.arrondissement;
-    const okType = !filtres.type || a.type === filtres.type;
+    const okType = (!filtres.type || a.type === filtres.type) && (!filtres.photos || (() => { const p = a.photos && a.photos[0]; if (!p) return false; const illu = photosPartageesConnues.has(p); return filtres.photos === "illustratives" ? illu : !illu; })());
     const okPrix = !filtres.prixMax || a.prix <= parseInt(filtres.prixMax);
     const okPrixExact = !filtres.prixExact || a.prix === parseInt(filtres.prixExact);
     const okDisponibles = !filtres.disponibles || !a.statut || a.statut.toLowerCase().includes("dispon");
@@ -1023,6 +1025,8 @@ function initFiltresAvances() {
     selectCommune.value = "";
     selectArrondissement.innerHTML = '<option value="">Tous les arrondissements</option>';
     $("filterType").value = "";
+    if ($("filterPhotos")) $("filterPhotos").value = "";
+    filtres.photos = "";
     $("filterPrix").value = "";
     $("filterPrixExact").value = "";
     if ($("filterVendeur")) $("filterVendeur").value = "";
