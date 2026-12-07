@@ -1436,7 +1436,8 @@ function afficherDetail(a) {
       ${a.photos && a.photos.length ? `
         <div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;">
           ${a.photos.map(p => `<img src="${escapeHTML(p)}" style="height:130px;border-radius:10px;flex-shrink:0;">`).join("")}
-        </div>` : ""}
+        </div>
+        ${(typeof photosPartageesConnues !== "undefined" && photosPartageesConnues.has(a.photos[0])) ? `<div style="font-size:11px;font-style:italic;color:#7a828e;text-align:center;margin:-8px 0 16px;">Image illustrative : aucune photo n'a été fournie par le propriétaire.</div>` : ""}` : ""}
       ${a.video ? `<video src="${escapeHTML(a.video)}" controls style="width:100%;border-radius:10px;margin-bottom:16px;"></video>` : ""}
 
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">
