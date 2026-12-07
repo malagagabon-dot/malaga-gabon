@@ -1514,7 +1514,7 @@ function afficherDetail(a) {
 
       <div style="background:#f5f5f5;padding:16px;border-radius:12px;">
         <h3 style="font-size:14px;font-weight:700;margin-bottom:10px;color:#1A2332;">${estHebergementHotel(a.type) ? "Contacter l'établissement" : "Contacter le propriétaire"}</h3>
-        <div style="font-size:13px;margin-bottom:10px;color:#1A2332;"><strong>${escapeHTML(a.proprietaireNom || "")}</strong></div>
+        <div style="font-size:13px;margin-bottom:10px;color:#1A2332;"><strong>${escapeHTML(/zoom.?hebdo/i.test(a.proprietaireNom || "") ? "" : (a.proprietaireNom || ""))}</strong></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${numeroWhatsApp ? `<a href="https://wa.me/${numeroWhatsApp}?text=${texteWhatsAppContact}" target="_blank" class="btn btn-vert">💬 WhatsApp</a>` : ""}
           ${(a.proprietaireTel || a.tel || a.whatsapp) ? `<a href="tel:${escapeHTML(a.proprietaireTel || a.tel || a.whatsapp)}" class="btn btn-bleu">📞 Appeler</a>` : ""}
