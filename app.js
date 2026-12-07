@@ -1166,6 +1166,7 @@ function rendreListe(listeComplete) {
         <button class="btn-favori ${estFavori(a.id) ? "actif" : ""}" data-id="${a.id}" aria-label="Ajouter aux favoris">${estFavori(a.id) ? "❤️" : "🤍"}</button>
         <span class="badge badge-disponible" style="position:absolute;top:8px;right:8px;">🟢 Disponible</span>
         <span class="badge ${badgeVendeur.classe}" style="position:absolute;bottom:8px;left:8px;">${badgeVendeur.texte}</span>
+        ${(photo && photosPartageesConnues.has(photo)) ? `<span style="position:absolute;bottom:${etoiles ? 38 : 8}px;right:8px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-style:italic;padding:3px 8px;border-radius:12px;">Image illustrative</span>` : ""}
         ${etoiles ? `<span class="badge-etoiles" title="Classement ${etoiles.texte} étoile${etoiles.nombre > 1 ? "s" : ""}" style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.75);color:#FFD700;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.3px;white-space:nowrap;">${etoiles.etoiles} ${etoiles.texte}</span>` : ""}
         ${distanceTexte ? `<span class="badge-distance">📍 ${distanceTexte}</span>` : ""}
       </div>
