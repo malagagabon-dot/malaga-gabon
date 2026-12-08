@@ -169,21 +169,27 @@
     </a>
     <a class="nav-item" onclick="showPage('messages')" data-page="messages">
       <span class="nav-icon">✉️</span> Messages
+      <span class="nav-badge" id="badgeMessages">0</span>
     </a>
     <a class="nav-item" onclick="showPage('stats')" data-page="stats">
       <span class="nav-icon">📈</span> Statistiques
+      <span class="nav-badge" id="badgeStats">0</span>
     </a>
     <a class="nav-item" onclick="showPage('connexions')" data-page="connexions">
       <span class="nav-icon">🕒</span> Connexions
+      <span class="nav-badge" id="badgeConnexions">0</span>
     </a>
     <a class="nav-item" onclick="showPage('classement')" data-page="classement">
       <span class="nav-icon">🔥</span> Classement
+      <span class="nav-badge" id="badgeClassement">0</span>
     </a>
     <a class="nav-item" onclick="showPage('notifications')" data-page="notifications">
       <span class="nav-icon">🔔</span> Notifications
+      <span class="nav-badge" id="badgeNotifs">0</span>
     </a>
     <a class="nav-item" onclick="showPage('parametres')" data-page="parametres">
       <span class="nav-icon">⚙️</span> Paramètres du site
+      <span class="nav-badge" id="badgeParams">0</span>
     </a>
     <div class="nav-sep"></div>
     <a class="nav-item" href="index.html" target="_blank">
@@ -1862,5 +1868,6 @@ initZoomImport({ db, auth, doc, getDoc, setDoc, serverTimestamp, ref: { TYPES_BI
 <script src="./nettoyage-annonces.js?v=1796458713"></script>
 <script src="malaga-notif-pro.js?v=1796556013" defer></script>
 <script src="malaga-notif-panel.js?v=1796556789" defer></script>
+<script src="admin-badges.js?v=1"></script>
 </body>
 </html>
