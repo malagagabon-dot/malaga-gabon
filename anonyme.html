@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Continuer sans compte — MALAGA</title>
+<style>
+  :root { --vert:#009E60; --vert-fonce:#007A4A; --fond:#F1F5F3; --carte:#fff; --texte:#0F172A; --doux:#64748B; --bord:#CBD5E1; }
+  @media (prefers-color-scheme: dark) { :root { --fond:#10161F; --carte:#1A2130; --texte:#F1F5F9; --doux:#94A3B8; --bord:#334155; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fond); color:var(--texte); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { background:linear-gradient(135deg,var(--vert),var(--vert-fonce)); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:12px; }
+  header a { color:#fff; text-decoration:none; font-size:22px; line-height:1; }
+  header strong { font-size:18px; letter-spacing:1px; }
+  main { max-width:520px; margin:0 auto; padding:18px 16px 40px; }
+  h1 { font-size:22px; margin:6px 0 4px; }
+  .sous { color:var(--doux); font-size:14px; margin:0 0 16px; }
+  .roles { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 16px; }
+  .r-carte { background:var(--carte); border:2px solid var(--bord); border-radius:14px; padding:14px 8px; text-align:center; cursor:pointer; color:var(--texte); font:inherit; }
+  .r-carte.on { border-color:var(--vert); box-shadow:0 0 0 3px rgba(0,158,96,.2); }
+  .r-carte .ic { font-size:28px; display:block; }
+  .r-carte b { display:block; margin:4px 0 2px; }
+  .r-carte span.d { font-size:12px; color:var(--doux); }
+  label { display:block; font-size:13px; font-weight:700; margin:0 0 4px; }
+  input { width:100%; padding:13px 12px; border:1.5px solid var(--bord); border-radius:12px; background:var(--carte); color:var(--texte); font-size:16px; margin:0 0 12px; }
+  input:focus { outline:none; border-color:var(--vert); }
+  .note { font-size:12px; color:var(--doux); margin:-4px 0 14px; }
+  #btnAnonyme { width:100%; padding:15px; border:none; border-radius:14px; background:var(--vert); color:#fff; font-size:17px; font-weight:800; cursor:pointer; }
+  #btnAnonyme:disabled { opacity:.6; }
+  #msgAnonyme { display:none; color:#B91C1C; font-size:13.5px; margin:10px 0 0; }
+  #detailAnonyme { color:var(--doux); font-size:11px; margin:4px 0 0; word-break:break-word; }
+  .bas { text-align:center; font-size:13px; color:var(--doux); margin-top:18px; line-height:1.6; }
+  .bas a { color:var(--vert); font-weight:700; }
+</style>
+</head>
+<body>
+<header><a href="index.html" aria-label="Retour à l'accueil">←</a><strong>MALAGA</strong></header>
+<main>
+  <h1>Continuer sans compte</h1>
+  <p class="sous">Aucun email, aucune pièce d'identité. Il suffit de votre numéro de téléphone.</p>
+
+  <div class="roles">
+    <button type="button" class="r-carte" data-role="proprietaire"><span class="ic">🏠</span><b>Propriétaire</b><span class="d">Je publie un logement</span></button>
+    <button type="button" class="r-carte" data-role="chercheur"><span class="ic">🔍</span><b>Chercheur</b><span class="d">Je cherche un logement</span></button>
+  </div>
+
+  <label for="anonTel">Votre numéro de téléphone <span style="color:#B91C1C;">*</span></label>
+  <input type="tel" id="anonTel" inputmode="tel" autocomplete="tel" placeholder="+241 XX XX XX XX">
+  <label for="anonNom">Prénom ou pseudo (facultatif)</label>
+  <input type="text" id="anonNom" maxlength="40" autocomplete="given-name" placeholder="Ex : Marc">
+  <p class="note">Votre numéro est communiqué à l'autre personne (propriétaire ou chercheur) pour vous répondre. Il ne sert qu'à cela.</p>
+
+  <button type="button" id="btnAnonyme">Continuer</button>
+  <div id="msgAnonyme"></div>
+  <div id="detailAnonyme"></div>
+
+  <p class="bas">En continuant, vous acceptez les <a href="cgu.html">CGU</a>.<br>Vos annonces seront marquées « non vérifié » et resteront liées à cet appareil.<br><br>Déjà membre ? <a href="connexion.html">Se connecter</a> · <a href="connexion.html?inscription=1">Créer un compte complet</a></p>
+</main>
+<script type="module" src="anonyme.js?v=3"></script>
+</body>
+</html>

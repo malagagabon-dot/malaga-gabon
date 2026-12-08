@@ -1,13 +1,24 @@
-/* anonyme.js v2 — « Continuer sans compte » avec téléphone obligatoire (pour les retours entre chercheurs et propriétaires) */
+/* anonyme.js v3 — page anonyme.html : propriétaire ou chercheur, téléphone obligatoire, sans compte */
 import { auth, db, doc, setDoc, serverTimestamp, signInAnonymously } from "./firebase-config.js";
 
-const btn = document.getElementById("btnAnonyme");
-const msg = document.getElementById("msgAnonyme");
-function dire(t) { if (msg) { msg.textContent = t; msg.style.display = t ? "block" : "none"; } }
+const $ = (id) => document.getElementById(id);
+const btn = $("btnAnonyme"), msg = $("msgAnonyme"), detail = $("detailAnonyme");
+let role = new URLSearchParams(location.search).get("role") === "chercheur" ? "chercheur" : "proprietaire";
 
+function libelle() { return role === "proprietaire" ? "Continuer et publier mon annonce" : "Continuer et chercher un logement"; }
+function majRole() {
+  document.querySelectorAll(".r-carte").forEach((c) => c.classList.toggle("on", c.dataset.role === role));
+  if (btn && !btn.disabled) btn.textContent = libelle();
+}
+document.querySelectorAll(".r-carte").forEach((c) => c.addEventListener("click", () => { role = c.dataset.role; majRole(); }));
+majRole();
+
+function dire(t, d) {
+  if (msg) { msg.textContent = t || ""; msg.style.display = t ? "block" : "none"; }
+  if (detail) detail.textContent = d || "";
+}
 function telValide() {
-  const champ = document.getElementById("anonTel");
-  const brut = champ ? champ.value.trim() : "";
+  const brut = ($("anonTel") || {}).value ? $("anonTel").value.trim() : "";
   let n = brut;
   try { if (typeof window.normaliserTelGabon === "function") n = window.normaliserTelGabon(brut) || brut; } catch (e) {}
   const chiffres = String(n || "").replace(/\D/g, "");
@@ -16,8 +27,6 @@ function telValide() {
 
 if (btn) {
   btn.addEventListener("click", async () => {
-    const carte = document.querySelector(".role-carte.selectionne");
-    const role = carte && carte.dataset.role === "chercheur" ? "chercheur" : "proprietaire";
     dire("");
     const dejaConnecteReel = auth.currentUser && !auth.currentUser.isAnonymous;
     let tel = "";
@@ -25,13 +34,12 @@ if (btn) {
       tel = telValide();
       if (!tel) {
         dire("Entrez un numéro de téléphone valide (8 chiffres minimum) : il permet de vous joindre et de répondre à vos demandes.");
-        const c = document.getElementById("anonTel"); if (c) c.focus();
+        $("anonTel").focus();
         return;
       }
     }
-    const pseudo = ((document.getElementById("anonNom") || {}).value || "").trim().slice(0, 40);
-    btn.disabled = true;
-    const texte = btn.textContent; btn.textContent = "Un instant…";
+    const pseudo = (($("anonNom") || {}).value || "").trim().slice(0, 40);
+    btn.disabled = true; btn.textContent = "Un instant…";
     try {
       let user = auth.currentUser;
       if (!user) user = (await signInAnonymously(auth)).user;
@@ -47,11 +55,17 @@ if (btn) {
       window.location.href = role === "proprietaire" ? "publier.html?premiereFois=1&anonyme=1" : "index.html";
     } catch (err) {
       console.error(err);
-      const code = err && err.code;
-      dire(code === "auth/operation-not-allowed"
-        ? "Le mode anonyme n'est pas encore activé sur ce site. Merci de créer un compte."
-        : "Impossible de continuer sans compte pour le moment. Réessayez ou créez un compte.");
-      btn.disabled = false; btn.textContent = texte;
+      const code = (err && err.code) || "";
+      let texte = "Impossible de continuer pour le moment. Réessayez dans un instant ou créez un compte.";
+      if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") {
+        texte = "Le mode anonyme n'est pas encore activé sur ce site (réglage Firebase : Authentication, Anonyme). Vous pouvez créer un compte en attendant.";
+      } else if (code === "permission-denied" || code === "firestore/permission-denied") {
+        texte = "Votre profil n'a pas pu être enregistré (autorisation refusée). Réessayez ou créez un compte.";
+      } else if (code === "auth/network-request-failed") {
+        texte = "Connexion internet instable. Vérifiez votre réseau et réessayez.";
+      }
+      dire(texte, code ? "Code : " + code : String((err && err.message) || ""));
+      btn.disabled = false; majRole();
     }
   });
 }
