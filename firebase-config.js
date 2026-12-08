@@ -11,7 +11,8 @@ import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   verifyPasswordResetCode,
-  confirmPasswordReset
+  confirmPasswordReset,
+  signInAnonymously
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
   getFirestore,
@@ -79,6 +80,7 @@ export {
   sendPasswordResetEmail,
   verifyPasswordResetCode,
   confirmPasswordReset,
+  signInAnonymously,
   collection,
   doc,
   addDoc,

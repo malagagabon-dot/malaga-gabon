@@ -656,6 +656,7 @@
           proprietaireRaisonSociale: profil?.raisonSociale || "",
           proprietaireLogoUrl: profil?.logoUrl || "",
           proprietaireStatutEntreprise: profil?.statutEntreprise || "",
+          proprietaireAnonyme: profil?.anonyme === true,
           whatsapp: window.normaliserTelGabon(document.getElementById("whatsapp").value),
           titre: document.getElementById("titre").value.trim(),
           type: typeChoisi,
