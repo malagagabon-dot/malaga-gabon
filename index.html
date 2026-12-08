@@ -22,7 +22,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="img/favicon-180.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20260826a">
+  <link rel="stylesheet" href="style.css?v=1796714110">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
@@ -282,6 +282,7 @@
   <!-- Hero -->
   <section class="hero">
     <h1 class="titre-lux">Trouvez votre logement idéal à Libreville</h1>
+      <div class="ajout-appart-zone"><button type="button" class="btn btn-vert btn-ajout-appart" id="btnAjoutAppart">➕ Ajouter votre appartement ici</button></div>
     <div class="search-bar" style="position:relative;">
       <input type="text" id="search-input" placeholder="Quartier, arrondissement, type de bien..." autocomplete="off">
       <button class="btn btn-jaune" id="btnRechercher">🔍 Rechercher</button>
@@ -1361,5 +1362,10 @@ if(g){var o=g.scrollIntoView;g.scrollIntoView=function(){ouvrir();return o.apply
 </script>
 <script src="malaga-notif-pro.js?v=1796556013" defer></script>
 <script src="malaga-notif-panel.js?v=1796556789" defer></script>
+<script>
+(function(){var b=document.getElementById("btnAjoutAppart");if(!b)return;
+b.addEventListener("click",function(){var t=[].slice.call(document.querySelectorAll(".titre")).filter(function(x){return x.textContent.trim()==="Propriétaire";})[0];
+var c=t&&(t.closest("[onclick],a,button")||t.parentElement);if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.click();}});})();
+</script>
 </body>
 </html>
