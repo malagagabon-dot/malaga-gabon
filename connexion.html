@@ -330,6 +330,7 @@
         <!-- ===== Vérification d'identité ===== -->
         <div id="verifIdentiteBloc" style="margin-top:8px;">
           <h3 style="font-size:14px;margin:0 0 4px;color:var(--vert);" data-i18n>🪪 Vérification d'identité</h3>
+          <p style="font-size:12px;color:#64748b;margin:0 0 8px;">Facultatif : vous pouvez créer votre compte sans ces informations. Les comptes vérifiés inspirent davantage confiance.</p>
           <p class="sous-titre" style="margin-top:0;" data-i18n>
             Ces informations restent privées : elles ne sont visibles que par l'équipe MALAGA, jamais par les autres utilisateurs ni sur les annonces.
           </p>
@@ -773,13 +774,10 @@
       const verifDateNaissance = document.getElementById("verifDateNaissance").value;
       const verifNumeroPiece = document.getElementById("verifNumeroPiece").value.trim();
       const verifAdresse = document.getElementById("verifAdresse").value.trim();
-      if (!verifNomLegal || !verifDateNaissance || !verifNumeroPiece || !verifAdresse) {
-        erreurMsg.textContent = "Merci de compléter tous les champs de la section « Vérification d'identité ».";
-        erreurMsg.classList.add("visible");
-        return;
-      }
-      if (!selfieFichier || !pieceRectoFichier) {
-        erreurMsg.textContent = "Merci d'ajouter votre photo d'identité (selfie) et la photo (recto) de votre pièce.";
+      const verifRempli = !!(verifNomLegal || verifDateNaissance || verifNumeroPiece || verifAdresse || selfieFichier || pieceRectoFichier || pieceVersoFichier);
+      const verifComplet = !!(verifNomLegal && verifDateNaissance && verifNumeroPiece && verifAdresse && selfieFichier && pieceRectoFichier);
+      if (verifRempli && !verifComplet) {
+        erreurMsg.textContent = "La vérification d'identité est facultative, mais si vous la commencez, complétez tous les champs, la photo d'identité et le recto de la pièce. Vous pouvez aussi tout vider pour continuer sans vérification.";
         erreurMsg.classList.add("visible");
         return;
       }
@@ -846,6 +844,7 @@
           } : undefined
         });
 
+        if (verifComplet) {
         // Vérification d'identité : envoi des photos puis écriture du dossier
         // + détection d'anomalies (ne bloque jamais la création du compte).
         btn.textContent = "Envoi des documents d'identité…";
@@ -863,6 +862,7 @@
           tel: document.getElementById("inscriptionTel").value.trim(),
           selfieUrl, pieceRectoUrl, pieceVersoUrl
         });
+        }
 
         // Un compte Propriétaire fraîchement créé est envoyé directement vers le
         // formulaire complet de publication (photos, localisation, moyens de
