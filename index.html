@@ -1309,18 +1309,94 @@
 <script type="module" src="./legende-filtre.js?v=1796559241"></script>
 <script type="module">
 import { dessinerQRCode } from "./malaga-id.js";
+import { auth } from "./firebase-config.js";
 const URL_APP = "https://malagagabon-dot.github.io/malaga-gabon/";
 const petit = document.getElementById("mgQrPetit");
 if (petit) dessinerQRCode(petit, URL_APP, 220).catch(function (e) { console.warn("QR indisponible", e); });
+const ADMIN_EMAIL_QR = "malagagabon@gmail.com";
+async function estAdminQR() {
+  try {
+    if (auth.authStateReady) await auth.authStateReady();
+    const u = auth.currentUser;
+    return !!(u && u.email && u.email.toLowerCase() === ADMIN_EMAIL_QR);
+  } catch (e) { return false; }
+}
+async function carteQR(w, h) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+  const t = Math.round(w * 0.7);
+  const q = document.createElement("canvas");
+  await dessinerQRCode(q, URL_APP, t);
+  const x = Math.round((w - t) / 2), y = Math.round(h * 0.12);
+  g.drawImage(q, x, y, t, t);
+  g.textAlign = "center";
+  g.fillStyle = "#0B3B2E"; g.font = "700 " + Math.round(w * 0.05) + "px Arial, sans-serif";
+  g.fillText("Scannez pour ouvrir MALAGA", w / 2, y + t + w * 0.09);
+  g.fillStyle = "#5b6472"; g.font = "400 " + Math.round(w * 0.03) + "px Arial, sans-serif";
+  g.fillText("Maison à louer au Gabon", w / 2, y + t + w * 0.15);
+  g.fillStyle = "#00965A"; g.font = "500 " + Math.round(w * 0.026) + "px Arial, sans-serif";
+  g.fillText(URL_APP.replace("https://", ""), w / 2, y + t + w * 0.2);
+  return c;
+}
+function telechargerQR(blob, nom) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nom;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function pdfDepuisJPEG(jpeg, pw, ph) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  function push(b) { const u = typeof b === "string" ? enc.encode(b) : b; parts.push(u); len += u.length; }
+  push("%PDF-1.4\n");
+  offs[1] = len; push("1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n");
+  offs[2] = len; push("2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n");
+  offs[3] = len; push("3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>endobj\n");
+  offs[4] = len; push("4 0 obj<</Type/XObject/Subtype/Image/Width " + pw + "/Height " + ph + "/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length " + jpeg.length + ">>stream\n");
+  push(jpeg); push("\nendstream endobj\n");
+  const contenu = "q 595 0 0 842 0 0 cm /Im0 Do Q";
+  offs[5] = len; push("5 0 obj<</Length " + contenu.length + ">>stream\n" + contenu + "\nendstream endobj\n");
+  const xref = len; let x = "xref\n0 6\n0000000000 65535 f \n";
+  for (let i = 1; i <= 5; i++) x += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+  push(x + "trailer<</Size 6/Root 1 0 R>>\nstartxref\n" + xref + "\n%%EOF");
+  return new Blob(parts, { type: "application/pdf" });
+}
+async function exporterQR(format) {
+  if (format === "pdf") {
+    const c = await carteQR(1240, 1754);
+    const bin = atob(c.toDataURL("image/jpeg", 0.95).split(",")[1]);
+    const octets = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+    telechargerQR(pdfDepuisJPEG(octets, 1240, 1754), "qr-malaga.pdf");
+    return;
+  }
+  const c = await carteQR(1200, 1400);
+  c.toBlob(function (b) { if (b) telechargerQR(b, "qr-malaga." + format); }, format === "jpg" ? "image/jpeg" : "image/png", 0.95);
+}
 function ouvrirQR() {
   const ov = document.createElement("div");
   ov.className = "mg-qr-ov";
-  ov.innerHTML = '<div class="mg-qr-box"><h3>MALAGA</h3><canvas id="mgQrGrand"></canvas><small>' + URL_APP + '</small><button class="mg-b1" id="mgQrPartager">Partager</button><button class="mg-b2" id="mgQrFermer">Fermer</button></div>';
+  ov.innerHTML = '<div class="mg-qr-box"><h3>MALAGA</h3><canvas id="mgQrGrand"></canvas><small>' + URL_APP + '</small><button class="mg-b1" id="mgQrPartager">Partager</button><button class="mg-b1" id="mgQrTelecharger" style="display:none">Télécharger</button><button class="mg-b2" id="mgQrFermer">Fermer</button></div>';
   document.body.appendChild(ov);
   dessinerQRCode(document.getElementById("mgQrGrand"), URL_APP, 520).catch(function () {});
   function fermer() { ov.remove(); }
   ov.addEventListener("click", function (e) { if (e.target === ov) fermer(); });
   document.getElementById("mgQrFermer").addEventListener("click", fermer);
+  estAdminQR().then(function (ok) {
+    const bt = document.getElementById("mgQrTelecharger");
+    if (!ok || !bt) return;
+    bt.style.display = "";
+    const ligne = document.createElement("div");
+    ligne.style.cssText = "display:none;margin-top:12px;";
+    ["png", "jpg", "pdf"].forEach(function (f) {
+      const b = document.createElement("button");
+      b.className = "mg-b2"; b.textContent = f.toUpperCase();
+      b.addEventListener("click", function () { exporterQR(f).catch(function () {}); });
+      ligne.appendChild(b);
+    });
+    bt.parentNode.appendChild(ligne);
+    bt.addEventListener("click", function () { ligne.style.display = ligne.style.display === "none" ? "block" : "none"; });
+  });
   document.getElementById("mgQrPartager").addEventListener("click", async function () {
     try {
       if (navigator.share) await navigator.share({ title: "MALAGA", text: "Trouvez un logement à louer au Gabon avec MALAGA", url: URL_APP });
