@@ -721,7 +721,8 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       } catch (err) {
         console.error(err);
-        erreurMsg.textContent = "Une erreur est survenue lors de la publication. Réessayez.";
+        console.error("[publication]", err && err.code, err && err.message);
+        erreurMsg.textContent = "Une erreur est survenue lors de la publication. Réessayez." + (err ? " [" + (err.code || String(err.message || err).slice(0, 110)) + "]" : "");
         erreurMsg.classList.add("visible");
         btn.disabled = false; btn.textContent = "Publier l'annonce";
       }
