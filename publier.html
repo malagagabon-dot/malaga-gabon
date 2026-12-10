@@ -621,10 +621,12 @@
       btn.disabled = true; btn.textContent = "Publication en cours…";
 
       try {
+        window.__etapePub = "profil";
         const profil = await getProfil(utilisateurCourant.uid);
         const nouvelleRef = doc(collection(db, "annonces"));
 
         // Upload des photos vers Cloudinary
+        window.__etapePub = "photos";
         const urlsPhotos = [];
         for (let i = 0; i < photosFichiers.length; i++) {
           btn.textContent = `Envoi des photos… (${i + 1}/${photosFichiers.length})`;
@@ -633,6 +635,7 @@
         }
 
         // Upload de la vidéo vers Cloudinary
+        window.__etapePub = "video";
         let urlVideo = null;
         if (videoFichier) {
           btn.textContent = "Envoi de la vidéo…";
@@ -645,6 +648,7 @@
         const hebergementHotel = estHebergementHotel(typeChoisi);
         const residentiel = !hebergementHotel && estResidentiel(typeChoisi);
 
+        window.__etapePub = "enregistrement";
         await setDoc(nouvelleRef, {
           proprietaireId: utilisateurCourant.uid,
           proprietaireNom: profil?.nom || "",
@@ -654,7 +658,7 @@
           // sur chaque carte d'annonce sans lecture supplémentaire.
           proprietaireCompteType: profil?.compteType || "particulier",
           proprietaireRaisonSociale: profil?.raisonSociale || "",
-          proprietaireLogoUrl: profil?.logoUrl || "",
+          proprietaireLogoUrl: (typeof profil?.logoUrl === "string" && profil.logoUrl.length < 1000 && !profil.logoUrl.startsWith("data:")) ? profil.logoUrl : "",
           proprietaireStatutEntreprise: profil?.statutEntreprise || "",
           proprietaireAnonyme: profil?.anonyme === true,
           whatsapp: window.normaliserTelGabon(document.getElementById("whatsapp").value),
@@ -706,6 +710,7 @@
         });
 
         // Notification email à l'admin (n'empêche jamais la publication en cas d'échec)
+        window.__etapePub = "email (annonce deja enregistree)";
         window.MALAGA_EMAIL?.envoyerEmail("Nouvelle annonce publiée", {
           titre: document.getElementById("titre").value.trim(),
           type: document.getElementById("type").value,
@@ -722,7 +727,7 @@
       } catch (err) {
         console.error(err);
         console.error("[publication]", err && err.code, err && err.message);
-        erreurMsg.textContent = "Une erreur est survenue lors de la publication. Réessayez." + (err ? " [" + (err.code || String(err.message || err).slice(0, 110)) + "]" : "");
+        erreurMsg.textContent = "Une erreur est survenue lors de la publication. Réessayez." + (err ? " [" + (window.__etapePub || "?") + " : " + (err.code || String(err.message || err).slice(0, 110)) + "]" : "");
         erreurMsg.classList.add("visible");
         btn.disabled = false; btn.textContent = "Publier l'annonce";
       }
