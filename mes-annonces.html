@@ -547,7 +547,13 @@
           + ".partage-boutons{display:flex;flex-wrap:wrap;gap:6px;}"
           + ".partage-boutons button,.partage-boutons a{font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;border:1px solid #009E60;background:#fff;color:#009E60;text-decoration:none;cursor:pointer;}"
           + ".partage-boutons .p-wa{background:#25D366;border-color:#25D366;color:#fff;}"
-          + ".partage-boutons .p-fb{background:#1877F2;border-color:#1877F2;color:#fff;}";
+          + ".partage-boutons .p-fb{background:#1877F2;border-color:#1877F2;color:#fff;}"
+          + ".partage-annonce{width:100%;box-sizing:border-box;flex-basis:100%;}"
+          + ".partage-lien{display:none;}"
+          + ".partage-boutons{display:grid!important;grid-template-columns:repeat(2,1fr);gap:6px;}"
+          + ".partage-boutons button,.partage-boutons a{text-align:center;white-space:nowrap;padding:8px 4px;}"
+          + "body.theme-sombre .partage-annonce{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.15);}"
+          + "body.theme-sombre .partage-boutons button{background:transparent;color:#4ADE80;border-color:#4ADE80;}";
         document.head.appendChild(st);
       }
       const lien = "https://malaga-partage.malagagabon.workers.dev/a/" + encodeURIComponent(a.id);
@@ -605,8 +611,7 @@
       boutons.appendChild(fb);
 
       bloc.appendChild(boutons);
-      const colonneInfo = ligne.children[1] || ligne;
-      colonneInfo.appendChild(bloc);
+      ligne.insertAdjacentElement("afterend", bloc);
     }
 
     function rendreListe(annonces) {
