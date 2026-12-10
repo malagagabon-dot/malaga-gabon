@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes résidences — MALAGA</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="harmonie-ui.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  body{padding-bottom:40px;}
+  .r-wrap{max-width:760px;margin:0 auto;padding:16px;}
+  .r-top{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+  .r-top a{text-decoration:none;font-size:22px;color:var(--texte);}
+  .r-top h1{font-size:19px;margin:0;color:var(--texte);}
+  .r-carte{background:color-mix(in srgb,var(--texte) 6%,transparent);border:1px solid color-mix(in srgb,var(--texte) 15%,transparent);border-radius:14px;padding:14px;margin-bottom:12px;color:var(--texte);}
+  .r-carte h3{margin:0 0 4px;font-size:15px;}
+  .r-meta{font-size:12.5px;opacity:.8;margin-top:3px;}
+  .r-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;}
+  .r-btn{display:block;padding:9px 6px;border-radius:10px;border:1px solid var(--vert);background:transparent;color:var(--vert);font-weight:700;font-size:12.5px;text-align:center;text-decoration:none;cursor:pointer;}
+  .r-btn.plein{background:var(--vert);color:#fff;}
+  .r-btn.danger{border-color:#DC2626;color:#DC2626;}
+  .r-form label{display:block;font-size:12.5px;font-weight:700;margin:10px 0 4px;}
+  .r-form input,.r-form select,.r-form textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid color-mix(in srgb,var(--texte) 20%,transparent);background:transparent;color:var(--texte);font-size:14px;}
+  .r-form select option{color:#111;}
+  .r-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .r-chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .r-chips label{margin:0;font-weight:600;display:flex;align-items:center;gap:5px;padding:6px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--texte) 20%,transparent);font-size:12.5px;}
+  .r-chips input{width:auto;}
+  .r-modele{border:1px dashed color-mix(in srgb,var(--texte) 25%,transparent);border-radius:12px;padding:10px;margin-top:10px;}
+  .r-modele-tete{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:13px;}
+  #rCarte{height:200px;border-radius:10px;margin-top:6px;}
+  .r-msg{font-size:13px;margin-top:10px;color:#DC2626;}
+  .r-vide{text-align:center;padding:14px;border:1px dashed color-mix(in srgb,var(--texte) 20%,transparent);border-radius:12px;font-size:13px;color:var(--texte);margin-bottom:12px;}
+</style>
+</head>
+<body>
+<div class="r-wrap">
+  <div class="r-top"><a href="profil.html">←</a><h1>🏢 Mes résidences</h1></div>
+  <div id="rEtat" class="r-vide">Chargement…</div>
+  <div id="rListe"></div>
+  <button type="button" class="r-btn plein" id="rNouveau" style="width:100%;display:none;">➕ Nouvelle résidence</button>
+
+  <form class="r-carte r-form" id="rForm" style="display:none;">
+    <h3 id="rFormTitre">Nouvelle résidence</h3>
+    <label>Nom de la résidence *</label><input id="fNom" maxlength="120" placeholder="Ex : Résidence Les Palmiers">
+    <div class="r-2"><div><label>Quartier *</label><input id="fQuartier" placeholder="Ex : Bel-Air"></div><div><label>Commune</label><input id="fCommune" placeholder="Ex : Libreville"></div></div>
+    <label>Point de repère</label><input id="fRepere" placeholder="Ex : Derrière la pharmacie…">
+    <label>Emplacement sur la carte (facultatif)</label>
+    <button type="button" class="r-btn" id="fGps" style="width:100%;">🛰️ Utiliser ma position</button>
+    <div id="rCarte"></div>
+    <div class="r-meta" id="fPos">Touchez la carte pour placer la résidence.</div>
+    <label>Description</label><textarea id="fDesc" rows="3"></textarea>
+    <div class="r-2"><div><label>Bâtiments / blocs</label><input id="fBat" placeholder="Ex : A, B, C"></div><div><label>Nombre d'étages</label><input id="fEtages" type="number" min="0"></div></div>
+    <label>Équipements communs</label><div class="r-chips" id="fEquip"></div>
+    <div class="r-2"><div><label>Charges / mois (FCFA)</label><input id="fCharges" type="number" min="0"></div><div><label>Compteurs eau / électricité</label><select id="fCompteur"><option value="">—</option><option>Individuels</option><option>Partagés</option><option>Prépayés</option></select></div></div>
+    <div class="r-2"><div><label>Caution (mois)</label><input id="fCaution" type="number" min="0"></div><div><label>Avance (mois)</label><input id="fAvance" type="number" min="0"></div></div>
+    <label>Conditions du bail</label><textarea id="fConditions" rows="2" placeholder="Durée minimale, frais d'agence…"></textarea>
+    <label>Modèles de logement *</label>
+    <div id="fModeles"></div>
+    <button type="button" class="r-btn" id="fAjoutModele" style="width:100%;margin-top:8px;">➕ Ajouter un modèle</button>
+    <div class="r-msg" id="fMsg"></div>
+    <div class="r-2" style="margin-top:12px;"><button type="button" class="r-btn" id="fAnnuler">Annuler</button><button type="submit" class="r-btn plein" id="fEnregistrer">Enregistrer</button></div>
+  </form>
+</div>
+<script type="module">
+import { auth, db } from "./firebase-config.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { collection, doc, getDoc, getDocs, query, where, setDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const EQUIP = ["Gardiennage 24h", "Parking", "Groupe électrogène", "Forage", "Piscine", "Clôture", "Caméras", "Ascenseur", "Wifi", "Espace vert", "Aire de jeux", "Salle de sport"];
+const TYPES = ["Appartement", "Studio", "Chambre", "Villa", "Maison", "Bureau", "Local commercial"];
+let uid = null, editionId = null, carte = null, marqueur = null, pos = null, residences = [];
+
+$("fEquip").innerHTML = EQUIP.map((e) => `<label><input type="checkbox" value="${esc(e)}"> ${esc(e)}</label>`).join("");
+
+function ajouterModele(m = {}) {
+  if (document.querySelectorAll(".r-modele").length >= 30) return;
+  const d = document.createElement("div"); d.className = "r-modele";
+  d.innerHTML = `<div class="r-modele-tete"><span>Modèle</span><button type="button" class="r-btn danger" style="padding:4px 10px;">✕</button></div>
+    <div class="r-2"><div><label>Nom du modèle</label><input data-k="nom" placeholder="Ex : F3 standard"></div><div><label>Type</label><select data-k="type">${TYPES.map((t) => `<option>${t}</option>`).join("")}</select></div></div>
+    <div class="r-2"><div><label>Chambres</label><input data-k="chambres" type="number" min="0"></div><div><label>Salons</label><input data-k="salons" type="number" min="0"></div></div>
+    <div class="r-2"><div><label>Salles de bain</label><input data-k="sdb" type="number" min="0"></div><div><label>Surface (m²)</label><input data-k="surface" type="number" min="0"></div></div>
+    <div class="r-2"><div><label>Loyer / mois (FCFA)</label><input data-k="loyer" type="number" min="0"></div><div><label>Nombre d'unités</label><input data-k="nbUnites" type="number" min="1"></div></div>`;
+  d.querySelectorAll("[data-k]").forEach((el) => { if (m[el.dataset.k] != null) el.value = m[el.dataset.k]; });
+  d.querySelector(".danger").onclick = () => d.remove();
+  $("fModeles").appendChild(d);
+}
+function lireModeles() {
+  return [...document.querySelectorAll(".r-modele")].map((d) => {
+    const m = {};
+    d.querySelectorAll("[data-k]").forEach((el) => { m[el.dataset.k] = el.type === "number" ? (el.value === "" ? null : Number(el.value)) : el.value.trim(); });
+    return m;
+  }).filter((m) => m.nom);
+}
+function placer(lat, lng) {
+  pos = { lat, lng };
+  if (!marqueur) {
+    marqueur = L.marker([lat, lng], { draggable: true }).addTo(carte);
+    marqueur.on("dragend", () => { const p = marqueur.getLatLng(); placer(p.lat, p.lng); });
+  } else marqueur.setLatLng([lat, lng]);
+  $("fPos").textContent = `✅ Position : ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+}
+function initCarte() {
+  if (!carte) {
+    carte = L.map("rCarte").setView([0.4162, 9.4673], 13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(carte);
+    carte.on("click", (e) => placer(e.latlng.lat, e.latlng.lng));
+  }
+  setTimeout(() => carte.invalidateSize(), 150);
+}
+$("fGps").onclick = () => {
+  if (!navigator.geolocation) { $("fPos").textContent = "❌ Géolocalisation indisponible : touchez la carte."; return; }
+  $("fPos").textContent = "📡 Localisation…";
+  navigator.geolocation.getCurrentPosition(
+    (p) => { placer(p.coords.latitude, p.coords.longitude); carte.setView([p.coords.latitude, p.coords.longitude], 16); },
+    () => { $("fPos").textContent = "❌ Position indisponible : touchez la carte."; },
+    { enableHighAccuracy: true, timeout: 15000 });
+};
+$("fAjoutModele").onclick = () => ajouterModele();
+
+function ouvrirForm(r = null) {
+  editionId = r ? r.id : null;
+  $("rFormTitre").textContent = r ? "Modifier la résidence" : "Nouvelle résidence";
+  const v = (id, val) => { $(id).value = val ?? ""; };
+  v("fNom", r?.nom); v("fQuartier", r?.quartier); v("fCommune", r?.commune); v("fRepere", r?.pointRepere); v("fDesc", r?.description);
+  v("fBat", (r?.batiments || []).join(", ")); v("fEtages", r?.nbEtages); v("fCharges", r?.charges); v("fCompteur", r?.compteur);
+  v("fCaution", r?.cautionMois); v("fAvance", r?.avanceMois); v("fConditions", r?.conditionsBail);
+  $("fEquip").querySelectorAll("input").forEach((c) => { c.checked = (r?.equipementsCommuns || []).includes(c.value); });
+  $("fModeles").innerHTML = ""; (r?.modeles?.length ? r.modeles : [{}]).forEach(ajouterModele);
+  $("fMsg").textContent = "";
+  $("rForm").style.display = "block"; $("rNouveau").style.display = "none"; $("rListe").style.display = "none"; $("rEtat").style.display = "none";
+  initCarte();
+  pos = null; if (marqueur) { marqueur.remove(); marqueur = null; }
+  $("fPos").textContent = "Touchez la carte pour placer la résidence.";
+  if (typeof r?.lat === "number" && typeof r?.lng === "number") setTimeout(() => { placer(r.lat, r.lng); carte.setView([r.lat, r.lng], 16); }, 200);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function fermerForm() {
+  $("rForm").style.display = "none"; $("rNouveau").style.display = "block"; $("rListe").style.display = "block";
+  $("rEtat").style.display = residences.length ? "none" : "block";
+}
+$("rNouveau").onclick = () => ouvrirForm();
+$("fAnnuler").onclick = fermerForm;
+
+$("rForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const nom = $("fNom").value.trim(), quartier = $("fQuartier").value.trim(), modeles = lireModeles();
+  if (!nom || !quartier) { $("fMsg").textContent = "Indiquez le nom et le quartier de la résidence."; return; }
+  if (!modeles.length) { $("fMsg").textContent = "Ajoutez au moins un modèle avec un nom."; return; }
+  const num = (id) => ($(id).value === "" ? null : Number($(id).value));
+  const donnees = {
+    proprietaireId: uid, nom, quartier,
+    commune: $("fCommune").value.trim(), pointRepere: $("fRepere").value.trim(), description: $("fDesc").value.trim(),
+    lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
+    batiments: $("fBat").value.split(",").map((s) => s.trim()).filter(Boolean),
+    nbEtages: num("fEtages"),
+    equipementsCommuns: [...$("fEquip").querySelectorAll("input:checked")].map((c) => c.value),
+    charges: num("fCharges"), compteur: $("fCompteur").value,
+    cautionMois: num("fCaution"), avanceMois: num("fAvance"), conditionsBail: $("fConditions").value.trim(),
+    modeles, nbUnitesTotal: modeles.reduce((s, m) => s + (m.nbUnites || 0), 0),
+    dateMaj: serverTimestamp()
+  };
+  const btn = $("fEnregistrer"); btn.disabled = true; btn.textContent = "Enregistrement…";
+  try {
+    const ref = editionId ? doc(db, "residences", editionId) : doc(collection(db, "residences"));
+    if (!editionId) donnees.dateCreation = serverTimestamp();
+    await setDoc(ref, donnees, { merge: true });
+    await charger(); fermerForm();
+  } catch (err) { $("fMsg").textContent = "Erreur : " + (err.code || err.message); }
+  btn.disabled = false; btn.textContent = "Enregistrer";
+});
+
+async function charger() {
+  const snap = await getDocs(query(collection(db, "residences"), where("proprietaireId", "==", uid)));
+  residences = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  $("rEtat").textContent = "Aucune résidence pour le moment. Créez la première avec le bouton ci-dessous.";
+  $("rEtat").style.display = residences.length ? "none" : "block";
+  $("rListe").innerHTML = residences.map((r) => `
+    <div class="r-carte">
+      <h3>🏢 ${esc(r.nom)}</h3>
+      <div class="r-meta">📍 ${esc(r.quartier)}${r.commune ? ", " + esc(r.commune) : ""} · ${(r.modeles || []).length} modèle(s) · ${r.nbUnitesTotal || 0} logement(s)</div>
+      <div class="r-meta">${(r.modeles || []).map((m) => esc(m.nom) + (m.loyer ? " — " + Number(m.loyer).toLocaleString("fr-FR") + " FCFA" : "")).join(" · ")}</div>
+      <div class="r-actions">
+        <a class="r-btn plein" href="publier.html?residence=${encodeURIComponent(r.id)}">➕ Logement</a>
+        <button type="button" class="r-btn" data-modif="${esc(r.id)}">✏️ Modifier</button>
+        <button type="button" class="r-btn danger" data-suppr="${esc(r.id)}">🗑️ Suppr.</button>
+      </div>
+    </div>`).join("");
+}
+$("rListe").addEventListener("click", async (e) => {
+  const m = e.target.closest("[data-modif]"), s = e.target.closest("[data-suppr]");
+  if (m) ouvrirForm(residences.find((r) => r.id === m.dataset.modif));
+  if (s) {
+    const r = residences.find((x) => x.id === s.dataset.suppr);
+    if (!r || !confirm(`Supprimer la résidence « ${r.nom} » ? Les annonces déjà publiées restent en ligne.`)) return;
+    try { await deleteDoc(doc(db, "residences", r.id)); await charger(); fermerForm(); }
+    catch (err) { alert("Erreur : " + (err.code || err.message)); }
+  }
+});
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { location.href = "connexion.html"; return; }
+  uid = user.uid;
+  try {
+    const p = await getDoc(doc(db, "users", uid));
+    const type = p.exists() ? p.data().compteType : "";
+    if (!["entreprise", "hotel"].includes(type) && user.email !== "malagagabon@gmail.com") {
+      $("rEtat").textContent = "Les résidences sont réservées aux comptes Agence / Entreprise et Hôtel.";
+      return;
+    }
+    $("rNouveau").style.display = "block";
+    await charger();
+  } catch (err) { $("rEtat").textContent = "Erreur de chargement : " + (err.code || err.message); }
+});
+</script>
+</body>
+</html>
