@@ -622,7 +622,7 @@
 
       try {
         window.__etapePub = "profil";
-        const profil = await getProfil(utilisateurCourant.uid);
+        const pourUid = (utilisateurCourant.email === "malagagabon@gmail.com" && new URLSearchParams(location.search).get("pour")) || utilisateurCourant.uid; const profil = await getProfil(pourUid);
         const nouvelleRef = doc(collection(db, "annonces"));
 
         // Upload des photos vers Cloudinary
@@ -650,7 +650,7 @@
 
         window.__etapePub = "enregistrement";
         await setDoc(nouvelleRef, {
-          proprietaireId: utilisateurCourant.uid,
+          proprietaireId: pourUid,
           proprietaireNom: profil?.nom || "",
           proprietaireTel: profil?.tel || "",
           proprietaireEmail: document.getElementById("emailContact").value.trim() || profil?.email || "",

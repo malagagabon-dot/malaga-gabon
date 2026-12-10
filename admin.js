@@ -4499,7 +4499,7 @@ async function loadConnexions(){
     liste.forEach(function(s){
       if(s.jour!==jourCourant){jourCourant=s.jour;
         html+='<tr><td colspan="6" style="background:#eef6f1;font-weight:800;">📅 '+escConn(s.t.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' — '+parJour[s.jour]+' connexion(s)</td></tr>';}
-      html+='<tr><td>'+escConn(s.t.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))+'</td><td>'+(s.membre?'👤 ':'❔ ')+escConn(s.nom)+'</td><td>'+escConn(s.pays||'—')+'</td><td>'+escConn(s.region||'—')+'</td><td>'+escConn(s.ville||'—')+'</td><td>'+escConn(s.appareil||'—')+'</td></tr>';
+      html+='<tr><td>'+escConn(s.t.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))+'</td><td'+(s.membre?' data-uid="'+escConn(s.uid)+'" style="color:#0A7A45;text-decoration:underline;cursor:pointer"':'')+'>'+(s.membre?'👤 ':'❔ ')+escConn(s.nom)+'</td><td>'+escConn(s.pays||'—')+'</td><td>'+escConn(s.region||'—')+'</td><td>'+escConn(s.ville||'—')+'</td><td>'+escConn(s.appareil||'—')+'</td></tr>';
     });
     body.innerHTML=html||'<tr><td colspan="6">Aucune connexion enregistrée.</td></tr>';
     var r=document.getElementById('connexionsResume'); if(r) r.textContent=tot+' connexions · '+mem+' membres · '+(tot-mem)+' inconnus';
