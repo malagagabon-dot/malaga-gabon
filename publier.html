@@ -333,7 +333,7 @@
       const formData = new FormData();
       formData.append("file", fichier);
       formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-      let reponse; for (let essai = 1; ; essai++) { try { reponse = await fetch(url, { method: "POST", body: formData }); break; } catch (e) { if (essai >= 3) throw e; await new Promise((r) => setTimeout(r, 2000 * essai)); } }
+      let reponse; for (let essai = 1; ; essai++) { try { const copie = new Blob([await fichier.arrayBuffer()], { type: fichier.type || "image/jpeg" }); formData.set("file", copie, fichier.name || "photo.jpg"); reponse = await fetch(url, { method: "POST", body: formData }); break; } catch (e) { if (essai >= 3) throw new Error(e.name + " " + e.message + " (" + Math.round(fichier.size / 1024) + " Ko, " + (navigator.onLine ? "en ligne" : "hors ligne") + ")"); await new Promise((r) => setTimeout(r, 2000 * essai)); } }
       if (!reponse.ok) throw new Error("Échec de l'envoi vers Cloudinary");
       const data = await reponse.json();
       return data.secure_url;
