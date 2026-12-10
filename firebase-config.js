@@ -9,7 +9,7 @@ import {
   signOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  sendPasswordResetEmail,
+  sendPasswordResetEmail, sendEmailVerification,
   verifyPasswordResetCode,
   confirmPasswordReset,
   signInAnonymously
@@ -77,7 +77,7 @@ export {
   signOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  sendPasswordResetEmail,
+  sendPasswordResetEmail, sendEmailVerification,
   verifyPasswordResetCode,
   confirmPasswordReset,
   signInAnonymously,

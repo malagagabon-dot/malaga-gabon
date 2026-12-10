@@ -10,7 +10,7 @@ import {
   signOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  sendPasswordResetEmail,
+  sendPasswordResetEmail, sendEmailVerification,
   doc, setDoc, getDoc, serverTimestamp, collection, addDoc
 } from "./firebase-config.js";
 
@@ -64,6 +64,8 @@ export async function inscrire({ email, motDePasse, nom, tel, role, compteType, 
   }
 
   await setDoc(doc(db, "users", uid), donnees);
+
+  try { await sendEmailVerification(credentiels.user, { url: "https://malagagabon-dot.github.io/malaga-gabon/connexion.html" }); } catch (e) { console.warn("E-mail de confirmation non envoyé :", e.code || e.message); }
 
   return credentiels.user;
 }
