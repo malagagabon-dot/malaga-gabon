@@ -1410,5 +1410,66 @@
 <script src="malaga-notif-pro.js?v=1796556013" defer></script>
 <script src="malaga-notif-panel.js?v=1796556789" defer></script>
 <script src="identite-import.js?v=1"></script>
+
+<style>
+  .profil-btn-modifier{top:10px!important;right:10px!important;padding:5px 10px!important;font-size:11px!important;}
+  .profil-infos{padding-top:18px;}
+  .profil-nom{white-space:normal!important;line-height:1.25;}
+  .profil-stats{grid-template-columns:repeat(2,1fr)!important;gap:8px!important;}
+  @media(min-width:700px){.profil-stats{grid-template-columns:repeat(4,1fr)!important;}}
+  .stat-carte{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 8px!important;cursor:pointer;}
+  .stat-carte .n{font-size:18px!important;} .stat-carte .l{margin-top:0!important;}
+  .stat-carte,.profil-entreprise,.profil-verif,.carte-qr{background:color-mix(in srgb,var(--texte) 6%,transparent)!important;border-color:color-mix(in srgb,var(--texte) 15%,transparent)!important;}
+  .profil-onglets{max-width:1000px;margin:14px auto 0;padding:0 20px;display:flex;gap:6px;}
+  .profil-onglets button{flex:1;padding:9px 4px;border-radius:999px;border:1px solid color-mix(in srgb,var(--texte) 18%,transparent);background:transparent;color:var(--texte);font-weight:700;font-size:12.5px;cursor:pointer;}
+  .profil-onglets button.actif{background:var(--vert);border-color:var(--vert);color:#fff;}
+  .profil-section{margin-top:18px!important;scroll-margin-top:90px;}
+  .hors-onglet{display:none!important;}
+</style>
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const sec = (el) => el ? el.closest(".profil-section") : null;
+  const stats = $("profilStats"); if (!stats) return;
+  const barre = document.createElement("div"); barre.className = "profil-onglets";
+  const boite = document.createElement("div"); boite.className = "profil-section";
+  stats.insertAdjacentElement("afterend", barre);
+  barre.insertAdjacentElement("afterend", boite);
+  [$("profilEntreprise"), $("profilVerif")].forEach((el) => el && boite.appendChild(el));
+  const sp = $("sectionProprio");
+  const groupes = {
+    compte: [boite, sec($("carteQR")), sec($("btnDeconnexion"))],
+    proprio: [sp, $("sectionDemandesRecues"), $("sectionLikesRecus")],
+    chercheur: [sec($("listeFavoris")), sec($("listeRdv"))]
+  };
+  const noms = { compte: "👤 Compte", proprio: "🏘️ Propriétaire", chercheur: "🔍 Chercheur" };
+  const boutons = {}; let actif = "chercheur", choisi = false;
+  function activer(k) {
+    actif = k;
+    for (const g in groupes) {
+      groupes[g].forEach((el) => el && el.classList.toggle("hors-onglet", g !== k));
+      boutons[g].classList.toggle("actif", g === k);
+    }
+  }
+  Object.keys(noms).forEach((k) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = noms[k];
+    b.onclick = () => { choisi = true; activer(k); };
+    boutons[k] = b; barre.appendChild(b);
+  });
+  function majProprio() {
+    const est = sp && sp.style.display !== "none";
+    boutons.proprio.style.display = est ? "" : "none";
+    if (est && !choisi && actif !== "proprio") activer("proprio");
+    if (!est && actif === "proprio") activer("chercheur");
+  }
+  if (sp) new MutationObserver(majProprio).observe(sp, { attributes: true, attributeFilter: ["style"] });
+  activer(actif); majProprio();
+  [["statFavoris", "chercheur", groupes.chercheur[0]], ["statRdv", "chercheur", groupes.chercheur[1]],
+   ["statAnnonces", "proprio", sp], ["statLikesRecus", "proprio", $("sectionLikesRecus")]].forEach(([id, k, cible]) => {
+    const c = $(id) && $(id).closest(".stat-carte");
+    if (c) c.addEventListener("click", () => { choisi = true; activer(k); if (cible) cible.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  });
+})();
+</script>
 </body>
 </html>
