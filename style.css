@@ -936,3 +936,9 @@ body.theme-sombre .alertes-item.non-vue { background: rgba(16,185,129,.12); }
   50%  { background: var(--vert-fonce); box-shadow: none; filter: brightness(.55); }
 }
 @media (prefers-reduced-motion: reduce) { .btn-ajout-appart { animation: none; } }
+
+/* FIX-MINIATURE : la photo ne déborde plus sur le texte (mobile) */
+@media (max-width: 560px) {
+  .ligne-annonce { grid-template-columns: 72px minmax(0, 1fr); align-items: start; }
+  .ligne-annonce .miniature { width: 72px; height: 72px; }
+}
