@@ -292,7 +292,7 @@
           </div>
 
           <div class="champ">
-            <label id="labelGeoloc" data-i18n>📍 Localisation du siège / bureaux *</label>
+            <label id="labelGeoloc" data-i18n>📍 Localisation du siège / bureaux (facultatif)</label>
             <div class="geoloc-zone">
               <div class="geoloc-statut" id="geolocStatut" data-i18n>Aucune localisation enregistrée</div>
               <button type="button" class="btn btn-outline" id="btnGeolocaliser" style="width:100%;" data-i18n>🛰️ Utiliser ma position GPS actuelle</button>
@@ -683,7 +683,7 @@
         tel: "Téléphone du service commercial *",
         email: "Email du service commercial",
         adresse: "Adresse du service commercial",
-        geoloc: "📍 Localisation du siège / bureaux *",
+        geoloc: "📍 Localisation du siège / bureaux (facultatif)",
         note: "ℹ️ Votre profil (logo, contact, localisation) sera visible dès la création de votre compte, avec un catalogue prêt à recevoir vos annonces. Le badge « 🏢 Professionnel vérifié » s'affichera une fois votre profil validé par l'équipe MALAGA."
       },
       hotel: {
@@ -694,7 +694,7 @@
         tel: "Téléphone de la réception *",
         email: "Email de réservation",
         adresse: "Adresse de l'établissement",
-        geoloc: "📍 Localisation de l'établissement *",
+        geoloc: "📍 Localisation de l'établissement (facultatif)",
         note: "ℹ️ Votre profil (logo, contact, localisation, équipements) sera visible dès la création de votre compte. Le badge « 🏨 Hôtel/Motel vérifié » s'affichera une fois votre profil validé par l'équipe MALAGA. Vous pourrez ensuite publier vos catégories de chambres, comme des annonces classiques."
       }
     };
@@ -807,11 +807,6 @@
         }
         if (estHotel && !document.getElementById("hotNombreChambres").value) {
           erreurMsg.textContent = "Indiquez le nombre total de chambres de votre établissement.";
-          erreurMsg.classList.add("visible");
-          return;
-        }
-        if (geolocLat === null || geolocLng === null) {
-          erreurMsg.textContent = "Indiquez la localisation de votre siège / bureaux (bouton GPS ou clic sur la carte).";
           erreurMsg.classList.add("visible");
           return;
         }
