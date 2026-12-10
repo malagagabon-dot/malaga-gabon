@@ -181,6 +181,48 @@
     <p>📞 +241 60 14 19 24 &nbsp;|&nbsp; ✉️ malagagabon@gmail.com</p>
   </footer>
 
+    <div class="ent-section" id="sectionResidences" style="display:none;">
+    <h2>🏢 Nos résidences</h2>
+    <div id="listeResidences"></div>
+  </div>
+  <style>
+    .res-carte{border:1px solid color-mix(in srgb,var(--texte) 15%,transparent);background:color-mix(in srgb,var(--texte) 5%,transparent);border-radius:14px;padding:12px;margin-bottom:10px;color:var(--texte);}
+    .res-carte h3{margin:0 0 4px;font-size:15px;}
+    .res-meta{font-size:12.5px;opacity:.85;margin-top:3px;}
+    .res-modele{border-top:1px dashed color-mix(in srgb,var(--texte) 20%,transparent);margin-top:8px;padding-top:8px;font-size:13px;}
+    .res-unites{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;}
+    .res-unites span{font-size:11.5px;padding:3px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--texte) 20%,transparent);}
+  </style>
+  <script type="module">
+    import { db } from "./firebase-config.js";
+    import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    (async () => {
+      const p = new URLSearchParams(location.search);
+      const uid = p.get("id") || p.get("uid") || p.get("u");
+      if (!uid) return;
+      const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const fcfa = (n) => Number(n).toLocaleString("fr-FR") + " FCFA";
+      try {
+        const [rs, as] = await Promise.all([
+          getDocs(query(collection(db, "residences"), where("proprietaireId", "==", uid))),
+          getDocs(query(collection(db, "annonces"), where("proprietaireId", "==", uid)))
+        ]);
+        if (rs.empty) return;
+        const annonces = as.docs.map((d) => ({ id: d.id, ...d.data() }));
+        document.getElementById("listeResidences").innerHTML = rs.docs.map((d) => {
+          const r = d.data(), liees = annonces.filter((a) => a.residenceId === d.id);
+          const modeles = (r.modeles || []).map((m) => {
+            const u = liees.filter((a) => a.modeleResidence === m.nom), dispo = u.filter((a) => a.statut === "disponible").length;
+            return `<div class="res-modele"><b>${esc(m.nom)}</b> · ${esc(m.type)}${m.chambres ? " · " + m.chambres + " ch." : ""}${m.surface ? " · " + m.surface + " m²" : ""}${m.loyer ? " · " + fcfa(m.loyer) + "/mois" : ""}<div class="res-meta">🟢 ${dispo} disponible(s)${m.nbUnites ? " sur " + m.nbUnites : ""}</div>${u.length ? `<div class="res-unites">${u.map((a) => `<span>${a.statut === "disponible" ? "🟢" : "⚪"} ${esc(a.numeroBien || "—")}${a.etage ? " · ét. " + esc(a.etage) : ""}</span>`).join("")}</div>` : ""}</div>`;
+          }).join("");
+          const infos = [r.charges ? "Charges " + fcfa(r.charges) + "/mois" : "", r.cautionMois != null ? "Caution " + r.cautionMois + " mois" : "", r.avanceMois != null ? "Avance " + r.avanceMois + " mois" : "", r.compteur ? "Compteurs " + esc(r.compteur).toLowerCase() : ""].filter(Boolean).join(" · ");
+          return `<div class="res-carte"><h3>🏢 ${esc(r.nom)}</h3><div class="res-meta">📍 ${esc(r.quartier)}${r.commune ? ", " + esc(r.commune) : ""}${r.pointRepere ? " · " + esc(r.pointRepere) : ""}</div>${r.description ? `<div class="res-meta">${esc(r.description)}</div>` : ""}${(r.equipementsCommuns || []).length ? `<div class="res-meta">✨ ${r.equipementsCommuns.map(esc).join(" · ")}</div>` : ""}${infos ? `<div class="res-meta">${infos}</div>` : ""}${modeles}</div>`;
+        }).join("");
+        document.getElementById("sectionResidences").style.display = "";
+      } catch (err) { console.warn("Résidences :", err.code || err.message); }
+    })();
+  </script>
+
   <div class="contact-flottant" id="contactFlottant" style="display:none;"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

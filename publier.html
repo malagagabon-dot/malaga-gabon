@@ -526,6 +526,56 @@
       miniMap.setView([lat, lng], 15);
     }
     miniMap.on("click", (e) => placerMarqueur(e.latlng.lat, e.latlng.lng));
+    // === Préremplissage depuis une résidence (?residence=ID) ===
+    (async () => {
+      const rid = new URLSearchParams(location.search).get("residence");
+      if (!rid) return;
+      const { getDoc } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+      let r;
+      try { const snap = await getDoc(doc(db, "residences", rid)); if (!snap.exists()) return; r = { id: snap.id, ...snap.data() }; } catch (e) { return; }
+      window.__residence = { id: r.id, nom: r.nom || "" };
+      const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "").trim();
+      const choisir = (id, val) => {
+        const sel = document.getElementById(id); if (!sel || !val) return;
+        const v = norm(val), opts = [...sel.options];
+        const o = opts.find((x) => norm(x.value) === v || norm(x.text) === v) || opts.find((x) => norm(x.text).includes(v));
+        if (o) { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      };
+      const remplir = (id, val) => { const el = document.getElementById(id); if (el && val != null && val !== "") { el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); } };
+      const cocherEquip = () => {
+        const voulus = (r.equipementsCommuns || []).map(norm).filter(Boolean);
+        document.querySelectorAll("#chipsEquipements .chip").forEach((c) => {
+          const v = norm(c.dataset.val || c.textContent);
+          if (v && !c.classList.contains("actif") && voulus.some((w) => v.includes(w) || w.includes(v))) c.click();
+        });
+      };
+      for (let i = 0; i < 20 && document.getElementById("commune").options.length < 2; i++) await new Promise((ok) => setTimeout(ok, 200));
+      choisir("commune", r.commune);
+      remplir("quartier", r.quartier);
+      remplir("pointRepere", r.pointRepere);
+      if (typeof r.lat === "number" && typeof r.lng === "number") placerMarqueur(r.lat, r.lng);
+      const modeles = r.modeles || [];
+      const e = (t) => String(t || "").replace(/</g, "&lt;");
+      const bandeau = document.createElement("div");
+      bandeau.style.cssText = "border:1px solid var(--vert);border-radius:12px;padding:12px;margin-bottom:14px;";
+      bandeau.innerHTML = `<div style="font-weight:800;margin-bottom:6px;">🏢 Résidence : ${e(r.nom)}</div><label style="font-size:12.5px;font-weight:700;">Modèle du logement</label><select id="choixModeleResidence" style="width:100%;padding:10px;border-radius:10px;margin-top:4px;"><option value="">— Choisir —</option>${modeles.map((m, i) => `<option value="${i}">${e(m.nom)}</option>`).join("")}</select><div style="font-size:12px;opacity:.8;margin-top:6px;">Saisissez ensuite le numéro du logement et l'étage, puis ajoutez les photos.</div>`;
+      document.getElementById("formAnnonce").prepend(bandeau);
+      const appliquer = (m) => {
+        window.__modeleResidence = m.nom || "";
+        choisir("type", m.type);
+        setTimeout(() => {
+          remplir("prix", m.loyer); remplir("chambres", m.chambres); remplir("salons", m.salons); remplir("sdb", m.sdb); remplir("surface", m.surface);
+          const titre = document.getElementById("titre"); if (titre && !titre.value.trim()) titre.value = `${m.nom || ""} — ${r.nom || ""}`.trim();
+          const desc = document.getElementById("description");
+          if (desc && !desc.value.trim()) desc.value = [r.description, r.conditionsBail, r.charges ? `Charges : ${r.charges} FCFA/mois` : "", r.cautionMois != null ? `Caution : ${r.cautionMois} mois` : "", r.avanceMois != null ? `Avance : ${r.avanceMois} mois` : ""].filter(Boolean).join("\n");
+          cocherEquip();
+          document.getElementById("numeroBien")?.focus();
+        }, 200);
+      };
+      document.getElementById("choixModeleResidence").onchange = (ev) => { const m = modeles[Number(ev.target.value)]; if (m) appliquer(m); };
+      if (modeles.length === 1) { document.getElementById("choixModeleResidence").value = "0"; appliquer(modeles[0]); } else cocherEquip();
+    })();
+
     document.getElementById("btnMaPosition").onclick = () => {
       if (!navigator.geolocation) { alert("La géolocalisation n'est pas disponible sur cet appareil."); return; }
       navigator.geolocation.getCurrentPosition(
@@ -682,6 +732,7 @@
           doucheType: residentiel ? document.getElementById("doucheType").value : "",
           etat: document.getElementById("etat").value,
           numeroBien: document.getElementById("numeroBien").value.trim(),
+          residenceId: window.__residence?.id || "", residenceNom: window.__residence?.nom || "", modeleResidence: window.__modeleResidence || "",
           etage: document.getElementById("etage").value,
           vue: document.getElementById("vue").value,
           cloture: clotureVal === "oui",
