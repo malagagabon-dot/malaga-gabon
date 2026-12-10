@@ -59,6 +59,7 @@ self.addEventListener("activate", (event) => {
 //   pour avoir toujours la dernière version ; si hors-ligne, on sert
 //   la version en cache.
 self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
   const url = event.request.url;
 
   // Ne jamais intercepter les appels vers Firebase / Google APIs

@@ -333,7 +333,7 @@
       const formData = new FormData();
       formData.append("file", fichier);
       formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-      const reponse = await fetch(url, { method: "POST", body: formData });
+      let reponse; for (let essai = 1; ; essai++) { try { reponse = await fetch(url, { method: "POST", body: formData }); break; } catch (e) { if (essai >= 3) throw e; await new Promise((r) => setTimeout(r, 2000 * essai)); } }
       if (!reponse.ok) throw new Error("Échec de l'envoi vers Cloudinary");
       const data = await reponse.json();
       return data.secure_url;
