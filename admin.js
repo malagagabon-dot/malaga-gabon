@@ -336,7 +336,8 @@ function rendreAlertesAdmin() {
   const nbQR = demandesQRData.filter(q => q.statut === 'en_attente').length;
   const nbRevendications = revendicationsData.filter(r => r.statut === 'en_attente').length;
   const nbConn = (connNouvelles || []).length;
-  const total = nbSignal + nbVerif + nbFraude + nbQR + nbRevendications + nbConn;
+  const nbSecu = window.secuNbOuvertes || 0;
+  const total = nbSignal + nbVerif + nbFraude + nbQR + nbRevendications + nbConn + nbSecu;
 
   const badge = document.getElementById('badgeAlertesAdmin');
   if (badge) {
@@ -350,7 +351,8 @@ function rendreAlertesAdmin() {
     { n: nbFraude, icone: '⚠️', texte: 'alerte(s) anti-fraude', page: 'verification' },
     { n: nbQR, icone: '🔲', texte: 'demande(s) de code QR premium en attente', page: 'codesqr' },
     { n: nbRevendications, icone: '🔑', texte: 'revendication(s) de propriétaire en attente', page: 'proprietaires' },
-    { n: nbConn, icone: '🕒', texte: 'nouvelle(s) connexion(s)', page: 'connexions' }
+    { n: nbConn, icone: '🕒', texte: 'nouvelle(s) connexion(s)', page: 'connexions' },
+    { n: nbSecu, icone: '🛡️', texte: 'alerte(s) de sécurité à examiner', page: 'securite' }
   ].filter(c => c.n > 0);
 
   const panel = construirePanneauAlertesAdmin();
@@ -4595,3 +4597,5 @@ function connDetailsPanneau() {
   if (connNouvelles.length > 10) ligne('+ ' + (connNouvelles.length - 10) + ' autre(s) → voir le tableau');
   btn.insertAdjacentElement('afterend', box);
 }
+
+window.rendreAlertesAdmin = rendreAlertesAdmin;
