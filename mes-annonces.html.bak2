@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mes annonces — MALAGA</title>
+  <meta name="theme-color" content="#009E60">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20260822e">
+</head>
+<body>
+
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <img src="img/logo.png" alt="MALAGA" class="drawer-logo">
+      <button class="drawer-close" id="fermerDrawer">✕</button>
+    </div>
+    <nav class="drawer-nav">
+      <a href="index.html" class="drawer-link" data-i18n>🏠 Accueil</a>
+      <a href="profil.html" class="drawer-link" data-i18n>🙍 Mon profil</a>
+      <a href="mes-annonces.html" class="drawer-link actif" data-i18n>🏘️ Gérer mes annonces</a>
+      <a href="publier.html" class="drawer-link" data-i18n>➕ Publier une annonce</a>
+      <div class="drawer-sep"></div>
+      <a href="#" class="drawer-link" id="drawerNotifs" data-i18n>🔔 Activer les notifications</a>
+      <a href="parametres.html" class="drawer-link" data-i18n>⚙️ Paramètres</a>
+      <div class="drawer-sep"></div>
+      <a href="#" class="drawer-link" id="drawerLang">🌐 English</a>
+      <a href="tel:+24160141924" class="drawer-link" data-i18n>📞 Nous appeler</a>
+      <a href="https://wa.me/24160141924" target="_blank" class="drawer-link" data-i18n>💬 WhatsApp</a>
+      <a href="mailto:malagagabon@gmail.com" class="drawer-link" data-i18n>✉️ Nous écrire</a>
+      <div class="drawer-sep"></div>
+      <a href="connexion.html" class="drawer-link" id="drawerConnexion" data-i18n>🚪 Se déconnecter</a>
+    </nav>
+    <div class="drawer-footer" data-i18n>MALAGA 🇬🇦 — Libreville, Gabon</div>
+  </aside>
+
+  <header class="header">
+    <div class="header-inner">
+      <button class="icon-btn" id="btnMenu" aria-label="Menu">☰</button>
+      <a href="index.html" class="logo-link">
+        <img src="img/logo.png" alt="MALAGA" class="logo-img">
+        <span class="logo-text-wrap">
+          <span class="logo-text" data-i18n>MALAGA</span>
+          <span class="slogan" data-i18n>Maison à louer au Gabon 🇬🇦</span>
+        </span>
+      </a>
+      <div class="header-actions">
+        <button class="icon-btn" id="btnLang" aria-label="Passer en anglais">🌐</button>
+        <a href="publier.html" class="icon-btn" aria-label="Publier">➕</a>
+        <a href="connexion.html" class="icon-btn avatar-btn" id="btnCompte" aria-label="Mon compte">👤</a>
+      </div>
+    </div>
+  </header>
+
+  <nav class="bottom-nav">
+    <a href="index.html" class="bn-item" data-page="index.html"><span class="bn-icon">🏠</span><span data-i18n>Accueil</span></a>
+    <a href="index.html#carteWrap" class="bn-item"><span class="bn-icon">🗺️</span><span data-i18n>Carte</span></a>
+    <a href="publier.html" class="bn-item bn-central"><span class="bn-icon">➕</span></a>
+    <a href="index.html" class="bn-item"><span class="bn-icon">❤️</span><span data-i18n>Favoris</span></a>
+    <a href="connexion.html" class="bn-item" id="bnProfil" data-page="profil.html"><span class="bn-icon">👤</span><span id="bnProfilLabel" data-i18n>Profil</span></a>
+  </nav>
+
+  <div class="dashboard-header">
+    <h1 data-i18n>Mes annonces</h1>
+    <p id="sousTitreDashboard" data-i18n>Chargement…</p>
+    <button type="button" class="btn btn-outline" id="btnOuvrirRevendication" style="margin-top:12px;" data-i18n>🔑 Revendiquer un établissement existant</button>
+  </div>
+
+  <!-- Mes demandes de revendication en cours (masqué s'il n'y en a aucune) -->
+  <div id="revMesDemandesWrap" class="rev-mes-demandes" hidden>
+    <h3 data-i18n>🔑 Vos demandes de revendication</h3>
+    <div id="revMesDemandesListe"></div>
+  </div>
+
+  <div class="liste-dashboard" id="listeDashboard">
+    <div class="spinner" data-i18n>Chargement de vos annonces…</div>
+  </div>
+
+  <!-- Modal modification -->
+  <div class="modal-overlay" id="modalModifier">
+    <div class="modal-panneau">
+      <div class="form-card">
+        <h2 data-i18n>Modifier l'annonce</h2>
+        <p class="sous-titre" data-i18n>Les photos et la position ne se modifient pas ici — supprimez et republiez si besoin.</p>
+        <form id="formModifier">
+          <div class="champ"><label data-i18n>Titre</label><input type="text" id="modTitre" required></div>
+          <div class="grille-2">
+            <div class="champ"><label data-i18n>Loyer mensuel (FCFA)</label><input type="number" id="modPrix" required></div>
+            <div class="champ"><label data-i18n>Statut</label>
+              <select id="modStatut">
+                <option value="disponible" data-i18n>Disponible</option>
+                <option value="occupe" data-i18n>Occupé</option>
+              </select>
+            </div>
+          </div>
+          <div class="champ"><label data-i18n>Description</label><textarea id="modDescription" required></textarea></div>
+          <div class="champ">
+            <label data-i18n>💳 Moyens de paiement acceptés</label>
+            <div class="chips" id="modChipsMoyensPaiement"></div>
+          </div>
+          <div class="grille-2">
+            <div class="champ"><label data-i18n>N° de villa / porte / appartement</label><input type="text" id="modNumeroBien" placeholder="Ex : Villa B12, Appt 4" data-i18n-ph></div>
+            <div class="champ"><label data-i18n>Étage</label><select id="modEtage"></select></div>
+          </div>
+          <div class="champ"><label data-i18n>Vue</label><select id="modVue"></select></div>
+          <div style="display:flex;gap:10px;">
+            <button type="button" class="btn btn-blanc" id="btnAnnulerModif" style="flex:1;" data-i18n>Annuler</button>
+            <button type="submit" class="btn btn-vert" style="flex:1;" data-i18n>Enregistrer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal revendication d'établissement -->
+  <div class="modal-overlay" id="modalRevendiquer">
+    <div class="modal-panneau">
+      <div class="form-card">
+        <h2 data-i18n>🔑 Revendiquer un établissement</h2>
+        <p class="sous-titre" data-i18n>Vous gérez déjà un établissement publié sur MALAGA sans y être rattaché (import automatique, fiche créée par un tiers) ? Faites votre demande ci-dessous — un administrateur vérifie votre position et vos photos avant de vous l'attribuer.</p>
+        <form id="formRevendiquer">
+          <div class="champ">
+            <label data-i18n>Rechercher l'établissement</label>
+            <input type="text" id="revChercheEtablissement" placeholder="Nom de l'hôtel, du restaurant, du quartier…" data-i18n-ph autocomplete="off">
+            <div id="revListeEtablissements" class="rev-liste-etablissements">
+              <p class="spinner" data-i18n>Chargement des établissements…</p>
+            </div>
+          </div>
+
+          <div class="champ rev-choisi-wrap" id="revEtablissementChoisiWrap" hidden>
+            <label data-i18n>Établissement sélectionné</label>
+            <div class="rev-etablissement-choisi">
+              <span id="revEtablissementChoisiTexte"></span>
+              <button type="button" class="btn-lien" id="btnRevChangerEtablissement" data-i18n>Changer</button>
+            </div>
+          </div>
+
+          <div class="champ">
+            <label data-i18n>Votre nom (ou raison sociale)</label>
+            <input type="text" id="revNom" required>
+          </div>
+
+          <div class="champ">
+            <label data-i18n>Téléphone (WhatsApp de préférence)</label>
+            <input type="tel" id="revTelephone" required placeholder="Ex : 077 12 34 56" data-i18n-ph>
+          </div>
+
+          <div class="champ">
+            <label data-i18n>Votre position actuelle</label>
+            <button type="button" class="btn btn-outline" id="btnRevLocaliser" style="width:100%;" data-i18n>📍 Utiliser ma position actuelle</button>
+            <p class="meta" id="revPositionStatut" style="margin-top:6px;" data-i18n>Nécessaire pour que l'admin vérifie que vous êtes bien sur place.</p>
+          </div>
+
+          <div class="champ">
+            <label data-i18n>Photos justificatives (panneau à l'entrée, facture, badge…)</label>
+            <input type="file" id="revPhotosInput" accept="image/*" multiple>
+            <div id="revPhotosApercu" class="rev-photos-apercu"></div>
+          </div>
+
+          <div style="display:flex;gap:10px;">
+            <button type="button" class="btn btn-blanc" id="btnAnnulerRevendication" style="flex:1;" data-i18n>Annuler</button>
+            <button type="submit" class="btn btn-vert" style="flex:1;" id="btnEnvoyerRevendication" data-i18n>Envoyer la demande</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { auth, db, signOut, collection, query, where, onSnapshot, doc, updateDoc, deleteDoc, addDoc, getDocs, serverTimestamp } from "./firebase-config.js";
+    import { protegerPage } from "./auth.js";
+    import { getIconeType, formatPrix, formatPrixAnnonce, escapeHTML, ETAGES, VUES, MOYENS_PAIEMENT } from "./malaga-reference.js";
+
+    let uidCourant = null;
+    let annonceEnEdition = null;
+    let modMoyensPaiementChoisis = new Set();
+
+    /* ══════════ GALERIE PHOTO PLEIN ÉCRAN (lightbox) ══════════
+       Même comportement que sur index.html / profil.html. */
+    let lightboxPhotos = [], lightboxIndex = 0;
+
+    function ouvrirLightbox(photos, indexDepart) {
+      lightboxPhotos = photos;
+      lightboxIndex = indexDepart || 0;
+
+      let overlay = document.getElementById("lightboxOverlay");
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "lightboxOverlay";
+        overlay.className = "lightbox-overlay";
+        overlay.innerHTML = `
+          <button type="button" class="lightbox-fermer" aria-label="Fermer">✕</button>
+          <button type="button" class="lightbox-prec" aria-label="Photo précédente">‹</button>
+          <img class="lightbox-img" alt="Photo en plein écran">
+          <button type="button" class="lightbox-suiv" aria-label="Photo suivante">›</button>
+          <div class="lightbox-compteur"></div>
+        `;
+        document.body.appendChild(overlay);
+        overlay.querySelector(".lightbox-fermer").onclick = fermerLightbox;
+        overlay.addEventListener("click", (e) => { if (e.target === overlay) fermerLightbox(); });
+        overlay.querySelector(".lightbox-prec").onclick = (e) => { e.stopPropagation(); naviguerLightbox(-1); };
+        overlay.querySelector(".lightbox-suiv").onclick = (e) => { e.stopPropagation(); naviguerLightbox(1); };
+        document.addEventListener("keydown", (e) => {
+          if (!overlay.classList.contains("ouverte")) return;
+          if (e.key === "Escape") fermerLightbox();
+          if (e.key === "ArrowLeft") naviguerLightbox(-1);
+          if (e.key === "ArrowRight") naviguerLightbox(1);
+        });
+      }
+
+      mettreAJourLightbox();
+      overlay.classList.add("ouverte");
+      document.body.style.overflow = "hidden";
+    }
+
+    function mettreAJourLightbox() {
+      const overlay = document.getElementById("lightboxOverlay");
+      if (!overlay) return;
+      overlay.querySelector(".lightbox-img").src = lightboxPhotos[lightboxIndex];
+      overlay.querySelector(".lightbox-compteur").textContent = `${lightboxIndex + 1} / ${lightboxPhotos.length}`;
+      const multi = lightboxPhotos.length > 1;
+      overlay.querySelector(".lightbox-prec").style.display = multi ? "flex" : "none";
+      overlay.querySelector(".lightbox-suiv").style.display = multi ? "flex" : "none";
+    }
+
+    function naviguerLightbox(delta) {
+      lightboxIndex = (lightboxIndex + delta + lightboxPhotos.length) % lightboxPhotos.length;
+      mettreAJourLightbox();
+    }
+
+    function fermerLightbox() {
+      document.getElementById("lightboxOverlay")?.classList.remove("ouverte");
+      document.body.style.overflow = "";
+    }
+
+    function injecterStylesLightbox() {
+      if (document.getElementById("malagaLightboxStyles")) return;
+      const style = document.createElement("style");
+      style.id = "malagaLightboxStyles";
+      style.textContent = `
+        .lightbox-overlay{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:3000;}
+        .lightbox-overlay.ouverte{display:flex;}
+        .lightbox-img{max-width:92vw;max-height:88vh;object-fit:contain;border-radius:6px;}
+        .lightbox-fermer{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.15);border:none;color:#fff;width:38px;height:38px;border-radius:50%;font-size:18px;cursor:pointer;}
+        .lightbox-prec,.lightbox-suiv{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.15);border:none;color:#fff;width:44px;height:44px;border-radius:50%;font-size:26px;cursor:pointer;align-items:center;justify-content:center;display:flex;}
+        .lightbox-prec{left:12px;}
+        .lightbox-suiv{right:12px;}
+        .lightbox-compteur{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-size:12.5px;background:rgba(255,255,255,.15);padding:4px 12px;border-radius:20px;}
+        .miniature img{cursor:zoom-in;}
+      `;
+      document.head.appendChild(style);
+    }
+    injecterStylesLightbox();
+
+    /* ══════════ REVENDICATION D'ÉTABLISSEMENT ══════════
+       Formulaire public permettant à un compte connecté de demander à
+       devenir propriétaire d'un établissement déjà publié mais sans
+       proprietaireId (imports OpenStreetMap notamment — voir
+       importerSelectionOSM côté admin). La demande est écrite dans
+       demandesRevendication (voir firestore.rules) : l'admin seul peut
+       ensuite l'accepter (avec une durée) ou la refuser depuis l'onglet
+       🔑 Propriétaires. Rien n'est modifié sur l'annonce elle-même ici. */
+    let etablissementsSansProprietaire = [];
+    let etablissementsChargesUneFois = false;
+    let etablissementChoisi = null;   // { id, nom }
+    let revPositionCourante = null;   // { lat, lng }
+    let revPhotosFichiers = [];       // File[] choisis, avant compression/envoi
+    let mesRevendicationsEnCours = new Set(); // ids d'établissements déjà en_attente pour cet utilisateur
+
+    function injecterStylesRevendication() {
+      const style = document.createElement("style");
+      style.textContent = `
+        .rev-liste-etablissements{margin-top:8px;max-height:220px;overflow-y:auto;border:1px solid #E5E7EB;border-radius:10px;}
+        .rev-etablissement-item{display:flex;flex-direction:column;gap:2px;padding:10px 12px;cursor:pointer;border-bottom:1px solid #F1F2F4;}
+        .rev-etablissement-item:last-child{border-bottom:none;}
+        .rev-etablissement-item:hover{background:#F7F8FA;}
+        .rev-etablissement-item .nom{font-weight:600;font-size:13.5px;}
+        .rev-etablissement-item .lieu{font-size:12px;color:#8A93A3;}
+        .rev-etablissement-choisi{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#F0FDF6;border:1px solid #009E60;border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:600;}
+        .btn-lien{background:none;border:none;color:#009E60;font-weight:700;font-size:12.5px;text-decoration:underline;cursor:pointer;padding:0;}
+        .rev-photos-apercu{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+        .rev-photos-apercu img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #E5E7EB;}
+        .rev-mes-demandes{margin:0 16px 18px;}
+        .rev-mes-demandes h3{font-size:14px;margin:0 0 8px;}
+        .rev-demande-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid #E5E7EB;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:8px;}
+      `;
+      document.head.appendChild(style);
+    }
+    injecterStylesRevendication();
+
+    // Chargée une seule fois par ouverture de session (pas de onSnapshot :
+    // la liste des établissements sans propriétaire bouge rarement, et un
+    // getDocs() unique évite de garder une écoute temps réel ouverte sur
+    // toute la collection annonces juste pour ce formulaire secondaire.
+    async function chargerEtablissementsSansProprietaire() {
+      if (etablissementsChargesUneFois) return;
+      try {
+        const snap = await getDocs(collection(db, "annonces"));
+        etablissementsSansProprietaire = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter(a => !a.proprietaireId);
+        etablissementsChargesUneFois = true;
+        rendreListeEtablissements("");
+      } catch (err) {
+        console.error(err);
+        document.getElementById("revListeEtablissements").innerHTML =
+          `<p class="spinner">Impossible de charger la liste des établissements.</p>`;
+      }
+    }
+
+    function rendreListeEtablissements(recherche) {
+      const conteneur = document.getElementById("revListeEtablissements");
+      const r = (recherche || "").toLowerCase().trim();
+      let liste = etablissementsSansProprietaire;
+      if (r) {
+        liste = liste.filter(a =>
+          (a.nomEtablissement || a.titre || "").toLowerCase().includes(r) ||
+          (a.quartier || "").toLowerCase().includes(r) ||
+          (a.commune || "").toLowerCase().includes(r));
+      }
+      if (!liste.length) {
+        conteneur.innerHTML = `<p class="spinner" style="margin:10px;">${etablissementsSansProprietaire.length ? "Aucun résultat." : "Aucun établissement sans propriétaire pour le moment."}</p>`;
+        return;
+      }
+      conteneur.innerHTML = liste.slice(0, 50).map(a => `
+        <div class="rev-etablissement-item" data-id="${a.id}">
+          <span class="nom">${escapeHTML(a.nomEtablissement || a.titre || "Établissement")}</span>
+          <span class="lieu">📍 ${escapeHTML(a.quartier || "")}${a.commune ? " — " + escapeHTML(a.commune) : ""}</span>
+        </div>`).join("");
+      conteneur.querySelectorAll(".rev-etablissement-item").forEach(item => {
+        item.onclick = () => choisirEtablissement(item.dataset.id);
+      });
+    }
+
+    function choisirEtablissement(id) {
+      const a = etablissementsSansProprietaire.find(x => x.id === id);
+      if (!a) return;
+      etablissementChoisi = { id: a.id, nom: a.nomEtablissement || a.titre || "Établissement" };
+      document.getElementById("revEtablissementChoisiTexte").textContent = etablissementChoisi.nom;
+      document.getElementById("revEtablissementChoisiWrap").hidden = false;
+      document.getElementById("revChercheEtablissement").closest(".champ").querySelector(".rev-liste-etablissements").hidden = true;
+      document.getElementById("revChercheEtablissement").hidden = true;
+
+      if (mesRevendicationsEnCours.has(id)) {
+        document.getElementById("revPositionStatut").textContent =
+          "⚠️ Vous avez déjà une demande en attente pour cet établissement.";
+      }
+    }
+
+    function reinitialiserChoixEtablissement() {
+      etablissementChoisi = null;
+      document.getElementById("revEtablissementChoisiWrap").hidden = true;
+      document.getElementById("revChercheEtablissement").hidden = false;
+      document.getElementById("revChercheEtablissement").closest(".champ").querySelector(".rev-liste-etablissements").hidden = false;
+      document.getElementById("revChercheEtablissement").value = "";
+      rendreListeEtablissements("");
+    }
+
+    /* Même logique de compression/upload que côté admin (voir admin.js) —
+       fichier léger recompressé côté client avant l'envoi vers Cloudinary,
+       seule l'URL renvoyée part ensuite dans Firestore. */
+    const CLOUDINARY_CLOUD_NAME = "enpphgwu";
+    const CLOUDINARY_UPLOAD_PRESET = "malaga_photos";
+    function compresserImageRev(fichier, largeurMax = 900, qualite = 0.72) {
+      return new Promise((resolve, reject) => {
+        const lecteur = new FileReader();
+        lecteur.onerror = () => reject(new Error("Lecture du fichier impossible"));
+        lecteur.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Image invalide"));
+          img.onload = () => {
+            const ratio = Math.min(1, largeurMax / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * ratio);
+            canvas.height = Math.round(img.height * ratio);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(blob => {
+              if (!blob) { reject(new Error("Compression impossible")); return; }
+              resolve(new File([blob], fichier.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" }));
+            }, "image/jpeg", qualite);
+          };
+          img.src = lecteur.result;
+        };
+        lecteur.readAsDataURL(fichier);
+      });
+    }
+    async function uploaderVersCloudinaryRev(fichier) {
+      const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`;
+      const formData = new FormData();
+      formData.append("file", fichier);
+      formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+      const reponse = await fetch(url, { method: "POST", body: formData });
+      if (!reponse.ok) throw new Error("Échec de l'envoi vers Cloudinary");
+      return (await reponse.json()).secure_url;
+    }
+
+    function rendreApercuPhotosRev() {
+      const conteneur = document.getElementById("revPhotosApercu");
+      conteneur.innerHTML = "";
+      revPhotosFichiers.forEach(fichier => {
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(fichier);
+        conteneur.appendChild(img);
+      });
+    }
+
+    function ecouterMesRevendications(uid) {
+      const q = query(collection(db, "demandesRevendication"), where("proprietaireId", "==", uid));
+      onSnapshot(q, (snap) => {
+        const demandes = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.dateDemande?.toMillis?.() || 0) - (a.dateDemande?.toMillis?.() || 0));
+
+        mesRevendicationsEnCours = new Set(demandes.filter(d => d.statut === "en_attente").map(d => d.etablissementId));
+
+        const wrap = document.getElementById("revMesDemandesWrap");
+        const liste = document.getElementById("revMesDemandesListe");
+        if (!demandes.length) { wrap.hidden = true; return; }
+        wrap.hidden = false;
+
+        const badges = {
+          en_attente: "⏳ En attente",
+          validee: "✅ Acceptée",
+          refusee: "🚫 Refusée"
+        };
+        liste.innerHTML = demandes.map(d => `
+          <div class="rev-demande-ligne">
+            <span>${escapeHTML(d.nomEtablissement || "Établissement")}</span>
+            <span>${badges[d.statut] || d.statut || "—"}</span>
+          </div>`).join("");
+      }, (err) => console.error(err));
+    }
+
+    function ouvrirModalRevendiquer() {
+      document.getElementById("formRevendiquer").reset();
+      reinitialiserChoixEtablissement();
+      revPositionCourante = null;
+      revPhotosFichiers = [];
+      rendreApercuPhotosRev();
+      document.getElementById("revPositionStatut").textContent = "Nécessaire pour que l'admin vérifie que vous êtes bien sur place.";
+      document.getElementById("modalRevendiquer").classList.add("ouverte");
+      chargerEtablissementsSansProprietaire();
+    }
+    document.getElementById("btnOuvrirRevendication").onclick = ouvrirModalRevendiquer;
+    document.getElementById("btnAnnulerRevendication").onclick = () => document.getElementById("modalRevendiquer").classList.remove("ouverte");
+    document.getElementById("btnRevChangerEtablissement").onclick = reinitialiserChoixEtablissement;
+
+    document.getElementById("revChercheEtablissement").addEventListener("input", (e) => rendreListeEtablissements(e.target.value));
+
+    document.getElementById("btnRevLocaliser").addEventListener("click", () => {
+      if (!navigator.geolocation) { alert("La géolocalisation n'est pas disponible sur cet appareil."); return; }
+      const btn = document.getElementById("btnRevLocaliser");
+      const statut = document.getElementById("revPositionStatut");
+      btn.disabled = true;
+      btn.textContent = "⏳ Localisation en cours…";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          revPositionCourante = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          btn.disabled = false;
+          btn.textContent = "📍 Utiliser ma position actuelle";
+          statut.textContent = "✅ Position enregistrée.";
+        },
+        () => {
+          btn.disabled = false;
+          btn.textContent = "📍 Utiliser ma position actuelle";
+          statut.textContent = "❌ Impossible d'obtenir votre position. Vérifiez l'autorisation de localisation dans votre navigateur.";
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    document.getElementById("revPhotosInput").addEventListener("change", (e) => {
+      revPhotosFichiers = revPhotosFichiers.concat(Array.from(e.target.files || []));
+      rendreApercuPhotosRev();
+      e.target.value = "";
+    });
+
+    document.getElementById("formRevendiquer").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!etablissementChoisi) { alert("Choisissez d'abord l'établissement à revendiquer dans la liste."); return; }
+      if (!revPositionCourante) { alert("Utilisez le bouton de localisation avant d'envoyer votre demande."); return; }
+      if (!revPhotosFichiers.length) { alert("Ajoutez au moins une photo justificative."); return; }
+
+      const btnEnvoyer = document.getElementById("btnEnvoyerRevendication");
+      btnEnvoyer.disabled = true;
+      btnEnvoyer.textContent = "⏳ Envoi en cours…";
+      try {
+        const urls = [];
+        for (const fichier of revPhotosFichiers) {
+          const optimisee = await compresserImageRev(fichier);
+          urls.push(await uploaderVersCloudinaryRev(optimisee));
+        }
+
+        await addDoc(collection(db, "demandesRevendication"), {
+          proprietaireId: uidCourant,
+          proprietaireNom: document.getElementById("revNom").value.trim(),
+          telephone: document.getElementById("revTelephone").value.trim(),
+          etablissementId: etablissementChoisi.id,
+          nomEtablissement: etablissementChoisi.nom,
+          positionGPS: revPositionCourante,
+          photos: urls,
+          statut: "en_attente",
+          dateDemande: serverTimestamp()
+        });
+
+        document.getElementById("modalRevendiquer").classList.remove("ouverte");
+        alert("✅ Demande envoyée ! Un administrateur va vérifier vos informations et vous contactera.");
+      } catch (err) {
+        console.error("Erreur envoi revendication :", err);
+        alert("Impossible d'envoyer la demande. Vérifiez votre connexion et réessayez.");
+      } finally {
+        btnEnvoyer.disabled = false;
+        btnEnvoyer.textContent = "Envoyer la demande";
+      }
+    });
+
+    protegerPage((user) => {
+      uidCourant = user.uid;
+      ecouterMesAnnonces(user.uid);
+      ecouterMesRevendications(user.uid);
+    }, "proprietaire");
+
+    // Remarque : le tri se fait côté client (et non via orderBy() dans la requête)
+    // pour éviter de dépendre d'un index composite Firestore (proprietaireId + dateCreation)
+    // qui doit être créé manuellement dans la console — sans lui, la requête échoue
+    // silencieusement et la liste n'apparaît jamais.
+    function ecouterMesAnnonces(uid) {
+      const q = query(collection(db, "annonces"), where("proprietaireId", "==", uid));
+      onSnapshot(q, (snap) => {
+        const annonces = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (b.dateCreation?.toMillis?.() || 0) - (a.dateCreation?.toMillis?.() || 0));
+        rendreListe(annonces);
+      }, (err) => {
+        console.error(err);
+        document.getElementById("listeDashboard").innerHTML = `<p class="spinner">Impossible de charger vos annonces.</p>`;
+      });
+    }
+
+    const BASE_PUBLIQUE = "https://malagagabon-dot.github.io/malaga-gabon/";
+
+    function ajouterPartage(ligne, a) {
+      if (!document.getElementById("styleSharePartage")) {
+        const st = document.createElement("style");
+        st.id = "styleSharePartage";
+        st.textContent = ".partage-annonce{margin-top:10px;padding:8px 10px;background:#f4f7f5;border:1px solid #dfe8e2;border-radius:10px;}"
+          + ".partage-lien{font-size:11.5px;color:#0a6b42;word-break:break-all;margin-bottom:6px;user-select:all;}"
+          + ".partage-boutons{display:flex;flex-wrap:wrap;gap:6px;}"
+          + ".partage-boutons button,.partage-boutons a{font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;border:1px solid #009E60;background:#fff;color:#009E60;text-decoration:none;cursor:pointer;}"
+          + ".partage-boutons .p-wa{background:#25D366;border-color:#25D366;color:#fff;}"
+          + ".partage-boutons .p-fb{background:#1877F2;border-color:#1877F2;color:#fff;}";
+        document.head.appendChild(st);
+      }
+      const lien = BASE_PUBLIQUE + "index.html?annonce=" + encodeURIComponent(a.id);
+      const prix = String(formatPrixAnnonce(a) || "").replace(/<[^>]*>/g, "").trim();
+      const texte = "🏠 " + (a.titre || "Annonce") + (prix ? " — " + prix : "") + (a.quartier ? " — 📍 " + a.quartier : "") + "\nVoir l'annonce sur MALAGA :";
+      const texteComplet = texte + " " + lien;
+
+      const bloc = document.createElement("div");
+      bloc.className = "partage-annonce";
+
+      const zoneLien = document.createElement("div");
+      zoneLien.className = "partage-lien";
+      zoneLien.textContent = lien;
+      bloc.appendChild(zoneLien);
+
+      const boutons = document.createElement("div");
+      boutons.className = "partage-boutons";
+
+      const btnCopier = document.createElement("button");
+      btnCopier.type = "button";
+      btnCopier.textContent = "📋 Copier le lien";
+      btnCopier.onclick = async () => {
+        let ok = false;
+        try { await navigator.clipboard.writeText(lien); ok = true; } catch (e) {}
+        if (!ok) {
+          const ta = document.createElement("textarea");
+          ta.value = lien; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          try { ok = document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+        if (ok) { btnCopier.textContent = "✅ Copié"; setTimeout(() => btnCopier.textContent = "📋 Copier le lien", 2000); }
+        else { window.prompt("Copiez ce lien :", lien); }
+      };
+      boutons.appendChild(btnCopier);
+
+      if (navigator.share) {
+        const btnNatif = document.createElement("button");
+        btnNatif.type = "button";
+        btnNatif.textContent = "📤 Partager";
+        btnNatif.onclick = () => { navigator.share({ title: a.titre || "MALAGA", text: texte, url: lien }).catch(() => {}); };
+        boutons.appendChild(btnNatif);
+      }
+
+      const wa = document.createElement("a");
+      wa.className = "p-wa"; wa.target = "_blank"; wa.rel = "noopener";
+      wa.href = "https://wa.me/?text=" + encodeURIComponent(texteComplet);
+      wa.textContent = "💬 WhatsApp";
+      boutons.appendChild(wa);
+
+      const fb = document.createElement("a");
+      fb.className = "p-fb"; fb.target = "_blank"; fb.rel = "noopener";
+      fb.href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(lien) + "&quote=" + encodeURIComponent(texte);
+      fb.textContent = "📘 Facebook";
+      boutons.appendChild(fb);
+
+      bloc.appendChild(boutons);
+      const colonneInfo = ligne.children[1] || ligne;
+      colonneInfo.appendChild(bloc);
+    }
+
+    function rendreListe(annonces) {
+      const container = document.getElementById("listeDashboard");
+      const disponibles = annonces.filter(a => a.statut === "disponible").length;
+      document.getElementById("sousTitreDashboard").textContent =
+        `${annonces.length} annonce(s) publiée(s) — ${disponibles} disponible(s)`;
+
+      if (annonces.length === 0) {
+        container.innerHTML = `
+          <div class="etat-vide">
+            <div class="icone">🏠</div>
+            <p>Vous n'avez encore publié aucune annonce.</p>
+            <a href="publier.html" class="btn btn-vert" style="margin-top:14px;display:inline-flex;">➕ Publier ma première annonce</a>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      annonces.forEach(a => {
+        const ligne = document.createElement("div");
+        ligne.className = "ligne-annonce";
+        const photo = a.photos && a.photos[0];
+        ligne.innerHTML = `
+          <div class="miniature">${photo ? `<img src="${escapeHTML(photo)}" class="miniature-photo">` : getIconeType(a.type)}</div>
+          <div>
+            <h3>${escapeHTML(a.titre)}</h3>
+            <div class="meta">${formatPrixAnnonce(a)} · 📍 ${escapeHTML(a.quartier || "")} — ${escapeHTML(a.arrondissement || "")}, ${escapeHTML(a.commune || "")} · 👁️ ${a.vues || 0} vue(s) · ❤️ ${a.nbLikes || 0} like(s)</div>
+            <div class="meta">${a.numeroBien ? "🏷️ " + escapeHTML(a.numeroBien) + " · " : ""}${a.etage && a.etage !== "Non précisé" ? "🪜 " + escapeHTML(a.etage) + " · " : ""}${a.vue && a.vue !== "Non précisé" ? "🌅 " + escapeHTML(a.vue) : ""}</div>
+            <div class="meta">${a.lat && a.lng ? "📍 Géolocalisé" : "⚠️ Pas de position — modifiez l'annonce"} · ${a.whatsapp ? "💬 WhatsApp renseigné" : "⚠️ Pas de WhatsApp"}</div>
+            <span class="badge ${a.statut === 'disponible' ? 'badge-disponible' : 'badge-occupe'}" style="margin-top:6px;">
+              ${a.statut === 'disponible' ? '🟢 Disponible' : '🔴 Occupé'}
+            </span>
+          </div>
+          <div class="ligne-actions">
+            <div class="toggle-statut">
+              <button class="${a.statut === 'disponible' ? 'actif-dispo' : ''}" data-statut="disponible">Disponible</button>
+              <button class="${a.statut === 'occupe' ? 'actif-occupe' : ''}" data-statut="occupe">Occupé</button>
+            </div>
+            <button class="btn btn-outline btn-modifier">✏️ Modifier</button>
+            <button class="btn btn-rouge btn-supprimer">🗑️ Supprimer</button>
+          </div>
+        `;
+
+        ligne.querySelectorAll(".toggle-statut button").forEach(btn => {
+          btn.onclick = () => changerStatut(a.id, btn.dataset.statut);
+        });
+        ligne.querySelector(".btn-modifier").onclick = () => ouvrirModification(a);
+        ligne.querySelector(".btn-supprimer").onclick = () => supprimerAnnonce(a.id, a.titre);
+        ajouterPartage(ligne, a);
+        const miniaturePhoto = ligne.querySelector(".miniature-photo");
+        if (miniaturePhoto && a.photos && a.photos.length) {
+          miniaturePhoto.onclick = (e) => { e.stopPropagation(); ouvrirLightbox(a.photos, 0); };
+        }
+
+        container.appendChild(ligne);
+      });
+    }
+
+    async function changerStatut(id, statut) {
+      try {
+        await updateDoc(doc(db, "annonces", id), { statut, dateModification: serverTimestamp() });
+      } catch (err) {
+        alert("Impossible de mettre à jour le statut. Réessayez.");
+      }
+    }
+
+    async function supprimerAnnonce(id, titre) {
+      if (!confirm(`Supprimer définitivement l'annonce "${titre}" ? Cette action est irréversible.`)) return;
+      try {
+        await deleteDoc(doc(db, "annonces", id));
+      } catch (err) {
+        alert("Impossible de supprimer l'annonce. Réessayez.");
+      }
+    }
+
+    function ouvrirModification(a) {
+      annonceEnEdition = a.id;
+      document.getElementById("modTitre").value = a.titre;
+      document.getElementById("modPrix").value = a.prix;
+      document.getElementById("modStatut").value = a.statut;
+      document.getElementById("modDescription").value = a.description || "";
+      document.getElementById("modEtage").innerHTML = ETAGES.map(e => `<option>${e}</option>`).join("");
+      document.getElementById("modVue").innerHTML = VUES.map(v => `<option>${v}</option>`).join("");
+      document.getElementById("modNumeroBien").value = a.numeroBien || "";
+      document.getElementById("modEtage").value = a.etage || "Non précisé";
+      document.getElementById("modVue").value = a.vue || "Non précisé";
+
+      // Moyens de paiement : on repart des choix déjà enregistrés sur cette annonce
+      modMoyensPaiementChoisis = new Set(a.moyensPaiement || []);
+      document.getElementById("modChipsMoyensPaiement").innerHTML = MOYENS_PAIEMENT.map(m =>
+        `<div class="chip${modMoyensPaiementChoisis.has(m) ? " actif" : ""}" data-val="${m}">${m}</div>`).join("");
+      document.querySelectorAll("#modChipsMoyensPaiement .chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          chip.classList.toggle("actif");
+          chip.classList.contains("actif") ? modMoyensPaiementChoisis.add(chip.dataset.val) : modMoyensPaiementChoisis.delete(chip.dataset.val);
+        });
+      });
+
+      document.getElementById("modalModifier").classList.add("ouverte");
+    }
+    document.getElementById("btnAnnulerModif").onclick = () => document.getElementById("modalModifier").classList.remove("ouverte");
+
+    document.getElementById("formModifier").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await updateDoc(doc(db, "annonces", annonceEnEdition), {
+          titre: document.getElementById("modTitre").value.trim(),
+          prix: Number(document.getElementById("modPrix").value),
+          statut: document.getElementById("modStatut").value,
+          description: document.getElementById("modDescription").value.trim(),
+          numeroBien: document.getElementById("modNumeroBien").value.trim(),
+          etage: document.getElementById("modEtage").value,
+          vue: document.getElementById("modVue").value,
+          moyensPaiement: Array.from(modMoyensPaiementChoisis),
+          dateModification: serverTimestamp()
+        });
+        document.getElementById("modalModifier").classList.remove("ouverte");
+      } catch (err) {
+        alert("Impossible d'enregistrer les modifications. Réessayez.");
+      }
+    });
+  </script>
+
+  <footer class="footer">
+    <div class="brand" data-i18n>MALAGA 🇬🇦</div>
+  </footer>
+  <script type="module" src="nav.js?v=1796556013"></script>
+<script src="malaga-notif-pro.js?v=1796556013" defer></script>
+<script src="malaga-notif-panel.js?v=1796556789" defer></script>
+</body>
+</html>

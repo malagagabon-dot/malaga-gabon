@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=0.9">
+  <title>MALAGA — Maison À Louer Au Gabon</title>
+  <meta name="theme-color" content="#009E60">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/favicon-180.png">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20260826a">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+  <!-- Titre héro doré animé : mis directement ici (plutôt que dans style.css)
+       pour ne pas dépendre du cache CDN de style.css. -->
+  <style>
+    .hero h1.titre-lux {
+      position: relative;
+      display: inline-block;
+      color: #1E3A8A;
+      -webkit-text-fill-color: #1E3A8A;
+      text-shadow:
+        0 1px 1px rgba(0,0,0,.5), 0 -1px 0 rgba(255,255,255,.35),
+        0 0 4px rgba(252,209,22,.35), 0 0 10px rgba(252,209,22,.25), 0 0 20px rgba(252,209,22,.15);
+      animation: titreLuxPulse 2.2s ease-in-out infinite;
+      letter-spacing: .2px;
+    }
+    @keyframes titreLuxPulse {
+      0%, 100% {
+        text-shadow:
+          0 1px 1px rgba(0,0,0,.5), 0 -1px 0 rgba(255,255,255,.35),
+          0 0 4px rgba(252,209,22,.35), 0 0 10px rgba(252,209,22,.25), 0 0 20px rgba(252,209,22,.15);
+      }
+      50% {
+        text-shadow:
+          0 1px 1px rgba(0,0,0,.5), 0 -1px 0 rgba(255,255,255,.5),
+          0 0 6px rgba(252,209,22,.95), 0 0 16px rgba(252,209,22,.8), 0 0 32px rgba(252,209,22,.55), 0 0 50px rgba(252,209,22,.3);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero h1.titre-lux { animation: none; text-shadow: 0 1px 1px rgba(0,0,0,.5), 0 0 10px rgba(252,209,22,.5); }
+    }
+
+    /* Variante mode sombre : la version d'origine (bleu marine + reflet doré)
+       est pensée pour le fond bleu clair du héros en mode clair. En mode
+       sombre, ce bleu marine devenait quasi invisible sur fond noir — surtout
+       que "-webkit-text-fill-color" prend le pas sur "color" dans Chrome et
+       ignorait donc toute tentative de correction faite uniquement via
+       "color" ailleurs. On bascule ici sur un ivoire chaud, assorti au jaune
+       de la marque, et on désactive l'animation d'origine (pensée pour la
+       teinte marine) au profit d'une lueur dorée fixe, plus lisible. */
+    body.theme-sombre .hero h1.titre-lux {
+      color: #F7ECD1;
+      -webkit-text-fill-color: #F7ECD1;
+      animation: none;
+      text-shadow:
+        0 2px 16px rgba(0,0,0,.6),
+        0 0 10px rgba(252,209,22,.55), 0 0 22px rgba(252,209,22,.3), 0 0 40px rgba(252,209,22,.15);
+    }
+  </style>
+
+  <!-- Bouton "Installer l'application" : lien du menu latéral + FAB flottant sous le header -->
+  <style>
+    .drawer-link-install{
+      background:linear-gradient(135deg,#009E60,#007a47);
+      color:#fff !important;
+      border-radius:10px;
+      margin:4px 8px;
+      box-shadow:0 2px 8px rgba(0,158,96,.3);
+    }
+    .drawer-link-install:hover{background:linear-gradient(135deg,#00b56d,#008a52);}
+    .drawer-link-install.installee{opacity:.65;pointer-events:none;background:linear-gradient(135deg,#6b7280,#4b5563);box-shadow:none;}
+
+    .install-fab{
+      position:fixed;right:12px;top:74px;z-index:120;display:none;align-items:center;
+      background:#fff;border-radius:30px;box-shadow:0 6px 20px rgba(10,22,40,.22);
+      animation:installFabIn .45s cubic-bezier(.34,1.56,.64,1) both;
+    }
+    .install-fab.show{display:flex;}
+    .install-fab-main{
+      display:flex;align-items:center;gap:8px;border:none;cursor:pointer;
+      padding:10px 16px 10px 14px;border-radius:30px;
+      background:linear-gradient(135deg,#009E60,#007a47);color:#fff;
+      font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:700;
+      box-shadow:0 2px 10px rgba(0,158,96,.35);white-space:nowrap;
+    }
+    .install-fab-main:active{transform:scale(.96);}
+    .install-fab-icon{font-size:16px;animation:installFabPulse 2.4s ease-in-out infinite;}
+    .install-fab-close{
+      position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;
+      border:2px solid #fff;background:#1a1a2e;color:#fff;font-size:10px;line-height:1;
+      cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25);
+    }
+    @keyframes installFabIn{from{opacity:0;transform:translateY(-10px) scale(.85);}to{opacity:1;transform:translateY(0) scale(1);}}
+    @keyframes installFabPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.15);}}
+    @media (min-width:760px){.install-fab{right:24px;}}
+  </style>
+
+  <!-- Barre de suggestions de recherche : posée ici (plutôt que dans style.css)
+       pour ne pas dépendre de son cache — voir #search-suggestions dans le
+       Hero et initAutocompleteRecherche() dans app.js. -->
+  <style>
+    .search-suggestions {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      z-index: 40;
+      margin: 0;
+      padding: 6px;
+      list-style: none;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+      max-height: 320px;
+      overflow-y: auto;
+      text-align: left;
+    }
+    .search-suggestions[hidden] { display: none; }
+    .search-suggestions li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      color: #1a1a2e;
+      font-size: 14px;
+    }
+    .search-suggestions li .sugg-icone { flex-shrink: 0; font-size: 16px; }
+    .search-suggestions li .sugg-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-suggestions li .sugg-texte strong { color: #009E60; font-weight: 800; }
+    .search-suggestions li .sugg-sous { font-size: 11.5px; color: #6B7280; }
+    .search-suggestions li:hover,
+    .search-suggestions li.sugg-active { background: #ECFDF5; }
+  </style>
+
+  <!-- SEO & partage (WhatsApp, Facebook...) -->
+  <meta name="description" content="MALAGA — plateforme de location de logements à Libreville, Gabon.">
+  <meta property="og:title" content="MALAGA — Maison à louer au Gabon">
+  <meta property="og:description" content="Trouvez votre logement idéal à Libreville, ou publiez votre annonce gratuitement.">
+  <meta property="og:image" content="https://malagagabon-dot.github.io/malaga-gabon/img/logo.png">
+  <meta property="og:url" content="https://malagagabon-dot.github.io/malaga-gabon/">
+  <meta name="robots" content="index, follow">
+  <meta name="google-site-verification" content="WAele9zYbK1ngD0PTopVbLSmskF8__5fnbpBMjPiNuI" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "MALAGA",
+  "url": "https://malagagabon-dot.github.io/malaga-gabon/",
+  "logo": "https://malagagabon-dot.github.io/malaga-gabon/img/logo.png",
+  "description": "MALAGA — plateforme de location de logements à Libreville, Gabon."
+}
+</script>
+  <link rel="canonical" href="https://malagagabon-dot.github.io/malaga-gabon/">
+  <meta property="og:type" content="website">
+<link rel="stylesheet" href="fond-app.css?v=1796461331">
+<link rel="stylesheet" href="harmonie-ui.css?v=1796461740">
+<style>/* z-index-signaler */ #signalerModal{z-index:100000 !important;}</style>
+</head>
+<body>
+
+  <!-- Menu latéral -->
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <img src="img/logo.png" alt="MALAGA" class="drawer-logo">
+      <button class="drawer-close" id="fermerDrawer">✕</button>
+    </div>
+    <nav class="drawer-nav">
+      <a href="#" class="drawer-link drawer-link-install" id="drawerInstall">📲 <strong>Installer l'application</strong></a>
+      <div class="drawer-sep"></div>
+      <a href="index.html" class="drawer-link actif">🏠 Accueil</a>
+      <a href="#liste-annonces" class="drawer-link">📋 Toutes les annonces</a>
+      <a href="#" class="drawer-link" id="drawerFavorisLink">❤️ Mes favoris</a>
+      <a href="connexion.html?inscription=1&role=proprietaire" class="drawer-link">➕ Publier une annonce</a>
+      <a href="mes-annonces.html" class="drawer-link" id="drawerProprio" style="display:none;">🏘️ Gérer mes annonces</a>
+      <a href="admin.html" class="drawer-link" id="drawerAdmin" style="display:none;">🛠️ Panneau admin</a>
+      <div class="drawer-sep"></div>
+      <a href="#" class="drawer-link" id="drawerLangue">🌐 English</a>
+      <a href="#" class="drawer-link" id="drawerTheme">🌙 Mode sombre</a>
+      <a href="#" class="drawer-link" id="drawerNotifs">🔔 Activer les notifications</a>
+      <a href="parametres.html" class="drawer-link">⚙️ Paramètres</a>
+      <div class="drawer-sep"></div>
+      <a href="tel:+24160141924" class="drawer-link">📞 Nous appeler</a>
+      <a href="https://wa.me/24160141924" target="_blank" class="drawer-link">💬 WhatsApp</a>
+      <a href="#" class="drawer-link" id="drawerContact">✉️ Nous écrire</a>
+      <a href="#" class="drawer-link" id="drawerSignaler">🚩 Signaler un problème</a>
+      <div class="drawer-sep"></div>
+      <a href="connexion.html" class="drawer-link" id="drawerConnexion">👤 Se connecter</a>
+    </nav>
+    <div class="drawer-footer">MALAGA 🇬🇦 — Libreville, Gabon</div>
+  </aside>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <button class="icon-btn" id="btnMenu" aria-label="Menu">☰</button>
+      <a href="index.html" class="logo-link">
+        <img src="img/logo.png" alt="MALAGA" class="logo-img">
+        <span class="logo-text-wrap">
+          <span class="logo-text">MALAGA</span>
+          <span class="slogan">Maison à louer au Gabon 🇬🇦</span>
+        </span>
+      </a>
+      <div class="header-actions" id="navActions">
+        <button class="icon-btn" id="btnAlertes" aria-label="Alertes">
+          🔔<span class="badge-favoris" id="badgeAlertesHeader"></span>
+        </button>
+        <button class="icon-btn" id="btnTheme" aria-label="Mode sombre">🌙</button>
+        <button class="icon-btn" id="btnFavorisHeader" aria-label="Favoris">
+          ❤️<span class="badge-favoris" id="badgeFavorisHeader"></span>
+        </button>
+        <a href="connexion.html" class="icon-btn avatar-btn" id="btnCompte" aria-label="Mon compte">👤</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- FAB flottant "Installer l'application" (fermable), calé sous le header sans le modifier -->
+  <div id="install-fab" class="install-fab" role="button" tabindex="0" aria-label="Installer l'application">
+    <button class="install-fab-close" id="install-fab-close" onclick="event.stopPropagation();dismissInstallFab();" aria-label="Fermer">✕</button>
+    <button class="install-fab-main" onclick="installApp()">
+      <span class="install-fab-icon">📲</span>
+      <span class="install-fab-text">Installer l'app</span>
+    </button>
+  </div>
+
+  <!-- Hero -->
+  <section class="hero">
+    <h1 class="titre-lux">Trouvez votre logement idéal à Libreville</h1>
+    <div class="search-bar" style="position:relative;">
+      <input type="text" id="search-input" placeholder="Quartier, arrondissement, type de bien..." autocomplete="off">
+      <button class="btn btn-jaune" id="btnRechercher">🔍 Rechercher</button>
+      <!-- Suggestions intuitives pendant la frappe (noms d'établissements/annonces,
+           quartiers...) — voir initAutocompleteRecherche() dans app.js. Navigable
+           au clavier (flèches ↑↓, Entrée, Échap) en plus du tactile. -->
+      <ul id="search-suggestions" class="search-suggestions" role="listbox" hidden></ul>
+    </div>
+
+    <!-- Portes d'entrée Propriétaire / Chercheur, visibles dès l'accueil -->
+    <div class="home-roles" id="homeRoles">
+      <a href="connexion.html?inscription=1&role=proprietaire" class="home-role-carte">
+        <div class="icone">🏠</div>
+        <div class="titre">Propriétaire</div>
+        <div class="desc">Je publie des logements à louer</div>
+      </a>
+      <a href="connexion.html?inscription=1&role=chercheur" class="home-role-carte">
+        <div class="icone">🔍</div>
+        <div class="titre">Chercheur</div>
+        <div class="desc">Je cherche un logement</div>
+      </a>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <div class="stats-section" id="statsSection">
+    <button class="stat-item stat-dispo" id="btnStatDisponibles">
+      <div class="stat-num" id="statDisponibles">—</div>
+      <div class="stat-label">🟢 Disponibles</div>
+    </button>
+    <button class="stat-item stat-zone" id="btnStatZones">
+      <div class="stat-num" id="statZones">—</div>
+      <div class="stat-label">📍 Zones couvertes</div>
+    </button>
+    <button class="stat-item stat-public" id="btnStatRecentes">
+      <div class="stat-num" id="statAujourdhui">—</div>
+      <div class="stat-label">🆕 Publiées cette semaine</div>
+    </button>
+  </div>
+
+  <!-- Carte — placée juste après les statistiques -->
+  <div class="map-wrap" id="carteWrap">
+    <button type="button" id="btnPleinEcranCarte" class="btn-plein-ecran" title="Agrandir la carte" aria-label="Agrandir la carte">
+      <span class="btn-plein-ecran-icone">⛶</span>
+      <span class="btn-plein-ecran-label">plein écran</span>
+    </button>
+    <div id="carteMap"></div>
+  </div>
+
+  <div class="legende-prix" id="legendePrix">
+    <span><i style="background:#009E60"></i> &lt; 100k</span>
+    <span><i style="background:#2563EB"></i> 100k–300k</span>
+    <span><i style="background:#F97316"></i> 300k–500k</span>
+    <span><i style="background:#7C3AED"></i> 500k et +</span>
+  </div>
+
+  <!-- Filtres -->
+  <div class="filters-bar">
+    <select id="filterCommune"><option value="">Toutes les communes</option></select>
+    <select id="filterArrondissement"><option value="">Tous les arrondissements</option></select>
+    <select id="filterType"><option value="">Tous les types</option></select>
+    <select id="filterPrix">
+      <option value="">Budget max</option>
+      <option value="50000">50 000 FCFA</option>
+      <option value="100000">100 000 FCFA</option>
+      <option value="200000">200 000 FCFA</option>
+      <option value="400000">400 000 FCFA</option>
+      <option value="1000000">1 000 000 FCFA</option>
+    </select>
+    <input type="number" id="filterPrixExact" placeholder="Prix exact FCFA">
+    <select id="filterVendeur" style="text-align:center;">
+      <option value="">Agences et entreprises</option>
+      <option value="agence">🏢 Agences immobilières</option>
+      <option value="entreprise">🏛️ Sociétés privées</option>
+      <option value="particulier">🏠 Particuliers</option>
+    </select>
+  </div>
+
+  <!-- Sélecteur "Hôtels / Motels / Auberges" : filtre précis en un clic dans
+       un menu déroulant, même style que "Les catalogues" / "Près de chez moi"
+       (voir app.js → onChangeHebergement). Combine le filtre vendeur "hotel"
+       et le filtre type exact, donc reste synchronisé avec tous les autres
+       filtres et avec la carte. Placé avant les deux boutons suivants,
+       comme demandé. -->
+  <div class="hotels-motels-bar">
+    <select id="filterHebergement" class="select-hotels-motels">
+      <option value="tous">🏨 Services hôteliers</option>
+      <option value="hotel-tous">🏨 Hôtels, Motels &amp; Auberges</option>
+      <option value="hotel">🏨 Hôtels</option>
+      <option value="motel">🛏️ Motels</option>
+      <option value="auberge">🎒 Auberges</option>
+    </select>
+  </div>
+
+  <div class="filters-bar" style="margin:16px auto;padding:0 20px;">
+    <button type="button" class="btn-catalogues" id="btnCatalogues">
+      🏢 Les catalogues<span class="cat-fleche" id="catFleche">▾</span>
+    </button>
+  </div>
+
+  <!-- "Près de chez moi" : géolocalisation GPS + recherche par rayon (voir app.js) -->
+  <div class="pres-de-moi-bar">
+    <button type="button" class="btn-pres-de-moi" id="btnPresDeMoi">
+      📍 Près de chez moi
+    </button>
+    <div class="rayon-control" id="rayonControl" hidden>
+      <div class="rayon-ligne">
+        <span>Rayon de recherche</span>
+        <strong id="rayonValeur">1 km</strong>
+      </div>
+      <input type="range" id="sliderRayon" min="1" max="5" step="1" value="1">
+      <div class="rayon-statut" id="rayonStatut"></div>
+    </div>
+  </div>
+
+  <!-- Panneau des catalogues d'agences/entreprises — replié par défaut -->
+  <section class="catalogues-panel replie" id="cataloguesPanel">
+    <div class="catalogues-liste" id="cataloguesListe"></div>
+  </section>
+
+  <style>
+    /* ═══ Couleurs des filtres rapides — mêmes familles que le panneau
+       "Recherches avancées" juste en dessous (fa-loc/fa-type/fa-budget/fa-equip),
+       pour rester cohérent visuellement dans toute la page ═══ */
+    .filters-bar select, .filters-bar input{border-width:1.5px !important;border-style:solid !important;}
+
+    .filters-bar #filterCommune, .filters-bar #filterArrondissement{
+      background:#EFF6FF !important; border-color:#93C5FD !important; color:#1E40AF !important;}
+    .filters-bar #filterCommune:focus, .filters-bar #filterArrondissement:focus{border-color:#1E40AF !important;}
+
+    .filters-bar #filterType{
+      background:#FFF7ED !important; border-color:#FDBA74 !important; color:#B45309 !important;}
+    .filters-bar #filterType:focus{border-color:#B45309 !important;}
+
+    .filters-bar #filterPrix, .filters-bar #filterPrixExact{
+      background:#FFFBEB !important; border-color:#FDE68A !important; color:#92660A !important;}
+    .filters-bar #filterPrix:focus, .filters-bar #filterPrixExact:focus{border-color:#B8860B !important;}
+
+    .filters-bar #filterVendeur{
+      background:#F0FDFA !important; border-color:#5EEAD4 !important; color:#0F766E !important;}
+    .filters-bar #filterVendeur:focus{border-color:#0F766E !important;}
+
+    /* ═══ Bouton "Les catalogues" : pleine largeur, bien centré, indépendant
+       des boutons "Hôtels & Motels" et "Près de chez moi" (espace entre
+       chaque bloc, coins arrondis sur les 4 côtés) — dégradé "luxe"
+       émeraude/or, distinct des deux autres boutons ═══ */
+    .btn-catalogues{width:100% !important;grid-column:1/-1;margin:0 !important;
+      display:flex;align-items:center;justify-content:center;gap:7px;
+      background:linear-gradient(135deg,#134E4A 0%,#0F766E 48%,#0B4F49 100%) !important;
+      border:none !important;border-radius:12px !important;padding:12px;
+      font-size:13px;font-weight:800;letter-spacing:.2px;color:#fff !important;cursor:pointer;
+      text-shadow:0 1px 2px rgba(0,0,0,.3);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.35),
+                 inset 0 -10px 14px -10px rgba(0,0,0,.35),
+                 0 2px 0 rgba(0,0,0,.12);
+      position:relative;overflow:hidden;transition:filter .15s, transform .1s;}
+    .btn-catalogues::after{content:"";position:absolute;inset:0;pointer-events:none;
+      background:linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 55%);}
+    .btn-catalogues:hover{filter:brightness(1.1);}
+    .btn-catalogues:active{transform:scale(.99);}
+    .btn-catalogues.actif{filter:brightness(.88) saturate(1.25);}
+    .cat-fleche{transition:transform .2s;font-size:11px;position:relative;z-index:1;}
+    .btn-catalogues.actif .cat-fleche{transform:rotate(180deg);}
+
+    .catalogues-panel{max-width:1200px;margin:0 auto 16px;padding:0 20px;overflow:hidden;
+      max-height:0;transition:max-height .25s ease;}
+    .catalogues-panel:not(.replie){max-height:2000px;}
+    .catalogues-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;padding-top:4px;}
+
+    .catalogue-carte{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--gris-bordure,#ddd);
+      border-radius:14px;padding:12px;text-decoration:none;color:inherit;transition:.15s;}
+    .catalogue-carte:hover{border-color:var(--vert,#0F766E);box-shadow:0 2px 10px rgba(0,0,0,.06);}
+    .catalogue-carte .logo{width:44px;height:44px;border-radius:10px;flex-shrink:0;background:#f3f3f3;
+      display:flex;align-items:center;justify-content:center;font-size:20px;overflow:hidden;}
+    .catalogue-carte .logo img{width:100%;height:100%;object-fit:cover;}
+    .catalogue-carte .infos{min-width:0;}
+    .catalogue-carte .nom{font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .catalogue-carte .desc{font-size:11.5px;color:var(--gris-clair,#888);margin-top:2px;}
+    .catalogues-vide{grid-column:1/-1;text-align:center;color:var(--gris-clair,#888);font-size:13px;padding:16px;}
+  </style>
+
+
+  <!-- Panneau de filtre avancé — ouvert par défaut, en ligne sous la barre de filtres -->
+  <section class="filtres-avances-panel replie" id="filtresAvancesPanel">
+    <button type="button" class="fa-header" id="btnFiltresAvances" aria-expanded="false">
+      <span class="fa-spacer" aria-hidden="true"></span>
+      <h3>🎛️ Recherches avancées<span class="badge-filtres-actifs" id="badgeFiltresActifs" hidden>0</span></h3>
+      <span class="fa-fleche" id="faFleche" aria-label="Déployer">
+        <span class="fa-fleche-haut">▲</span>
+        <span class="fa-fleche-bas">▼</span>
+      </span>
+    </button>
+
+    <div class="fa-body" id="faBody">
+      <section class="fa-section fa-loc">
+        <h4>📍 Localisation</h4>
+        <div class="fa-champ">
+          <label>Quartier</label>
+          <input type="text" id="faQuartier" placeholder="Ex : Angondjé">
+        </div>
+        <div class="fa-champ">
+          <label>Rue / point de repère</label>
+          <input type="text" id="faRue" placeholder="Ex : Total d'Angondjé">
+        </div>
+        <div class="fa-champ">
+          <label>Caractère de la zone</label>
+          <select id="faZone"><option value="">Indifférent</option></select>
+        </div>
+        <div class="fa-champ">
+          <label class="fa-check">
+            <input type="checkbox" id="faPresLocalisation">
+            Trier les annonces les plus proches de moi
+          </label>
+        </div>
+      </section>
+
+      <section class="fa-section fa-type">
+        <h4>🏠 Type &amp; capacités</h4>
+        <div class="fa-grille-2">
+          <div class="fa-champ">
+            <label>Chambres (min.)</label>
+            <select id="faChambres"><option value="">Indifférent</option></select>
+          </div>
+          <div class="fa-champ">
+            <label>Salons (min.)</label>
+            <select id="faSalons"><option value="">Indifférent</option></select>
+          </div>
+        </div>
+        <div class="fa-grille-2">
+          <div class="fa-champ">
+            <label>Douches (min.)</label>
+            <select id="faDouches"><option value="">Indifférent</option></select>
+          </div>
+          <div class="fa-champ">
+            <label>Type de douche</label>
+            <select id="faDoucheType"><option value="">Indifférent</option></select>
+          </div>
+        </div>
+        <div class="fa-champ">
+          <label>Cuisine</label>
+          <select id="faCuisineType"><option value="">Indifférent</option></select>
+        </div>
+      </section>
+
+      <section class="fa-section fa-construction">
+        <h4>🧱 Construction &amp; finitions</h4>
+        <div class="fa-champ">
+          <label>Matériau de construction</label>
+          <select id="faMateriau"><option value="">Indifférent</option></select>
+        </div>
+        <div class="fa-champ">
+          <label>Couleur de peinture murale</label>
+          <select id="faCouleur"><option value="">Indifférente</option></select>
+        </div>
+        <div class="fa-grille-2">
+          <div class="fa-champ">
+            <label>Terrasse</label>
+            <select id="faTerrasse">
+              <option value="">Indifférent</option>
+              <option value="oui">Avec terrasse</option>
+              <option value="non">Sans terrasse</option>
+            </select>
+          </div>
+          <div class="fa-champ">
+            <label>Sol carrelé</label>
+            <select id="faCarreaux">
+              <option value="">Indifférent</option>
+              <option value="oui">Carrelé</option>
+              <option value="non">Non carrelé</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="fa-section fa-budget">
+        <h4>💰 Budget</h4>
+        <div class="fa-grille-2">
+          <div class="fa-champ">
+            <label>Prix min. (FCFA)</label>
+            <input type="number" id="faPrixMin" min="0" placeholder="0">
+          </div>
+          <div class="fa-champ">
+            <label>Prix max. (FCFA)</label>
+            <input type="number" id="faPrixMax" min="0" placeholder="Sans limite">
+          </div>
+        </div>
+      </section>
+
+      <section class="fa-section fa-equip">
+        <h4>✅ Équipements</h4>
+        <div class="fa-chips" id="faEquipements"></div>
+      </section>
+    </div>
+
+    <div class="fa-footer">
+      <button type="button" class="btn btn-outline" id="btnReinitialiserFiltres">Réinitialiser</button>
+      <button type="button" class="btn btn-vert" id="btnAppliquerFiltres">Appliquer les filtres</button>
+    </div>
+  </section>
+
+  <style>
+    /* ===== Fond général de l'application — plus original qu'un blanc plat ===== */
+    body{
+      background:
+        radial-gradient(circle at 15% 0%, rgba(0,158,96,.10) 0%, transparent 45%),
+        radial-gradient(circle at 100% 15%, rgba(242,185,12,.12) 0%, transparent 40%),
+        radial-gradient(circle at 0% 80%, rgba(37,99,235,.08) 0%, transparent 45%),
+        linear-gradient(180deg,#F7F8FA 0%,#F1F3F6 100%) !important;
+      background-attachment:fixed !important;
+    }
+    .hero{
+      background:
+        linear-gradient(160deg, rgba(11,59,46,.06) 0%, transparent 55%),
+        repeating-linear-gradient(135deg, rgba(0,0,0,.015) 0 2px, transparent 2px 26px) !important;
+    }
+
+    /* ===== Portes d'entrée Propriétaire / Chercheur (accueil) ===== */
+    .home-roles{max-width:520px;margin:18px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    .home-role-carte{
+      position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.25);border-radius:14px;
+      padding:16px 10px;text-align:center;text-decoration:none;color:#fff;
+      transition:transform .18s,box-shadow .18s;isolation:isolate;
+    }
+    .home-role-carte::before{
+      content:"";position:absolute;inset:0;z-index:0;
+      background:linear-gradient(120deg, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 30%, rgba(255,255,255,0) 70%, rgba(255,255,255,.18) 100%);
+      pointer-events:none;
+    }
+    .home-role-carte:hover{transform:translateY(-3px) scale(1.01);}
+    .home-role-carte .icone{font-size:26px;margin-bottom:6px;position:relative;z-index:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25));}
+    .home-role-carte .titre{font-weight:800;font-size:14px;color:#fff;position:relative;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.25);}
+    .home-role-carte .desc{font-size:11.5px;color:rgba(255,255,255,.9);margin-top:3px;position:relative;z-index:1;}
+
+    /* Propriétaire — doré / luxe */
+    .home-roles a:nth-child(1){
+      background:linear-gradient(135deg,#7a4e00 0%,#C9922B 45%,#F2D27A 100%);
+      box-shadow:0 6px 18px rgba(122,78,0,.35), inset 0 1px 0 rgba(255,255,255,.4);
+    }
+    .home-roles a:nth-child(1):hover{box-shadow:0 10px 24px rgba(122,78,0,.45), inset 0 1px 0 rgba(255,255,255,.5);}
+
+    /* Chercheur — bleu saphir / luxe */
+    .home-roles a:nth-child(2){
+      background:linear-gradient(135deg,#0B1F4D 0%,#1E3A8A 45%,#3B6FE0 100%);
+      box-shadow:0 6px 18px rgba(11,31,77,.35), inset 0 1px 0 rgba(255,255,255,.25);
+    }
+    .home-roles a:nth-child(2):hover{box-shadow:0 10px 24px rgba(11,31,77,.45), inset 0 1px 0 rgba(255,255,255,.35);}
+
+    @media(max-width:480px){.home-roles{padding:0 16px;}}
+
+    /* ===== Filtres avancés : panneau en ligne, ouvert par défaut ===== */
+    .btn-outline{position:relative;}
+    .badge-filtres-actifs{background:var(--jaune,#F2B90C);color:#000;font-size:11px;font-weight:800;border-radius:10px;padding:1px 7px;margin-left:6px;}
+    .filtres-avances-panel{max-width:1200px;margin:0 auto 16px;padding:0 20px;}
+    .fa-header{display:flex;align-items:center;width:100%;
+      background:linear-gradient(135deg,#0B3B2E 0%,var(--vert,#009E60) 100%);border:none;
+      border-radius:14px;padding:14px 18px;cursor:pointer;font-family:inherit;box-shadow:0 4px 14px rgba(0,62,40,.18);}
+    .filtres-avances-panel.replie .fa-header{border-radius:14px;}
+    .fa-spacer{width:14px;flex-shrink:0;}
+    .fa-header h3{flex:1 1 auto;margin:0;font-family:'Playfair Display',serif;font-size:16.5px;font-weight:800;color:#fff;letter-spacing:.2px;display:flex;align-items:center;justify-content:center;text-align:center;}
+    .fa-fleche{display:flex;flex-direction:column;align-items:center;gap:1px;flex-shrink:0;}
+    .fa-fleche span{font-size:11px;line-height:1;color:var(--jaune,#F2B90C);opacity:.35;transition:opacity .2s ease,transform .2s ease;}
+    .fa-fleche-haut{opacity:1 !important;}
+    .filtres-avances-panel.replie .fa-fleche-haut{opacity:.35 !important;}
+    .filtres-avances-panel.replie .fa-fleche-bas{opacity:1 !important;}
+    .fa-body{background:#fff;border:1.5px solid var(--gris-bordure,#e2e8f0);border-top:none;border-radius:0 0 14px 14px;
+      padding:18px 18px 6px;overflow:hidden;max-height:2500px;transition:max-height .25s ease,padding .25s ease;}
+    .filtres-avances-panel.replie .fa-body{max-height:0;padding-top:0;padding-bottom:0;border:none;}
+
+    .fa-section{margin-bottom:18px;padding:14px 14px 4px;border-radius:12px;border:1px solid transparent;}
+    .fa-section h4{font-family:'Playfair Display',serif;font-size:14px;font-weight:700;margin:0 0 12px;letter-spacing:.2px;}
+    .fa-champ{margin-bottom:12px;}
+    .fa-champ label{display:block;font-size:12px;font-weight:600;color:#555;margin-bottom:4px;}
+    .fa-champ input, .fa-champ select{width:100%;padding:10px 11px;border:1.5px solid #e2e2e2;border-radius:9px;font-size:13px;background:#fff;transition:border-color .15s,box-shadow .15s;}
+    .fa-champ input:focus, .fa-champ select:focus{outline:none;box-shadow:0 0 0 3px rgba(0,0,0,.06);}
+    .fa-grille-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .fa-check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#333;cursor:pointer;}
+    .fa-chips{display:flex;flex-wrap:wrap;gap:8px;}
+    .fa-chips .chip{padding:6px 13px;border:1.5px solid #ddd;border-radius:20px;font-size:12px;cursor:pointer;user-select:none;transition:.15s;}
+    .fa-chips .chip.actif{background:#0F766E;color:#fff;border-color:#0F766E;}
+    .fa-footer{display:flex;gap:10px;padding:14px 0 16px;flex-shrink:0;}
+    .fa-footer .btn{flex:1;text-align:center;}
+    @media(max-width:480px){.fa-grille-2{grid-template-columns:1fr;}}
+
+    /* Palette distincte par section — pour casser le noir/blanc monotone */
+    .fa-loc{background:#EFF6FF;border-color:#DBEAFE;}
+    .fa-loc h4{color:#1E40AF;}
+    .fa-loc input:focus, .fa-loc select:focus{border-color:#1E40AF;}
+
+    .fa-type{background:#FFF7ED;border-color:#FFEDD5;}
+    .fa-type h4{color:#B45309;}
+    .fa-type input:focus, .fa-type select:focus{border-color:#B45309;}
+
+    .fa-construction{background:#F5F3FF;border-color:#EDE9FE;}
+    .fa-construction h4{color:#6D28D9;}
+    .fa-construction input:focus, .fa-construction select:focus{border-color:#6D28D9;}
+
+    .fa-budget{background:#FFFBEB;border-color:#FEF3C7;}
+    .fa-budget h4{color:#B8860B;}
+    .fa-budget input:focus, .fa-budget select:focus{border-color:#B8860B;}
+
+    .fa-equip{background:#F0FDFA;border-color:#CCFBF1;margin-bottom:4px;}
+    .fa-equip h4{color:#0F766E;}
+    .fa-equip .chip:not(.actif){background:#fff;}
+
+    /* ===== Sélecteur de mode d'affichage des annonces ===== */
+    .vue-modes-bar{display:flex;justify-content:center;margin:-4px 0 14px;}
+    .vue-modes{display:flex;gap:10px;}
+    .vue-modes button{background:#f2f2f2;border:none;border-radius:10px;width:52px;height:48px;cursor:pointer;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:background .15s,color .15s;}
+    .vue-modes .vm-icone{font-size:15px;line-height:1;}
+    .vue-modes .vm-label{font-size:9px;font-weight:700;line-height:1;}
+    .vue-modes button.actif{background:var(--vert,#009E60);color:#fff;}
+    .grille-annonces.vue-grande{--tile-min:280px;--tile-img-h:190px;}
+    .grille-annonces.vue-moyenne{--tile-min:200px;--tile-img-h:130px;}
+    .grille-annonces.vue-compacte{--tile-min:130px;--tile-img-h:80px;}
+
+    /* Mode "Liste" : une ligne compacte par annonce — nom, type, prix, rien de plus */
+    .grille-annonces.vue-liste{grid-template-columns:1fr!important;gap:8px;}
+    .grille-annonces.vue-liste .carte-annonce{display:flex;flex-direction:row;align-items:center;}
+    .grille-annonces.vue-liste .carte-annonce .visuel{width:56px;height:56px;flex-shrink:0;border-radius:10px;font-size:22px;}
+    .grille-annonces.vue-liste .carte-annonce .visuel .btn-favori,
+    .grille-annonces.vue-liste .carte-annonce .visuel .badge{display:none;}
+    .grille-annonces.vue-liste .carte-info{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;}
+    .grille-annonces.vue-liste .carte-info h3{font-size:13px;margin:0;}
+    .grille-annonces.vue-liste .carte-info .type-tag{display:inline-block;}
+    .grille-annonces.vue-liste .carte-info .prix{font-size:13px;margin:0;white-space:nowrap;}
+    .grille-annonces.vue-liste .carte-info .localisation,
+    .grille-annonces.vue-liste .carte-info .desc-liste,
+    .grille-annonces.vue-liste .carte-info .date-publication{display:none!important;}
+
+    .type-tag{display:none;font-size:11px;font-weight:600;color:#888;margin-left:6px;}
+    .carte-info .desc-liste{display:none;font-size:12px;color:#777;margin-top:4px;line-height:1.4;}
+
+    /* ═══ STYLES CARTE LEAFLET — carte indépendante, placée après les stats ═══ */
+    .stats-section {
+      margin-bottom: 0 !important;
+      padding-bottom: 4px !important;
+    }
+
+    .map-wrap {
+      width: calc(100% - 56px) !important;
+      max-width: 1200px !important;
+      height: 240px !important;
+      max-height: 240px !important;
+      min-height: 240px !important;
+      margin: 0 auto 14px !important;
+      position: relative !important;
+      overflow: hidden !important;
+      border-radius: 14px !important;
+      box-shadow: 0 2px 10px rgba(0,0,0,.10);
+      background: #e0e0e0;
+      box-sizing: border-box !important;
+    }
+
+    #carteMap {
+      width: 100% !important;
+      height: 100% !important;
+      z-index: 1;
+    }
+
+    /* Empêche Leaflet de générer des panneaux internes plus grands que le conteneur visible */
+    .map-wrap .leaflet-container {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    @media (min-width: 768px) {
+      .map-wrap {
+        height: 420px !important;
+        max-height: 420px !important;
+        min-height: 420px !important;
+      }
+    }
+
+    /* ═══ BOUTON PLEIN ÉCRAN + MODE PLEIN ÉCRAN DE LA CARTE ═══ */
+    .btn-plein-ecran {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 1000;
+      width: 38px;
+      height: auto;
+      min-height: 38px;
+      border: none;
+      border-radius: 10px;
+      background: rgba(255,255,255,.95);
+      color: #1a1a1a;
+      font-size: 18px;
+      line-height: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,.28);
+      padding: 5px 2px 4px;
+    }
+    .btn-plein-ecran:active { transform: scale(0.94); }
+    .btn-plein-ecran-icone { line-height: 1; }
+    .btn-plein-ecran-label {
+      font-size: 7.5px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: .1px;
+      text-transform: lowercase;
+      white-space: nowrap;
+    }
+
+    /* ═══ Légende miniature "agrandir" sous les boutons +/- de zoom (Leaflet) ═══ */
+    .leaflet-zoom-label {
+      margin: 2px auto 0;
+      width: fit-content;
+      max-width: 46px;
+      background: rgba(255,255,255,.95);
+      border-radius: 6px;
+      padding: 1px 5px;
+      font-size: 7.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #1a1a1a;
+      text-align: center;
+      text-transform: lowercase;
+      letter-spacing: .1px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.18);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* Quand active, la carte quitte le flux de la page et occupe tout l'écran */
+    .map-wrap.plein-ecran {
+      position: fixed !important;
+      inset: 0 !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      max-height: 100dvh !important;
+      min-height: 100vh !important;
+      min-height: 100dvh !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      z-index: 9999 !important;
+    }
+    .map-wrap.plein-ecran #carteMap {
+      width: 100% !important;
+      height: 100% !important;
+      max-height: none !important;
+    }
+    .map-wrap.plein-ecran .btn-plein-ecran {
+      top: max(10px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      width: 42px;
+      height: auto;
+      min-height: 42px;
+      font-size: 20px;
+    }
+    .map-wrap.plein-ecran .btn-plein-ecran-label { font-size: 8px; }
+    /* Empêche la page de défiler derrière la carte en plein écran */
+    body.carte-plein-ecran {
+      overflow: hidden !important;
+    }
+
+    /* ═══ HARMONISATION : fiche d'une annonce ouverte depuis la carte ═══
+       #detailModal doit toujours s'afficher AU-DESSUS de la carte, y compris
+       quand celle-ci est en plein écran (z-index 9999) — sinon la fiche
+       s'ouvre bien mais reste invisible, cachée derrière la carte, et seul le
+       zoom/pan automatique du popup Leaflet est visible. */
+    #detailModal.ouverte,
+    #contactModal.ouverte,
+    #signalerModal.ouverte,
+    #reservationModal.ouverte {
+      z-index: 10000 !important;
+    }
+
+    /* Quand la fiche est ouverte pendant que la carte est en plein écran, elle
+       occupe elle aussi tout l'écran du téléphone (cohérent avec la carte),
+       quel que soit le style (panneau centré / feuille du bas) défini par
+       ailleurs pour .modal-panneau. */
+    #detailModal.modal-plein-ecran .modal-panneau {
+      position: fixed !important;
+      inset: 0 !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100vw !important;
+      max-width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-height: 100vh !important;
+      max-height: 100dvh !important;
+      min-height: 100vh !important;
+      min-height: 100dvh !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Liste des annonces — pleine largeur, sous la carte */
+    .split-layout {
+      display: block !important;
+    }
+
+    .liste-col {
+      display: flex !important;
+      flex-direction: column !important;
+      min-width: 0 !important;
+      height: auto !important;
+    }
+
+    /* ═══ Bulles de prix sur la carte, colorées par palier de loyer ═══
+       (surcharge volontairement en !important + double-classe, sans dépendre
+       du contenu exact de style.css pour .marker-prix, qu'on ne modifie pas) */
+    .marker-prix.prix-t1 { background: #009E60 !important; } /* < 100k : vert, couleur de marque */
+    .marker-prix.prix-t2 { background: #2563EB !important; } /* 100k–300k : bleu */
+    .marker-prix.prix-t3 { background: #F97316 !important; } /* 300k–500k : orange */
+    .marker-prix.prix-t4 { background: #7C3AED !important; } /* 500k et + : violet, haut de gamme */
+    .marker-prix.occupe { background: #9CA3AF !important; }  /* occupé : gris, quel que soit le prix */
+
+    /* ═══ Contour des cartes d'annonces, même code couleur que la légende/carte ═══
+       app.js pose déjà la classe prix-t1..t4 sur chaque carte (paletteTier) ;
+       on l'exploite ici pour colorer sa bordure selon le palier de loyer. */
+    .carte-annonce.prix-t1 { border-color: #009E60 !important; }
+    .carte-annonce.prix-t2 { border-color: #2563EB !important; }
+    .carte-annonce.prix-t3 { border-color: #F97316 !important; }
+    .carte-annonce.prix-t4 { border-color: #7C3AED !important; }
+    /* Le survol depuis la carte (survolerMarqueur) doit rester visible même
+       par-dessus la couleur de palier ci-dessus. */
+    .carte-annonce.survolee { border-color: var(--vert) !important; box-shadow: 0 0 0 3px rgba(0,158,96,.22); }
+
+    .legende-prix{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;
+      max-width:1200px;margin:0 auto 14px;padding:0 20px;font-size:11px;color:#666;}
+    .legende-prix span{display:inline-flex;align-items:center;gap:5px;}
+    .legende-prix i{display:inline-block;width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+
+    /* ═══ Cartes statistiques d'accueil : palette distincte des boutons
+       "premium" jaune/doré (Rechercher, bouton central +, badges filtres),
+       pour rester identifiable sans se confondre avec eux ═══ */
+    .stats-section .stat-item.stat-dispo{border-color:#009E60 !important;}
+    .stats-section .stat-item.stat-dispo .stat-num{color:#009E60 !important;}
+    .stats-section .stat-item.stat-zone{border-color:#2563EB !important;}
+    .stats-section .stat-item.stat-zone .stat-num{color:#2563EB !important;}
+    .stats-section .stat-item.stat-public{border-color:#7C3AED !important;}
+    .stats-section .stat-item.stat-public .stat-num{color:#7C3AED !important;}
+  </style>
+
+  <!-- ═══ Mode sombre : surcharges des styles propres à cette page (fond,
+       panneau "Recherches avancées" en couleurs pastel, catalogues, filtres
+       colorés) qui étaient jusqu'ici toujours clairs, quel que soit le thème.
+       Placé après tous les autres <style> ci-dessus afin de bien les
+       surcharger dans la cascade. ═══ -->
+  <style>
+    /* Fond général de la page */
+    body.theme-sombre{
+      background:
+        radial-gradient(circle at 15% 0%, rgba(0,158,96,.08) 0%, transparent 45%),
+        radial-gradient(circle at 100% 15%, rgba(242,185,12,.06) 0%, transparent 40%),
+        radial-gradient(circle at 0% 80%, rgba(37,99,235,.10) 0%, transparent 45%),
+        linear-gradient(180deg,#10151C 0%,#0B0F15 100%) !important;
+      background-attachment:fixed !important;
+    }
+
+    /* Cartes catalogue (le bouton "Les catalogues" garde son dégradé luxe dans les deux thèmes) */
+    body.theme-sombre .catalogue-carte{background:#1A2130 !important;}
+    body.theme-sombre .catalogue-carte .logo{background:#232C3D !important;}
+
+    /* Panneau "Recherches avancées" */
+    body.theme-sombre .fa-body{background:#151B26 !important;}
+    body.theme-sombre .fa-champ label{color:#AEB8C7 !important;}
+    body.theme-sombre .fa-check{color:var(--texte) !important;}
+    body.theme-sombre .fa-champ input,
+    body.theme-sombre .fa-champ select{
+      background:#1A2130 !important; border-color:#2A3444 !important; color:var(--texte) !important;
+    }
+    body.theme-sombre .fa-equip .chip:not(.actif){background:#1A2130 !important;}
+
+    /* Palette par section, adaptée en teintes sombres translucides */
+    body.theme-sombre .fa-loc{background:rgba(59,130,246,.12) !important;border-color:rgba(59,130,246,.35) !important;}
+    body.theme-sombre .fa-loc h4{color:#93C5FD !important;}
+
+    body.theme-sombre .fa-type{background:rgba(251,146,60,.12) !important;border-color:rgba(251,146,60,.35) !important;}
+    body.theme-sombre .fa-type h4{color:#FDBA74 !important;}
+
+    body.theme-sombre .fa-construction{background:rgba(139,92,246,.14) !important;border-color:rgba(139,92,246,.35) !important;}
+    body.theme-sombre .fa-construction h4{color:#C4B5FD !important;}
+
+    body.theme-sombre .fa-budget{background:rgba(217,164,6,.14) !important;border-color:rgba(217,164,6,.35) !important;}
+    body.theme-sombre .fa-budget h4{color:#FDE68A !important;}
+
+    body.theme-sombre .fa-equip{background:rgba(45,212,191,.12) !important;border-color:rgba(45,212,191,.35) !important;}
+    body.theme-sombre .fa-equip h4{color:#5EEAD4 !important;}
+
+    /* Filtres rapides colorés (commune, type, prix, vendeur) */
+    body.theme-sombre .filters-bar #filterCommune, body.theme-sombre .filters-bar #filterArrondissement{
+      background:rgba(59,130,246,.14) !important; border-color:rgba(59,130,246,.4) !important; color:#93C5FD !important;}
+    body.theme-sombre .filters-bar #filterType{
+      background:rgba(251,146,60,.14) !important; border-color:rgba(251,146,60,.4) !important; color:#FDBA74 !important;}
+    body.theme-sombre .filters-bar #filterPrix, body.theme-sombre .filters-bar #filterPrixExact{
+      background:rgba(250,204,21,.14) !important; border-color:rgba(250,204,21,.4) !important; color:#FDE68A !important;}
+    body.theme-sombre .filters-bar #filterVendeur{
+      background:rgba(45,212,191,.14) !important; border-color:rgba(45,212,191,.4) !important; color:#5EEAD4 !important;}
+
+    /* Sélecteur de mode d'affichage (grille/liste) et libellés discrets */
+    body.theme-sombre .vue-modes button{background:#1A2130 !important;}
+    body.theme-sombre .type-tag{color:var(--gris-clair) !important;}
+    body.theme-sombre .carte-info .desc-liste{color:var(--gris-clair) !important;}
+    body.theme-sombre .legende-prix{color:var(--gris-clair) !important;}
+
+    /* Cartes statistiques d'accueil : teintes éclaircies pour rester lisibles
+       sur fond sombre (les couleurs d'origine, prévues pour un fond clair,
+       perdaient en contraste). */
+    body.theme-sombre .stats-section .stat-item.stat-dispo .stat-num{color:#34D399 !important;}
+    body.theme-sombre .stats-section .stat-item.stat-zone .stat-num{color:#60A5FA !important;}
+    body.theme-sombre .stats-section .stat-item.stat-public .stat-num{color:#C4B5FD !important;}
+  </style>
+
+  <!-- Contenu : liste des annonces -->
+  <div class="split-layout">
+    <div class="liste-col">
+      <div class="section-header">
+        <h2 id="liste-annonces">Annonces disponibles</h2>
+        <span id="count-annonces">Chargement…</span>
+      </div>
+      <div class="vue-modes-bar">
+        <div class="vue-modes" id="vueModes">
+          <button type="button" data-vue="liste" title="Liste détaillée"><span class="vm-icone">☰</span><span class="vm-label">Liste</span></button>
+          <button type="button" data-vue="compacte" title="Miniature"><span class="vm-icone">▪</span><span class="vm-label">Mini</span></button>
+          <button type="button" data-vue="moyenne" title="Moyenne"><span class="vm-icone">▦</span><span class="vm-label">Moyen</span></button>
+          <button type="button" data-vue="grande" title="Grande"><span class="vm-icone">🔲</span><span class="vm-label">Grand</span></button>
+        </div>
+      </div>
+      <div id="liste-annonces-grille" class="grille-annonces">
+        <div class="spinner">Chargement des annonces en temps réel…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="brand">MALAGA 🇬🇦</div>
+    <p>📞 +241 60 14 19 24 &nbsp;|&nbsp; ✉️ malagagabon@gmail.com</p>
+    <p style="color:rgba(255,255,255,.5);font-size:11px;margin-top:8px;">MALAGA © 2026 — Libreville, Gabon</p>
+    <p style="font-size:11px;margin-top:8px;">
+      <a href="mentions-legales.html" style="color:rgba(255,255,255,.6);">Mentions légales</a> ·
+      <a href="confidentialite.html" style="color:rgba(255,255,255,.6);">Confidentialité</a> ·
+      <a href="cgu.html" style="color:rgba(255,255,255,.6);">CGU</a>
+    </p>
+    <p style="font-size:10.5px;color:rgba(255,255,255,.4);margin-top:4px;">
+      Application développée par KOZANGUE ESSONO Patrick Bertin —
+      <a href="mentions-legales.html" style="color:rgba(255,255,255,.55);">PC-INFORMATIQUE</a>
+    </p>
+  </footer>
+
+  <!-- Modal détail annonce -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal-panneau" id="detailPanneau"></div>
+  </div>
+
+  <!-- Modal contact -->
+  <div class="modal-overlay" id="contactModal">
+    <div class="modal-panneau">
+      <div class="mini-modal-header">
+        <h2>✉️ Nous écrire</h2>
+        <button class="modal-close" id="fermerContact" aria-label="Fermer">✕</button>
+      </div>
+      <form id="formContact" class="form-card mini-modal-body">
+        <div class="champ">
+          <label>Nom *</label>
+          <input type="text" id="contactNom" required placeholder="Votre nom">
+        </div>
+        <div class="champ">
+          <label>Téléphone *</label>
+          <input type="tel" id="contactTel" required placeholder="+241 6 XX XX XX">
+        </div>
+        <div class="champ">
+          <label>Sujet</label>
+          <input type="text" id="contactSujet" placeholder="Ex: Question sur une annonce">
+        </div>
+        <div class="champ">
+          <label>Message *</label>
+          <textarea id="contactMessage" required rows="4" placeholder="Votre message..."></textarea>
+        </div>
+        <div class="erreur-msg" id="contactErreur"></div>
+        <div class="succes-msg" id="contactSucces">✅ Message envoyé ! Nous vous répondrons rapidement.</div>
+        <button type="submit" class="btn btn-vert" style="width:100%;" id="contactBtn">Envoyer</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal signalement -->
+  <div class="modal-overlay" id="signalerModal">
+    <div class="modal-panneau">
+      <div class="mini-modal-header">
+        <h2>🚩 Signaler un problème</h2>
+        <button class="modal-close" id="fermerSignaler" aria-label="Fermer">✕</button>
+      </div>
+      <form id="formSignaler" class="form-card mini-modal-body">
+        <div class="champ">
+          <label>Type de problème *</label>
+          <select id="signalerType" required>
+            <option value="">Choisir...</option>
+            <option>Fausse annonce</option>
+            <option>Numéro frauduleux</option>
+            <option>Bien déjà loué</option>
+            <option>Contenu inapproprié</option>
+            <option>Autre</option>
+          </select>
+        </div>
+        <div class="champ">
+          <label>Annonce concernée</label>
+          <input type="text" id="signalerAnnonce" placeholder="Titre ou quartier de l'annonce (facultatif)">
+        </div>
+        <div class="champ">
+          <label>Votre nom</label>
+          <input type="text" id="signalerNom" placeholder="Facultatif">
+        </div>
+        <div class="champ">
+          <label>Description *</label>
+          <textarea id="signalerDesc" required rows="4" placeholder="Décrivez le problème..."></textarea>
+        </div>
+        <div class="erreur-msg" id="signalerErreur"></div>
+        <div class="succes-msg" id="signalerSucces">✅ Signalement envoyé. Merci de nous aider à garder MALAGA fiable.</div>
+        <button type="submit" class="btn btn-jaune" style="width:100%;" id="signalerBtn">Envoyer le signalement</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal réservation de visite / de chambre (hôtel-motel) — les textes et
+       champs sont adaptés dynamiquement par ouvrirModalReservation() dans app.js -->
+  <div class="modal-overlay" id="reservationModal">
+    <div class="modal-panneau">
+      <div class="mini-modal-header">
+        <h2 id="resaTitre">📅 Réserver une visite</h2>
+        <button class="modal-close" id="fermerReservation" aria-label="Fermer">✕</button>
+      </div>
+      <div class="form-card mini-modal-body">
+        <p style="font-size:13px;color:var(--texte);margin-bottom:4px;"><strong id="resaAnnonceTitre"></strong></p>
+        <p style="font-size:12.5px;color:var(--texte-secondaire);margin-bottom:14px;" id="resaIntro">
+          C'est gratuit. Indiquez la date et l'heure souhaitées : votre demande est envoyée au propriétaire par WhatsApp, avec un lien pour qu'il accepte ou refuse directement le rendez-vous.
+        </p>
+
+        <form id="formReservation">
+          <div class="champ">
+            <label id="resaDateLabel">Date souhaitée *</label>
+            <input type="date" id="resaDate" required>
+          </div>
+          <div class="champ" id="champHeure">
+            <label>Heure souhaitée *</label>
+            <input type="time" id="resaHeure">
+          </div>
+          <div class="champ" id="champDateDepart" style="display:none;">
+            <label>Date de départ *</label>
+            <input type="date" id="resaDateDepart">
+          </div>
+          <p id="resaRecapNuits" style="font-size:12.5px;color:var(--texte-secondaire);margin:-8px 0 14px;display:none;"></p>
+          <div class="champ">
+            <label>Message (optionnel)</label>
+            <textarea id="resaMessage" rows="3" placeholder="Précisions, questions sur le loyer ou les modalités de paiement..."></textarea>
+          </div>
+          <div class="erreur-msg" id="resaErreur"></div>
+          <div class="succes-msg" id="resaSucces"></div>
+          <button type="submit" class="btn btn-vert" style="width:100%;" id="resaBtn">📲 Envoyer via WhatsApp</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barre de navigation basse -->
+  <nav class="bottom-nav">
+    <a href="index.html" class="bn-item actif" data-page="index.html">
+      <span class="bn-icon">🏠</span><span>Accueil</span>
+    </a>
+    <a href="#statsSection" class="bn-item" id="bnCarte">
+      <span class="bn-icon">🗺️</span><span>Carte</span>
+    </a>
+    <a href="connexion.html?inscription=1&role=proprietaire" class="bn-item bn-central">
+      <span class="bn-icon">➕</span>
+    </a>
+    <a href="#" class="bn-item" id="bnFavoris">
+      <span class="bn-icon">❤️<span class="badge-favoris" id="badgeFavorisBn"></span></span><span>Favoris</span>
+    </a>
+    <a href="connexion.html" class="bn-item" id="bnProfil" data-page="connexion.html">
+      <span class="bn-icon">👤</span><span id="bnProfilLabel">Profil</span>
+    </a>
+  </nav>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <!-- Notifications email automatiques (voir emailjs-config.js) -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <script src="emailjs-config.js"></script>
+  <script type="module" src="nav.js?v=20260826a"></script>
+  <script type="module" src="app.js?v=1796460692"></script>
+  <script src="grille-adaptive.js?v=20260819b"></script>
+  <script type="module" src="contact-signalement.js?v=20260819b"></script>
+
+  <!-- Bouton "Installer l'application" — menu latéral + FAB flottant sous le header -->
+  <script>
+  (function(){
+    let deferredPrompt = null;
+    const DISMISS_KEY = 'malaga_install_fab_dismissed_at';
+    const SNOOZE_DAYS = 7;
+
+    function isStandalone(){
+      return window.matchMedia('(display-mode: standalone)').matches ||
+             window.navigator.standalone === true;
+    }
+
+    function positionFab(){
+      const header = document.querySelector('.header');
+      const fab = document.getElementById('install-fab');
+      if(!header || !fab) return;
+      const bottom = header.getBoundingClientRect().bottom;
+      fab.style.top = Math.round(bottom + 10) + 'px';
+    }
+
+    function wasRecentlyDismissed(){
+      const ts = localStorage.getItem(DISMISS_KEY);
+      if(!ts) return false;
+      return (Date.now() - parseInt(ts,10)) / 86400000 < SNOOZE_DAYS;
+    }
+
+    function setInstalledState(){
+      const link = document.getElementById('drawerInstall');
+      if(link){ link.classList.add('installee'); link.textContent = '✅ Application installée'; }
+      const fab = document.getElementById('install-fab');
+      if(fab){ fab.classList.remove('show'); fab.style.display = 'none'; }
+    }
+
+    function maybeShowFab(){
+      if(isStandalone() || wasRecentlyDismissed()) return;
+      positionFab();
+      const fab = document.getElementById('install-fab');
+      if(fab){ fab.classList.add('show'); }
+    }
+
+    window.dismissInstallFab = function(){
+      const fab = document.getElementById('install-fab');
+      if(fab){ fab.classList.remove('show'); }
+      try{ localStorage.setItem(DISMISS_KEY, String(Date.now())); }catch(e){}
+    };
+
+    window.installApp = function(){
+      if(deferredPrompt){
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function(result){
+          if(result.outcome === 'accepted'){ setInstalledState(); }
+          deferredPrompt = null;
+        });
+      } else {
+        alert('📲 Pour installer MALAGA :\n\nSur Android Chrome :\nMenu ⋮ → "Ajouter à l\'écran d\'accueil" / "Installer l\'application"\n\nSur iPhone Safari :\nBouton Partager ⬆️ → "Sur l\'écran d\'accueil"');
+      }
+    };
+
+    window.addEventListener('beforeinstallprompt', function(e){
+      e.preventDefault();
+      deferredPrompt = e;
+      setTimeout(maybeShowFab, 1800);
+    });
+
+    window.addEventListener('appinstalled', setInstalledState);
+    window.addEventListener('resize', positionFab);
+
+    document.addEventListener('DOMContentLoaded', function(){
+      const link = document.getElementById('drawerInstall');
+      if(link){ link.addEventListener('click', function(ev){ ev.preventDefault(); installApp(); document.getElementById('drawerOverlay') && document.getElementById('drawerOverlay').click(); }); }
+
+      if(isStandalone()){
+        setInstalledState();
+      } else {
+        positionFab();
+        setTimeout(maybeShowFab, 2500);
+      }
+      const fab = document.getElementById('install-fab');
+      if(fab){ fab.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ installApp(); } }); }
+    });
+  })();
+  </script>
+
+  <!-- Activation de la PWA (installation + fonctionnement hors-ligne) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW non enregistré :', err));
+      });
+    }
+  </script>
+<script src="guide.js?v=1792402174" defer></script>
+<script src="generic-photo.js?v=1" defer></script>
+<script type="module" src="./legende-types.js?v=1796460346"></script>
+</body>
+</html>

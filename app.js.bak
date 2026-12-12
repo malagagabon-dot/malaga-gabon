@@ -1,0 +1,1754 @@
+/* ═══════════════════════════════════════════
+   MALAGA — app.js (page publique)
+   Liste + carte Leaflet synchronisées en temps réel avec Firestore
+═══════════════════════════════════════════ */
+
+import {
+  auth, db,
+  onAuthStateChanged,
+  collection, query, where, orderBy, onSnapshot, doc, getDoc, updateDoc, addDoc, increment, serverTimestamp
+} from "./firebase-config.js";
+import { getProfil } from "./auth.js";
+import {
+  COMMUNES, ARRONDISSEMENTS, TYPES_BIEN, LIBREVILLE_CENTER, CENTRES, getIconeType, formatPrix,
+  ZONES_CARACTERE, MATERIAUX, CUISINE_TYPES, DOUCHE_TYPES, COULEURS_MURALES,
+  EQUIPEMENTS, PALIERS_PIECES, escapeHTML, getBadgeVendeur, formatPrixAnnonce, getCategorieVendeur,
+  estHebergementHotel, formatPrixNuit, abregeType, couleurTypeBien
+} from "./malaga-reference.js";
+import { estFavori, toggleFavori, purgerFavorisInexistants, envoyerPush } from "./nav.js";
+import { numeroAnnonce } from "./malaga-id.js";
+import { enregistrerVisite } from "./tracking.js";
+
+let utilisateurCourant = null;
+let profilCourant = null;
+let mesDemandesVisite = []; // demandesVisite de l'utilisateur connecté, par annonceId
+
+onAuthStateChanged(auth, async (user) => {
+  utilisateurCourant = user;
+  profilCourant = user ? await getProfil(user.uid) : null;
+  if (user) {
+    onSnapshot(query(collection(db, "demandesVisite"), where("chercheurId", "==", user.uid)), (snap) => {
+      mesDemandesVisite = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    });
+  } else {
+    mesDemandesVisite = [];
+  }
+});
+
+let toutesLesAnnonces = [];
+let filtres = {
+  commune: "", arrondissement: "", type: "", prixMax: "", texte: "", vendeur: "", disponibles: false, recentes: false, zoneSelectionnee: false,
+  // Filtres avancés
+  quartier: "", rue: "", zone: "", presLocalisation: false,
+  chambresMin: "", salonsMin: "", douchesMin: "", doucheType: "", cuisineType: "",
+  materiau: "", couleur: "", terrasse: "", carreaux: "",
+  prixMin: "", prixMaxAvance: "", equipements: []
+};
+let modeFavoris = false;
+let map, markersParId = {};
+let positionUtilisateur = null; // { lat, lng } — utilisée pour le tri "près de moi"
+/* Photos utilisées par PLUSIEURS annonces différentes à la fois : signe fiable
+   d'une photo générique (par type d'établissement, voir MALAGA_PHOTOS_DEFAUT
+   dans admin.js) plutôt qu'une vraie photo individuelle du lieu — voir
+   construirePhotosPartagees() / le tri des hôtels dans appliquerFiltres().
+   Recalculée à chaque mise à jour de toutesLesAnnonces (ecouterAnnoncesTempsReel). */
+let photosPartageesConnues = new Set();
+
+/* ══════════ "PRÈS DE CHEZ MOI" (bouton dédié + rayon ajustable) ══════════
+   Distinct du simple tri "presLocalisation" du tiroir de filtres avancés :
+   ici on calcule, pour chaque annonce, un "niveau de proximité" (rayon en km,
+   puis à défaut même quartier / arrondissement / commune que l'utilisateur),
+   on trie la liste par ce niveau, et on met en avant (halo + badge distance)
+   les annonces qui sont dans le rayon choisi. */
+let presDeMoiActif = false;
+let rayonKm = 1;
+let positionInfo = null; // { quartier, arrondissement, commune } — reverse-geocoding (best effort)
+let cerclePresDeMoi = null;       // L.circle affichant le rayon choisi sur la carte
+let markerPositionUtilisateur = null; // L.marker "vous êtes ici"
+
+/* ══════════ TRI PAR STANDING (Hôtels & Motels) ══════════
+   Le champ `standing` est du texte libre saisi par l'admin (ex. "4 étoiles",
+   "Non classé", "Non classé (à définir)"). On en extrait le nombre d'étoiles
+   pour trier les établissements du plus haut standing au plus bas quand la
+   catégorie "Hôtels & Motels" est affichée. Les fiches sans étoile détectée
+   (non classées, importées OSM en attente...) retombent à 0 et restent en
+   fin de liste. */
+function extraireEtoiles(standing) {
+  const m = String(standing || "").match(/(\d+(?:[.,]\d+)?)\s*[ée]toile/i);
+  return m ? parseFloat(m[1].replace(",", ".")) : 0;
+}
+
+/* Étoiles affichées sur les fiches Hôtel/Motel/Auberge (badge sur la carte +
+   sur la fiche détaillée), pour justifier visuellement le classement par
+   standing utilisé au tri (voir appliquerFiltres ci-dessus). Rien ne s'affiche
+   si le type n'est pas un hébergement hôtelier ou si aucun nombre d'étoiles
+   n'a pu être extrait du champ `standing` (ex. "Non classé"). */
+function libelleEtoiles(annonce) {
+  if (!estHebergementHotel(annonce.type)) return null;
+  const n = extraireEtoiles(annonce.standing);
+  if (!n) return null;
+  const arrondi = Math.max(1, Math.min(5, Math.round(n)));
+  return { nombre: n, texte: n % 1 === 0 ? String(n) : n.toFixed(1), etoiles: "⭐".repeat(arrondi) };
+}
+
+/* ══════════ SÉLECTEUR "HÔTELS / MOTELS / AUBERGES" ══════════
+   Remplace l'ancien bouton unique par un menu déroulant permettant de choisir
+   précisément une catégorie d'hébergement. Chaque option combine le filtre
+   vendeur ("hotel", voir getCategorieVendeur) ET le filtre type exact
+   (Chambre d'hôtel / de motel / d'auberge, voir TYPES_HEBERGEMENT_HOTEL dans
+   malaga-reference.js) — donc réutilise entièrement le pipeline de filtres
+   existant (appliquerFiltres) et reste synchronisé avec la carte comme tous
+   les autres filtres. Reste aussi synchronisé avec #filterVendeur/#filterType
+   si l'utilisateur les modifie ailleurs (voir initFiltres). */
+const HEBERGEMENT_OPTIONS = {
+  "tous": { vendeur: "", type: "" },
+  "hotel-tous": { vendeur: "hotel", type: "" },
+  "hotel": { vendeur: "hotel", type: "Chambre d'hôtel" },
+  "motel": { vendeur: "hotel", type: "Chambre de motel" },
+  "auberge": { vendeur: "hotel", type: "Chambre d'auberge" }
+};
+
+function onChangeHebergement() {
+  const select = document.getElementById("filterHebergement");
+  const conf = HEBERGEMENT_OPTIONS[select.value] || HEBERGEMENT_OPTIONS.tous;
+
+  filtres.vendeur = conf.vendeur;
+  filtres.type = conf.type;
+
+  // Garde les filtres "Recherches avancées" cohérents avec le choix fait ici.
+  const selectVendeur = document.getElementById("filterVendeur");
+  const selectType = document.getElementById("filterType");
+  if (selectVendeur) selectVendeur.value = conf.vendeur;
+  if (selectType) selectType.value = conf.type;
+
+  rendreTout();
+
+  if (conf.vendeur === "hotel") {
+    document.getElementById("liste-annonces-grille")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+/* Remet le sélecteur "Hôtels/Motels/Auberges" sur "Services hôteliers" quand
+   le vendeur ou le type sont changés manuellement ailleurs, pour éviter un
+   menu déroulant qui affiche encore une catégorie qui n'est plus active. */
+function resynchroniserSelectHebergement() {
+  const select = document.getElementById("filterHebergement");
+  if (select) select.value = "tous";
+}
+
+function togglePresDeMoi() {
+  const btn = document.getElementById("btnPresDeMoi");
+  const controle = document.getElementById("rayonControl");
+
+  if (presDeMoiActif) {
+    presDeMoiActif = false;
+    btn.classList.remove("actif");
+    controle.hidden = true;
+    rendreTout();
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    toastApp("❌ La géolocalisation n'est pas disponible sur cet appareil.");
+    return;
+  }
+
+  btn.classList.add("chargement");
+  btn.textContent = "⏳ Localisation en cours…";
+
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      positionUtilisateur = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      presDeMoiActif = true;
+      rayonKm = 1;
+      btn.classList.remove("chargement");
+      btn.classList.add("actif");
+      btn.textContent = "📍 Près de chez moi";
+      controle.hidden = false;
+      document.getElementById("sliderRayon").value = 1;
+      document.getElementById("rayonValeur").textContent = "1 km";
+      await localiserQuartierApprox();
+      rendreTout();
+    },
+    () => {
+      btn.classList.remove("chargement");
+      btn.textContent = "📍 Près de chez moi";
+      toastApp("❌ Impossible d'obtenir votre position. Vérifiez l'autorisation de localisation dans votre navigateur.");
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+function changerRayon(valeur) {
+  rayonKm = parseInt(valeur);
+  document.getElementById("rayonValeur").textContent = `${rayonKm} km`;
+  rendreTout();
+}
+
+/* Reverse-geocoding gratuit (Nominatim/OpenStreetMap, déjà utilisé pour la
+   carte Leaflet) : permet, quand aucune annonce n'est dans le rayon choisi,
+   de replier progressivement la recherche sur le quartier puis
+   l'arrondissement puis la commune de l'utilisateur plutôt que sur un rayon
+   en km. Best-effort : si la requête échoue (hors-ligne, quota...), le rayon
+   continue de fonctionner normalement, seul le repli "quartier/commune" est
+   simplement indisponible. */
+async function localiserQuartierApprox() {
+  if (!positionUtilisateur) return;
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${positionUtilisateur.lat}&lon=${positionUtilisateur.lng}&zoom=16&addressdetails=1`;
+    const rep = await fetch(url, { headers: { "Accept-Language": "fr" } });
+    const data = await rep.json();
+    const adresse = data?.address || {};
+    positionInfo = {
+      quartier: adresse.suburb || adresse.neighbourhood || adresse.quarter || "",
+      arrondissement: adresse.city_district || adresse.borough || "",
+      commune: adresse.city || adresse.town || adresse.county || ""
+    };
+  } catch (e) {
+    positionInfo = null;
+  }
+}
+
+/* Petit toast local (app.js n'a pas la fonction toast() d'admin.js) */
+function toastApp(message) {
+  let el = document.getElementById("toastApp");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "toastApp";
+    el.style.cssText = "position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1A2332;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90vw;text-align:center;";
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.style.opacity = "1";
+  clearTimeout(el._timeout);
+  el._timeout = setTimeout(() => { el.style.opacity = "0"; }, 3500);
+}
+
+/* Calcule, pour une annonce, son "niveau de proximité" par rapport à
+   l'utilisateur :
+     0 = dans le rayon choisi (km)
+     1 = hors rayon mais même quartier
+     2 = hors quartier mais même arrondissement
+     3 = hors arrondissement mais même commune
+     4 = aucun rapprochement connu
+   Retourne aussi la distance en km quand elle est calculable (lat/lng
+   présents sur l'annonce), pour affichage et tri fin au sein d'un même
+   niveau. */
+function calculerProximite(annonce) {
+  const aCoords = typeof annonce.lat === "number" && typeof annonce.lng === "number";
+  const distance = aCoords && positionUtilisateur ? distanceKm(positionUtilisateur, annonce) : null;
+
+  if (distance !== null && distance <= rayonKm) return { niveau: 0, distance };
+  if (positionInfo?.quartier && annonce.quartier === positionInfo.quartier) return { niveau: 1, distance };
+  if (positionInfo?.arrondissement && annonce.arrondissement === positionInfo.arrondissement) return { niveau: 2, distance };
+  if (positionInfo?.commune && annonce.commune === positionInfo.commune) return { niveau: 3, distance };
+  return { niveau: 4, distance };
+}
+
+/* ══════════════════════════════════════════════════════════
+   SUGGESTIONS DE RECHERCHE (autocomplétion clavier/tactile)
+   Propose, pendant la frappe dans la barre de recherche du Hero, jusqu'à 8
+   annonces/établissements dont le nom, le titre, le quartier ou la commune
+   correspondent — sans appel réseau (filtre sur toutesLesAnnonces déjà
+   chargé en temps réel). Navigable au clavier (↑ ↓ Entrée Échap) en plus du
+   tactile ; sélectionner une suggestion lance directement la recherche.
+══════════════════════════════════════════════════════════ */
+let suggestionActiveIndex = -1;
+let suggestionsCourantes = [];
+
+function calculerSuggestionsRecherche(saisie) {
+  const q = saisie.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const vus = new Set();
+  const resultats = [];
+  for (const a of toutesLesAnnonces) {
+    const nom = a.nomEtablissement || a.titre || "";
+    const cible = [nom, a.quartier, a.arrondissement, a.commune].filter(Boolean).join(" ").toLowerCase();
+    if (!cible.includes(q)) continue;
+    const cle = nom.toLowerCase() + "|" + (a.quartier || "");
+    if (vus.has(cle)) continue; // évite les doublons (ex. plusieurs chambres du même hôtel)
+    vus.add(cle);
+    resultats.push(a);
+    if (resultats.length >= 8) break;
+  }
+  return resultats;
+}
+
+function surlignerSuggestion(texte, saisie) {
+  const i = texte.toLowerCase().indexOf(saisie.toLowerCase());
+  if (i === -1) return escapeHTML(texte);
+  return escapeHTML(texte.slice(0, i)) + "<strong>" + escapeHTML(texte.slice(i, i + saisie.length)) + "</strong>" + escapeHTML(texte.slice(i + saisie.length));
+}
+
+function rendreSuggestionsRecherche(saisie) {
+  const liste = document.getElementById("search-suggestions");
+  if (!liste) return;
+  suggestionsCourantes = calculerSuggestionsRecherche(saisie);
+  suggestionActiveIndex = -1;
+  if (suggestionsCourantes.length === 0) { liste.hidden = true; liste.innerHTML = ""; return; }
+
+  liste.innerHTML = suggestionsCourantes.map((a, i) => {
+    const nom = a.nomEtablissement || a.titre || "";
+    const sousTitre = [a.quartier, a.commune].filter(Boolean).join(", ");
+    return `
+      <li role="option" data-index="${i}">
+        <span class="sugg-icone">${escapeHTML(abregeType(a.type))}</span>
+        <span class="sugg-texte">
+          ${surlignerSuggestion(nom, saisie)}
+          ${sousTitre ? `<span class="sugg-sous"> — ${escapeHTML(sousTitre)}</span>` : ""}
+        </span>
+      </li>
+    `;
+  }).join("");
+  liste.hidden = false;
+
+  liste.querySelectorAll("li").forEach(li => {
+    li.addEventListener("mousedown", (e) => {
+      // mousedown (pas click) : se déclenche avant le blur de l'input, sinon
+      // la liste se ferme avant que la sélection soit prise en compte.
+      e.preventDefault();
+      choisirSuggestionRecherche(parseInt(li.dataset.index, 10));
+    });
+  });
+}
+
+function deplacerSelectionSuggestion(delta) {
+  const liste = document.getElementById("search-suggestions");
+  if (!liste || liste.hidden || suggestionsCourantes.length === 0) return;
+  suggestionActiveIndex = (suggestionActiveIndex + delta + suggestionsCourantes.length) % suggestionsCourantes.length;
+  liste.querySelectorAll("li").forEach((li, i) => li.classList.toggle("sugg-active", i === suggestionActiveIndex));
+  liste.children[suggestionActiveIndex]?.scrollIntoView({ block: "nearest" });
+}
+
+function choisirSuggestionRecherche(index) {
+  const a = suggestionsCourantes[index];
+  if (!a) return;
+  const input = document.getElementById("search-input");
+  input.value = a.nomEtablissement || a.titre || "";
+  fermerSuggestionsRecherche();
+  filtres.texte = input.value.trim().toLowerCase();
+  rendreTout();
+  // Le résultat cherché est presque toujours unique : ouvrir directement sa
+  // fiche évite un clic supplémentaire dans la liste filtrée.
+  afficherDetail(a);
+}
+
+function fermerSuggestionsRecherche() {
+  const liste = document.getElementById("search-suggestions");
+  if (liste) { liste.hidden = true; liste.innerHTML = ""; }
+  suggestionActiveIndex = -1;
+  suggestionsCourantes = [];
+}
+
+function initAutocompleteRecherche() {
+  const input = document.getElementById("search-input");
+  const liste = document.getElementById("search-suggestions");
+  if (!input || !liste) return;
+
+  input.addEventListener("input", () => rendreSuggestionsRecherche(input.value));
+  input.addEventListener("focus", () => { if (input.value.trim().length >= 2) rendreSuggestionsRecherche(input.value); });
+  input.addEventListener("blur", () => setTimeout(fermerSuggestionsRecherche, 120));
+
+  input.addEventListener("keydown", (e) => {
+    if (liste.hidden) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); deplacerSelectionSuggestion(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); deplacerSelectionSuggestion(-1); }
+    else if (e.key === "Enter" && suggestionActiveIndex >= 0) { e.preventDefault(); choisirSuggestionRecherche(suggestionActiveIndex); }
+    else if (e.key === "Escape") { fermerSuggestionsRecherche(); }
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   PARAMÈTRES DU SITE — chargés depuis Firestore parametres/site
+   (réglés depuis l'admin, voir "⚙️ Paramètres du site"). Appliqués en
+   direct : couleurs de thème, textes d'accueil, coordonnées de contact,
+   catégories/équipements personnalisés. Abonnement temps réel (onSnapshot,
+   comme le reste du site) : un changement dans l'admin se répercute donc
+   sans avoir besoin de recharger la page publique.
+══════════════════════════════════════════════════════════ */
+function assombrirCouleur(hex, pourcentage) {
+  const n = parseInt((hex || "").replace("#", ""), 16);
+  if (isNaN(n)) return hex;
+  const r = Math.max(0, Math.round(((n >> 16) & 255) * (1 - pourcentage)));
+  const g = Math.max(0, Math.round(((n >> 8) & 255) * (1 - pourcentage)));
+  const b = Math.max(0, Math.round((n & 255) * (1 - pourcentage)));
+  return "#" + [r, g, b].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+function appliquerCouleursSite(p) {
+  // style.css s'appuie déjà partout sur ces variables (en-tête en dégradé,
+  // boutons, badges, prix, puces actives, bouton "Près de chez moi"...) —
+  // il suffit donc de les redéfinir ici pour que TOUT le site suive, sans
+  // avoir à cibler chaque élément un par un. Les variantes "-fonce" (dégradés,
+  // hover) sont calculées automatiquement à ~20% plus sombre.
+  const vert = p.couleurPrincipale || "#009E60";
+  const jaune = p.couleurAccent || "#FCD116";
+  const bleu = p.couleurSecondaire || "#3A75C4";
+  const racine = document.documentElement.style;
+  racine.setProperty("--vert", vert);
+  racine.setProperty("--vert-fonce", assombrirCouleur(vert, 0.2));
+  racine.setProperty("--jaune", jaune);
+  racine.setProperty("--jaune-fonce", assombrirCouleur(jaune, 0.15));
+  racine.setProperty("--bleu", bleu);
+  racine.setProperty("--bleu-fonce", assombrirCouleur(bleu, 0.2));
+}
+
+function appliquerTextesAccueil(p) {
+  if (p.heroTitre) {
+    const titre = document.querySelector(".hero h1.titre-lux");
+    if (titre) titre.textContent = p.heroTitre;
+  }
+  if (p.heroDescription) {
+    let sousTitre = document.getElementById("hero-sous-titre");
+    if (!sousTitre) {
+      sousTitre = document.createElement("p");
+      sousTitre.id = "hero-sous-titre";
+      sousTitre.style.cssText = "text-align:center;color:#fff;opacity:.85;font-size:14px;margin:-10px 0 18px;";
+      document.querySelector(".hero h1.titre-lux")?.insertAdjacentElement("afterend", sousTitre);
+    }
+    sousTitre.textContent = p.heroDescription;
+  }
+}
+
+function appliquerCoordonneesContact(p) {
+  if (p.contactWhatsapp) {
+    const numero = p.contactWhatsapp.replace(/[^\d+]/g, "");
+    document.querySelectorAll('a[href^="https://wa.me/"]').forEach(a => { a.href = `https://wa.me/${numero.replace("+", "")}`; });
+  }
+  if (p.contactTelephone) {
+    document.querySelectorAll('a[href^="tel:"]').forEach(a => { a.href = `tel:${p.contactTelephone.replace(/\s/g, "")}`; });
+  }
+  // Pied de page : téléphone/email affichés en toutes lettres (voir footer
+  // dans index.html) + liens Facebook/Instagram ajoutés uniquement s'ils
+  // sont renseignés, pour ne rien afficher d'inutile sinon.
+  const footerContact = document.querySelector(".footer p");
+  if (footerContact && (p.contactTelephone || p.contactEmail)) {
+    footerContact.innerHTML = [
+      p.contactTelephone ? `📞 ${escapeHTML(p.contactTelephone)}` : "",
+      p.contactEmail ? `✉️ ${escapeHTML(p.contactEmail)}` : ""
+    ].filter(Boolean).join(" &nbsp;|&nbsp; ");
+  }
+  if ((p.contactFacebook || p.contactInstagram) && !document.getElementById("footer-reseaux")) {
+    const ligne = document.createElement("p");
+    ligne.id = "footer-reseaux";
+    ligne.style.cssText = "font-size:11px;margin-top:8px;";
+    ligne.innerHTML = [
+      p.contactFacebook ? `<a href="${escapeHTML(p.contactFacebook)}" target="_blank" style="color:rgba(255,255,255,.7);">Facebook</a>` : "",
+      p.contactInstagram ? `<a href="${escapeHTML(p.contactInstagram)}" target="_blank" style="color:rgba(255,255,255,.7);">Instagram</a>` : ""
+    ].filter(Boolean).join(" &nbsp;·&nbsp; ");
+    document.querySelector(".footer .brand")?.insertAdjacentElement("afterend", ligne);
+  }
+}
+
+// Merge en place des listes de référence (TYPES_BIEN/EQUIPEMENTS restent les
+// mêmes tableaux importés, réutilisés partout ailleurs dans ce fichier —
+// modifier leur contenu ici suffit donc à répercuter le choix de l'admin
+// sur les filtres, sans dupliquer la logique de rendu des selects/chips).
+function fusionnerListeCategorie(tableauRef, extra, masques) {
+  (masques || []).forEach(nom => {
+    const i = tableauRef.indexOf(nom);
+    if (i !== -1) tableauRef.splice(i, 1);
+  });
+  (extra || []).forEach(nom => {
+    if (!tableauRef.includes(nom)) tableauRef.push(nom);
+  });
+}
+
+function appliquerParametresSite(p) {
+  if (!p) return;
+  appliquerCouleursSite(p);
+  appliquerTextesAccueil(p);
+  appliquerCoordonneesContact(p);
+  try {
+    fusionnerListeCategorie(TYPES_BIEN, p.typesBienExtra, p.typesBienMasques);
+    fusionnerListeCategorie(EQUIPEMENTS, p.equipementsExtra, p.equipementsMasques);
+  } catch (err) {
+    // Si TYPES_BIEN/EQUIPEMENTS sont figés (Object.freeze) côté
+    // malaga-reference.js, on n'interrompt pas le reste du site pour autant.
+    console.warn("Impossible de personnaliser les catégories (tableau figé ?) :", err);
+  }
+}
+
+/* ══════════ INITIALISATION ══════════ */
+document.addEventListener("DOMContentLoaded", async () => {
+  // Chargé et appliqué AVANT initFiltres()/initFiltresAvances() : ces deux
+  // fonctions construisent les select/chips de types de bien et équipements
+  // à partir de TYPES_BIEN/EQUIPEMENTS, qu'appliquerParametresSite() vient
+  // de compléter/filtrer selon les réglages admin — l'ordre compte ici.
+  try {
+    const paramsSnap = await getDoc(doc(db, "parametres", "site"));
+    if (paramsSnap.exists()) appliquerParametresSite(paramsSnap.data());
+  } catch (err) {
+    console.warn("Paramètres du site non chargés (valeurs par défaut conservées) :", err);
+  }
+  // Recharge en direct si l'admin modifie les couleurs/textes/contact pendant
+  // que la page est ouverte — les catégories, elles, restent celles appliquées
+  // au chargement (éviter les doublons dans des select déjà construits).
+  onSnapshot(doc(db, "parametres", "site"), (snap) => {
+    if (snap.exists()) { appliquerCouleursSite(snap.data()); appliquerTextesAccueil(snap.data()); appliquerCoordonneesContact(snap.data()); }
+  });
+
+  initCarte();
+  initFiltres();
+  initFiltresAvances();
+  initVueModes();
+  initReservationVisite();
+  initCatalogues();
+  ecouterAnnoncesTempsReel();
+  ouvrirAnnonceDepuisURL();
+
+  // Les 3 boutons statistiques de l'accueil appelaient jusqu'ici filtrerDisponibles()
+  // etc. via des attributs onclick="..." en HTML — inopérants, car app.js est chargé
+  // en type="module" et ses fonctions ne sont donc pas posées sur window par défaut.
+  // On les relie ici, comme le reste des écouteurs de la page.
+  document.getElementById("btnStatDisponibles")?.addEventListener("click", filtrerDisponibles);
+  document.getElementById("btnStatZones")?.addEventListener("click", afficherZones);
+  document.getElementById("btnStatRecentes")?.addEventListener("click", afficherPublicationsRecentes);
+
+  // Bouton "Près de chez moi" + slider de rayon — même raison que ci-dessus :
+  // pas d'onclick/oninput inline en HTML, tout est relié ici.
+  document.getElementById("btnPresDeMoi")?.addEventListener("click", togglePresDeMoi);
+  document.getElementById("filterHebergement")?.addEventListener("change", onChangeHebergement);
+  document.getElementById("sliderRayon")?.addEventListener("input", (e) => changerRayon(e.target.value));
+
+  document.getElementById("btnRechercher").onclick = () => {
+    filtres.texte = document.getElementById("search-input").value.trim().toLowerCase();
+    fermerSuggestionsRecherche();
+    rendreTout();
+  };
+  document.getElementById("search-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && suggestionActiveIndex === -1) document.getElementById("btnRechercher").click();
+  });
+  initAutocompleteRecherche();
+
+  // Bascule vers l'affichage "Mes favoris uniquement" depuis le header ou la barre basse
+  const basculerFavoris = (e) => {
+    e.preventDefault();
+    modeFavoris = !modeFavoris;
+    document.querySelectorAll("#bnFavoris, #btnFavorisHeader").forEach(el => el.classList.toggle("actif", modeFavoris));
+    rendreTout();
+  };
+  document.getElementById("btnFavorisHeader")?.addEventListener("click", basculerFavoris);
+  document.getElementById("bnFavoris")?.addEventListener("click", basculerFavoris);
+  document.getElementById("drawerFavorisLink")?.addEventListener("click", basculerFavoris);
+
+  // Onglet "Carte" de la barre de navigation basse : un simple lien "#carteWrap"
+  // alignait le HAUT de la carte sur le HAUT de l'écran, ce qui la faisait
+  // passer sous le header sticky (carte coupée, stats invisibles). On scrolle
+  // plutôt jusqu'aux statistiques, avec un décalage égal à la hauteur réelle
+  // du header sticky, pour arriver sur la vue "stats + carte entière".
+  document.getElementById("bnCarte")?.addEventListener("click", (e) => {
+    const cible = document.getElementById("statsSection");
+    const header = document.querySelector(".header");
+    if (!cible) return;
+    e.preventDefault();
+    const decalage = (header?.offsetHeight || 0) + 8;
+    const y = cible.getBoundingClientRect().top + window.scrollY - decalage;
+    window.scrollTo({ top: Math.max(y, 0), behavior: "smooth" });
+  });
+
+  // Redimensionner la carte quand la fenêtre est redimensionnée
+  window.addEventListener("resize", () => {
+    if (map) {
+      setTimeout(() => map.invalidateSize(), 100);
+    }
+  });
+
+  // Bouton plein écran de la carte
+  document.getElementById("btnPleinEcranCarte")?.addEventListener("click", togglePleinEcranCarte);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && carteEnPleinEcran) togglePleinEcranCarte();
+  });
+  window.addEventListener("popstate", (e) => {
+    if (carteEnPleinEcran && !e.state?.cartePleinEcran) fermerPleinEcranCarte();
+  });
+});
+
+/* ══════════ PLEIN ÉCRAN DE LA CARTE ══════════
+   Bascule la carte entre son aperçu compact (dans le flux de la page) et un
+   mode plein écran (position fixed, dimensions exactes de l'écran) pour que
+   l'utilisateur voie toute la zone couverte d'un coup d'œil. Un état est
+   poussé dans l'historique du navigateur à l'ouverture, pour que le bouton
+   "retour" du téléphone referme la carte plutôt que de quitter la page. */
+let carteEnPleinEcran = false;
+
+function togglePleinEcranCarte() {
+  if (carteEnPleinEcran) {
+    // Si l'état d'historique dédié est toujours actif, on revient en arrière
+    // pour le dépiler ; sinon (fermeture via Échap par ex.) on ferme directement.
+    if (history.state?.cartePleinEcran) {
+      history.back();
+    } else {
+      fermerPleinEcranCarte();
+    }
+    return;
+  }
+
+  const wrap = document.getElementById("carteWrap");
+  const btn = document.getElementById("btnPleinEcranCarte");
+  if (!wrap) return;
+
+  carteEnPleinEcran = true;
+  wrap.classList.add("plein-ecran");
+  document.body.classList.add("carte-plein-ecran");
+  if (btn) {
+    const icone = btn.querySelector(".btn-plein-ecran-icone");
+    const label = btn.querySelector(".btn-plein-ecran-label");
+    if (icone) icone.textContent = "✕"; else btn.textContent = "✕";
+    if (label) label.textContent = "fermer";
+    btn.title = "Réduire la carte";
+    btn.setAttribute("aria-label", "Réduire la carte");
+  }
+  history.pushState({ cartePleinEcran: true }, "");
+
+  // Laisse le temps au reflow CSS avant de recalculer la taille Leaflet
+  setTimeout(() => map && map.invalidateSize(), 260);
+}
+
+function fermerPleinEcranCarte() {
+  const wrap = document.getElementById("carteWrap");
+  const btn = document.getElementById("btnPleinEcranCarte");
+
+  carteEnPleinEcran = false;
+  wrap?.classList.remove("plein-ecran");
+  document.body.classList.remove("carte-plein-ecran");
+  if (btn) {
+    const icone = btn.querySelector(".btn-plein-ecran-icone");
+    const label = btn.querySelector(".btn-plein-ecran-label");
+    if (icone) icone.textContent = "⛶"; else btn.textContent = "⛶";
+    if (label) label.textContent = "plein écran";
+    btn.title = "Agrandir la carte";
+    btn.setAttribute("aria-label", "Agrandir la carte");
+  }
+
+  setTimeout(() => map && map.invalidateSize(), 260);
+}
+
+/* ══════════ CARTE LEAFLET ══════════ */
+function initCarte() {
+  const carteWrap = document.getElementById("carteWrap");
+  if (carteWrap && getComputedStyle(carteWrap).position === "static") {
+    carteWrap.style.position = "relative";
+  }
+
+  // Initialiser la carte Leaflet (la taille est gérée entièrement par le CSS).
+  // Zoom 14 plutôt que 13 : resserre la vue sur les quartiers habités de
+  // Libreville et évite de montrer une grande zone de mer/forêt vide de
+  // logements sur cet aperçu compact de la page d'accueil.
+  map = L.map("carteMap").setView([LIBREVILLE_CENTER.lat, LIBREVILLE_CENTER.lng], 14);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; contributeurs OpenStreetMap",
+    maxZoom: 19
+  }).addTo(map);
+
+  // Forcer Leaflet à recalculer sa taille une fois le layout stabilisé
+  setTimeout(() => { map && map.invalidateSize(); }, 150);
+  window.addEventListener("load", () => { map && map.invalidateSize(); });
+
+  // Légende miniature "agrandir" sous les boutons +/- de zoom (voir .leaflet-zoom-label dans index.html)
+  const zoomEl = carteWrap?.querySelector(".leaflet-control-zoom");
+  if (zoomEl && !zoomEl.nextElementSibling?.classList.contains("leaflet-zoom-label")) {
+    const label = document.createElement("div");
+    label.className = "leaflet-zoom-label";
+    label.textContent = "agrandir";
+    zoomEl.insertAdjacentElement("afterend", label);
+  }
+
+  // Affiche/masque le nom des établissements sur les bulles selon le zoom
+  // (voir iconMarqueur / rafraichirIconesSelonZoom ci-dessus).
+  map.on("zoomend", rafraichirIconesSelonZoom);
+}
+
+/* Recentre/zoome la carte sur la zone choisie dans les filtres (commune → arrondissement),
+   même quand aucune annonce géolocalisée n'y correspond, pour que l'utilisateur voie
+   toujours la zone qu'il a sélectionnée plutôt qu'une carte figée sur l'ancienne vue. */
+function recentrerSurZoneFiltre() {
+  let cible = LIBREVILLE_CENTER, zoom = 13;
+  if (filtres.commune && CENTRES[filtres.commune]) {
+    cible = CENTRES[filtres.commune];
+    zoom = filtres.arrondissement ? Math.min(cible.zoom + 2, 16) : cible.zoom;
+  }
+  map.flyTo([cible.lat, cible.lng], zoom, { duration: 0.6 });
+}
+
+/* Message flottant sur la carte quand le filtrage courant ne donne aucun marqueur à afficher. */
+function afficherMessageCarteVide(texte) {
+  let el = document.getElementById("carteVideMsg");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "carteVideMsg";
+    el.style.cssText = "position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:500;background:rgba(255,255,255,.97);border:1px solid #eee;border-radius:10px;padding:8px 14px;font-size:12.5px;font-weight:600;color:#555;box-shadow:0 2px 10px rgba(0,0,0,.1);pointer-events:none;max-width:85%;text-align:center;";
+    document.getElementById("carteWrap")?.appendChild(el);
+  }
+  if (texte) { el.textContent = "📍 " + texte; el.style.display = "block"; }
+  else { el.style.display = "none"; }
+}
+
+/* Palier de couleur des bulles de prix sur la carte — cohérent avec la légende
+   affichée sous la carte (#legendePrix) et avec les cartes stats de l'accueil. */
+function palierPrix(prix) {
+  if (prix < 100000) return "prix-t1";       // vert
+  if (prix < 300000) return "prix-t2";       // bleu
+  if (prix < 500000) return "prix-t3";       // orange
+  return "prix-t4";                          // violet (haut de gamme)
+}
+
+// couleurTypeBien est désormais importée depuis malaga-reference.js (voir
+// COULEURS_TYPE_BIEN) : une couleur fixe et distincte par catégorie, au lieu
+// d'un hachage de texte qui pouvait faire coïncider deux types différents.
+
+// Zoom à partir duquel une bulle isolée (donc plus lisible, zone type "quartier")
+// affiche en plus le nom de l'établissement à côté du rond coloré.
+const ZOOM_NOM_ETABLISSEMENT = 16;
+
+function iconMarqueur(annonce, zoomActuel, force) {
+  const disponible = annonce.statut === "disponible";
+  // La bulle affiche désormais l'abréviation de la catégorie de l'annonce
+  // (H, M, Au, AP...) au lieu du prix, dans la couleur stable de son type
+  // (voir couleurTypeBien / abregeType) — le prix reste visible dans le
+  // popup et sur la carte de la liste.
+  const couleur = disponible ? couleurTypeBien(annonce.type) : "var(--gris-clair)";
+  const classe = disponible ? "marker-prix" : "marker-prix occupe";
+  const abrege = escapeHTML(abregeType(annonce.type));
+
+  const zoom = typeof zoomActuel === "number" ? zoomActuel : (map ? map.getZoom() : 0);
+
+  // Très zoomé sur un quartier : on ajoute une étiquette avec le nom de
+  // l'établissement (nomEtablissement pour un hôtel/motel/résidence/auberge,
+  // sinon le titre de l'annonce), accrochée au bord du rond en position
+  // absolute — le point d'ancrage du marqueur sur la carte ne bouge donc pas.
+  let etiquette = "";
+  if (zoom >= ZOOM_NOM_ETABLISSEMENT || force) {
+    const nomBrut = (annonce.nomEtablissement || annonce.titre || "").replace(/\s*—\s*à compléter$/i, "");
+    let desc = String(annonce.description || "").replace(/Annonce reprise du journal Zoom Hebdo[^\n]*/i, "").replace(/\s+/g, " ").trim();
+    if (desc.length > 70) desc = desc.slice(0, 67).trim() + "…";
+    let prixTxt = "";
+    try { prixTxt = formatPrixAnnonce(annonce) || ""; } catch (e) { prixTxt = ""; }
+    const ligne2 = [annonce.type, desc].filter(Boolean).join(" · ");
+    if (nomBrut || prixTxt) {
+      etiquette = `<div style="position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:6px;width:max-content;max-width:190px;background:#fff;color:#000;padding:4px 9px;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.4);line-height:1.25;white-space:normal;text-align:left;">`
+        + (prixTxt ? `<div style="font-size:12.5px;font-weight:800;">${prixTxt}</div>` : "")
+        + (nomBrut ? `<div style="font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(nomBrut)}</div>` : "")
+        + (ligne2 ? `<div style="font-size:10.5px;font-weight:600;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHTML(ligne2)}</div>` : "")
+        + `</div>`;
+    }
+  }
+
+  return L.divIcon({
+    className: "",
+    html: `<div class="${classe}" style="background:${couleur};position:relative;">${abrege}${etiquette}</div>`,
+    iconSize: null
+  });
+}
+
+/* Rafraîchit l'icône de chaque marqueur affiché quand le niveau de zoom change,
+   pour faire apparaître/disparaître l'étiquette de nom au bon moment (voir
+   ZOOM_NOM_ETABLISSEMENT ci-dessus). Chaque marker garde une référence directe
+   vers son annonce (marker._annonce, posée dans rendreMarqueurs) pour éviter
+   une recherche dans toutesLesAnnonces à chaque zoom. */
+function rafraichirIconesSelonZoom() {
+  const zoom = map.getZoom();
+  Object.values(markersParId).forEach(marker => {
+    if (marker._annonce) marker.setIcon(iconMarqueur(marker._annonce, zoom, marker._etiq));
+  });
+}
+
+/* ══════════ ÉCOUTE TEMPS RÉEL FIRESTORE ══════════
+   Les annonces marquées "occupé" disparaissent automatiquement de la liste publique. */
+function ecouterAnnoncesTempsReel() {
+  const q = query(
+    collection(db, "annonces"),
+    where("statut", "==", "disponible"),
+    orderBy("dateCreation", "desc")
+  );
+  onSnapshot(q, (snap) => {
+    toutesLesAnnonces = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    photosPartageesConnues = construirePhotosPartagees(toutesLesAnnonces);
+    purgerFavorisInexistants(toutesLesAnnonces.map(a => a.id));
+    rendreTout();
+    mettreAJourStats();
+    construireCatalogues();
+  }, (err) => {
+    console.error("Erreur de synchronisation :", err);
+    document.getElementById("liste-annonces-grille").innerHTML =
+      `<p class="spinner">Impossible de charger les annonces pour le moment.</p>`;
+  });
+}
+
+/* Une photo utilisée par 2 annonces ou plus est presque certainement une photo
+   générique par type d'établissement (voir MALAGA_PHOTOS_DEFAUT dans
+   admin.js), pas une vraie photo individuelle — bien plus fiable que le
+   drapeau `aCompleter`, qui peut rester à true même après qu'une vraie photo
+   a été ajoutée (seul le prix/la description restant à compléter). */
+function construirePhotosPartagees(liste) {
+  const compte = {};
+  liste.forEach(a => {
+    const p = a.photos && a.photos[0];
+    if (p) compte[p] = (compte[p] || 0) + 1;
+  });
+  return new Set(Object.keys(compte).filter(p => compte[p] > 1));
+}
+
+/* ══════════ FILTRES ══════════ */
+function initFiltres() {
+  const selectCommune = document.getElementById("filterCommune");
+  const selectArrondissement = document.getElementById("filterArrondissement");
+  const selectType = document.getElementById("filterType");
+  const selectPrix = document.getElementById("filterPrix");
+  const selectVendeur = document.getElementById("filterVendeur");
+  const inputPrixExact = document.getElementById("filterPrixExact");
+
+  selectCommune.innerHTML += COMMUNES.map(c => `<option>${c}</option>`).join("");
+  selectType.innerHTML += TYPES_BIEN.map(t => `<option>${t}</option>`).join("");
+
+  if (selectVendeur) {
+    selectVendeur.onchange = () => {
+      filtres.vendeur = selectVendeur.value;
+      resynchroniserSelectHebergement();
+      rendreTout();
+    };
+  }
+
+  selectCommune.onchange = () => {
+    filtres.commune = selectCommune.value;
+    filtres.arrondissement = "";
+    const liste = ARRONDISSEMENTS[filtres.commune] || [];
+    selectArrondissement.innerHTML = '<option value="">Tous les arrondissements</option>' +
+      liste.map(a => `<option>${a}</option>`).join("");
+    rendreTout();
+  };
+  selectArrondissement.onchange = () => { filtres.arrondissement = selectArrondissement.value; rendreTout(); };
+  selectType.onchange = () => {
+    filtres.type = selectType.value;
+    resynchroniserSelectHebergement();
+    rendreTout();
+  };
+  selectPrix.onchange = () => { filtres.prixMax = selectPrix.value; rendreTout(); };
+  if (inputPrixExact) {
+    inputPrixExact.oninput = () => {
+      filtres.prixExact = inputPrixExact.value;
+      rendreTout();
+    };
+  }
+}
+
+function appliquerFiltres(liste) {
+  const resultat = liste.filter(a => {
+    const okCommune = !filtres.commune || a.commune === filtres.commune;
+    const okArr = !filtres.arrondissement || a.arrondissement === filtres.arrondissement;
+    const okType = !filtres.type || a.type === filtres.type;
+    const okPrix = !filtres.prixMax || a.prix <= parseInt(filtres.prixMax);
+    const okPrixExact = !filtres.prixExact || a.prix === parseInt(filtres.prixExact);
+    const okDisponibles = !filtres.disponibles || !a.statut || a.statut.toLowerCase().includes("dispon");
+    const okRecentes = !filtres.recentes || (a.dateCreation?.toMillis?.() > (Date.now() - 7 * 24 * 60 * 60 * 1000));
+    const okTexte = !filtres.texte ||
+      (a.titre || "").toLowerCase().includes(filtres.texte) ||
+      (a.quartier || "").toLowerCase().includes(filtres.texte) ||
+      (a.arrondissement || "").toLowerCase().includes(filtres.texte) ||
+      (a.commune || "").toLowerCase().includes(filtres.texte);
+    const okFavoris = !modeFavoris || estFavori(a.id);
+    const okVendeur = !filtres.vendeur || getCategorieVendeur(a) === filtres.vendeur;
+
+    // ══ Filtres avancés ══
+    const okQuartier = !filtres.quartier || (a.quartier || "").toLowerCase().includes(filtres.quartier);
+    const okRue = !filtres.rue || (a.pointRepere || "").toLowerCase().includes(filtres.rue);
+    const okZone = !filtres.zone || a.zoneCaractere === filtres.zone;
+    const okZoneSelectionnee = !filtres.zoneSelectionnee || !!(a.commune || a.arrondissement);
+    const okChambres = !filtres.chambresMin || (a.chambres || 0) >= parseInt(filtres.chambresMin);
+    const okSalons = !filtres.salonsMin || (a.salons || 0) >= parseInt(filtres.salonsMin);
+    const okDouches = !filtres.douchesMin || (a.douches || a.sdb || 0) >= parseInt(filtres.douchesMin);
+    const okDoucheType = !filtres.doucheType || a.doucheType === filtres.doucheType;
+    const okCuisineType = !filtres.cuisineType || a.cuisineType === filtres.cuisineType;
+    const okMateriau = !filtres.materiau || a.materiau === filtres.materiau;
+    const okCouleur = !filtres.couleur || a.couleurMurale === filtres.couleur;
+    const okTerrasse = !filtres.terrasse || (filtres.terrasse === "oui" ? !!a.terrasse : !a.terrasse);
+    const okCarreaux = !filtres.carreaux || (filtres.carreaux === "oui" ? !!a.carreaux : !a.carreaux);
+    const okPrixMin = !filtres.prixMin || a.prix >= parseInt(filtres.prixMin);
+    const okPrixMaxAv = !filtres.prixMaxAvance || a.prix <= parseInt(filtres.prixMaxAvance);
+    const okEquipements = !filtres.equipements.length ||
+      filtres.equipements.every(e => (a.equipements || []).includes(e));
+
+    return okCommune && okArr && okType && okPrix && okPrixExact && okDisponibles && okRecentes && okTexte && okFavoris && okVendeur &&
+      okQuartier && okRue && okZone && okZoneSelectionnee && okChambres && okSalons && okDouches &&
+      okDoucheType && okCuisineType && okMateriau && okCouleur && okTerrasse &&
+      okCarreaux && okPrixMin && okPrixMaxAv && okEquipements;
+  });
+
+  // Tri "Près de chez moi" (bouton dédié) : niveau de proximité (rayon km,
+  // puis quartier/arrondissement/commune) puis distance au sein d'un niveau.
+  if (presDeMoiActif && positionUtilisateur) {
+    resultat.forEach(a => { a._proximite = calculerProximite(a); });
+    resultat.sort((a, b) => {
+      if (a._proximite.niveau !== b._proximite.niveau) return a._proximite.niveau - b._proximite.niveau;
+      if (a._proximite.distance === null) return 1;
+      if (b._proximite.distance === null) return -1;
+      return a._proximite.distance - b._proximite.distance;
+    });
+  } else if (filtres.presLocalisation && positionUtilisateur) {
+    // Ancien tri simple (tiroir "Recherches avancées"), conservé pour compat.
+    resultat.sort((a, b) => {
+      if (typeof a.lat !== "number" || typeof a.lng !== "number") return 1;
+      if (typeof b.lat !== "number" || typeof b.lng !== "number") return -1;
+      return distanceKm(positionUtilisateur, a) - distanceKm(positionUtilisateur, b);
+    });
+  } else if (filtres.vendeur === "hotel" || estHebergementHotel(filtres.type)) {
+    // Règle par défaut pour tout affichage d'hébergement hôtelier (catégorie
+    // "Hôtels & Motels" choisie via le sélecteur dédié, OU simplement un
+    // filtre type = Chambre d'hôtel/de motel posé depuis les filtres avancés) :
+    // les établissements les plus "réels" et les mieux classés en tête, pour
+    // que l'application donne une impression réaliste plutôt que de mettre en
+    // avant des fiches encore incomplètes (importées, sans photo ni standing).
+    // Seul un tri explicitement choisi par l'utilisateur (les 2 branches
+    // "Près de chez moi" / proximité ci-dessus) passe devant cette règle.
+    //
+    // Score = présence d'une vraie photo (poids fort, décisif) + nombre
+    // d'étoiles (poids secondaire, pour départager les établissements déjà
+    // photographiés). Tri stable, donc à score égal l'ordre reste celui de
+    // la requête Firestore (date de publication décroissante).
+    //
+    // "Vraie photo" = une photo qui n'est PAS partagée avec une autre annonce
+    // (voir photosPartageesConnues / construirePhotosPartagees ci-dessus). Les
+    // fiches importées automatiquement (OpenStreetMap) reçoivent par défaut
+    // une même photo générique par type d'établissement — donc réutilisée sur
+    // toutes les fiches de ce type — tant qu'une vraie photo individuelle n'a
+    // pas été ajoutée. On ne se fie plus au drapeau `aCompleter` seul : une
+    // fiche peut déjà avoir reçu une vraie photo individuelle alors que son
+    // prix/sa description restent encore à compléter.
+    const scoreEtablissement = (a) => {
+      const photo = a.photos && a.photos[0];
+      const aUneVraiePhoto = !!photo && !photosPartageesConnues.has(photo);
+      return (aUneVraiePhoto ? 100 : 0) + extraireEtoiles(a.standing);
+    };
+    resultat.sort((a, b) => scoreEtablissement(b) - scoreEtablissement(a));
+  }
+
+  return resultat;
+}
+
+/* Date + heure complètes de publication, affichées en miniature sur chaque
+   carte d'annonce (a.dateCreation est un Timestamp Firestore). */
+function formaterDateHeure(valeur) {
+  const date = valeur?.toDate ? valeur.toDate() : (valeur instanceof Date ? valeur : null);
+  if (!date) return "";
+  const jour = date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const heure = date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return `${jour} à ${heure}`;
+}
+
+function distanceKm(pos, annonce) {
+  const R = 6371;
+  const dLat = (annonce.lat - pos.lat) * Math.PI / 180;
+  const dLng = (annonce.lng - pos.lng) * Math.PI / 180;
+  const lat1 = pos.lat * Math.PI / 180, lat2 = annonce.lat * Math.PI / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/* ══════════ FILTRE AVANCÉ (tiroir) ══════════ */
+function initFiltresAvances() {
+  const $ = (id) => document.getElementById(id);
+  const remplir = (id, liste, placeholder) => {
+    $(id).innerHTML = `<option value="">${placeholder}</option>` + liste.map(v => `<option>${v}</option>`).join("");
+  };
+
+  remplir("faZone", ZONES_CARACTERE, "Indifférent");
+  remplir("faDoucheType", DOUCHE_TYPES, "Indifférent");
+  remplir("faCuisineType", CUISINE_TYPES, "Indifférent");
+  remplir("faMateriau", MATERIAUX, "Indifférent");
+  remplir("faCouleur", COULEURS_MURALES, "Indifférente");
+
+  const optionsPaliers = '<option value="">Indifférent</option>' +
+    PALIERS_PIECES.map(n => `<option value="${n}">${n}+</option>`).join("");
+  $("faChambres").innerHTML = optionsPaliers;
+  $("faSalons").innerHTML = optionsPaliers;
+  $("faDouches").innerHTML = optionsPaliers;
+
+  $("faEquipements").innerHTML = EQUIPEMENTS.map(e => `<div class="chip" data-val="${e}">${e}</div>`).join("");
+  $("faEquipements").querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => chip.classList.toggle("actif"));
+  });
+
+  // Panneau en ligne, replié par défaut — un clic sur l'en-tête le déplie/replie
+  const panneau = $("filtresAvancesPanel");
+  const fleche = $("faFleche");
+  const basculer = () => {
+    const replie = panneau.classList.toggle("replie");
+    $("btnFiltresAvances").setAttribute("aria-expanded", String(!replie));
+    fleche.setAttribute("aria-label", replie ? "Déplier" : "Réduire");
+  };
+  $("btnFiltresAvances").onclick = basculer;
+
+  $("faPresLocalisation").onchange = (e) => {
+    if (e.target.checked && !positionUtilisateur && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { positionUtilisateur = { lat: pos.coords.latitude, lng: pos.coords.longitude }; },
+        () => { alert("Impossible de récupérer votre position."); e.target.checked = false; }
+      );
+    }
+  };
+
+  $("btnAppliquerFiltres").onclick = () => {
+    filtres.quartier = $("faQuartier").value.trim().toLowerCase();
+    filtres.rue = $("faRue").value.trim().toLowerCase();
+    filtres.zone = $("faZone").value;
+    filtres.presLocalisation = $("faPresLocalisation").checked;
+    filtres.chambresMin = $("faChambres").value;
+    filtres.salonsMin = $("faSalons").value;
+    filtres.douchesMin = $("faDouches").value;
+    filtres.doucheType = $("faDoucheType").value;
+    filtres.cuisineType = $("faCuisineType").value;
+    filtres.materiau = $("faMateriau").value;
+    filtres.couleur = $("faCouleur").value;
+    filtres.terrasse = $("faTerrasse").value;
+    filtres.carreaux = $("faCarreaux").value;
+    filtres.prixMin = $("faPrixMin").value;
+    filtres.prixMaxAvance = $("faPrixMax").value;
+    filtres.equipements = Array.from($("faEquipements").querySelectorAll(".chip.actif")).map(c => c.dataset.val);
+
+    mettreAJourBadgeFiltres();
+    rendreTout();
+  };
+
+  $("btnReinitialiserFiltres").onclick = () => {
+    // Panneau "Recherches avancées"
+    ["faQuartier", "faRue", "faPrixMin", "faPrixMax"].forEach(id => $(id).value = "");
+    ["faZone", "faChambres", "faSalons", "faDouches", "faDoucheType", "faCuisineType",
+      "faMateriau", "faCouleur", "faTerrasse", "faCarreaux"].forEach(id => $(id).value = "");
+    $("faPresLocalisation").checked = false;
+    $("faEquipements").querySelectorAll(".chip.actif").forEach(c => c.classList.remove("actif"));
+
+    // Barre de filtres rapides (commune, arrondissement, type, budget, prix exact, vendeur)
+    const selectCommune = $("filterCommune");
+    const selectArrondissement = $("filterArrondissement");
+    selectCommune.value = "";
+    selectArrondissement.innerHTML = '<option value="">Tous les arrondissements</option>';
+    $("filterType").value = "";
+    $("filterPrix").value = "";
+    $("filterPrixExact").value = "";
+    if ($("filterVendeur")) $("filterVendeur").value = "";
+
+    // Sélecteur "Hôtels / Motels / Auberges"
+    if ($("filterHebergement")) $("filterHebergement").value = "tous";
+
+    // Barre de recherche du héros
+    if ($("search-input")) $("search-input").value = "";
+
+    // Bouton "Près de chez moi" (géolocalisation + rayon)
+    if (presDeMoiActif) togglePresDeMoi();
+
+    // Filtres liés à la barre rapide, à la recherche et aux boutons de statistiques
+    Object.assign(filtres, {
+      commune: "", arrondissement: "", type: "", prixMax: "", prixExact: "",
+      texte: "", vendeur: "", disponibles: false, recentes: false, zoneSelectionnee: false,
+      quartier: "", rue: "", zone: "", presLocalisation: false,
+      chambresMin: "", salonsMin: "", douchesMin: "", doucheType: "", cuisineType: "",
+      materiau: "", couleur: "", terrasse: "", carreaux: "",
+      prixMin: "", prixMaxAvance: "", equipements: []
+    });
+    mettreAJourBadgeFiltres();
+    rendreTout();
+  };
+}
+
+/* ══════════ MODE D'AFFICHAGE (grande / moyenne / compacte / liste) ══════════ */
+function initVueModes() {
+  const grille = document.getElementById("liste-annonces-grille");
+  const boutons = document.querySelectorAll("#vueModes button");
+  const modeSauvegarde = localStorage.getItem("malaga_vue_mode") || "moyenne";
+
+  const appliquerVue = (mode) => {
+    grille.classList.remove("vue-grande", "vue-moyenne", "vue-compacte", "vue-liste");
+    grille.classList.add(`vue-${mode}`);
+    grille.dataset.vueManuelle = "1";
+    grille.style.removeProperty("--tile-min");
+    grille.style.removeProperty("--tile-img-h");
+    boutons.forEach(b => b.classList.toggle("actif", b.dataset.vue === mode));
+    localStorage.setItem("malaga_vue_mode", mode);
+  };
+
+  boutons.forEach(b => b.addEventListener("click", () => appliquerVue(b.dataset.vue)));
+  appliquerVue(modeSauvegarde);
+}
+
+function mettreAJourBadgeFiltres() {
+  const cles = ["quartier", "rue", "zone", "chambresMin", "salonsMin", "douchesMin",
+    "doucheType", "cuisineType", "materiau", "couleur", "terrasse", "carreaux", "prixMin", "prixMaxAvance"];
+  let n = cles.filter(c => filtres[c]).length + (filtres.presLocalisation ? 1 : 0) + filtres.equipements.length;
+  const badge = document.getElementById("badgeFiltresActifs");
+  badge.hidden = n === 0;
+  badge.textContent = n;
+}
+
+/* ══════════ RENDU LISTE + CARTE ══════════ */
+function rendreTout() {
+  const filtrees = appliquerFiltres(toutesLesAnnonces);
+  rendreListe(filtrees);
+  rendreMarqueurs(filtrees);
+  document.getElementById("count-annonces").textContent = `${filtrees.length} annonce(s)`;
+  mettreAJourStatutPresDeMoi(filtrees);
+}
+
+/* Message sous le slider de rayon : combien d'annonces sont dans le rayon
+   choisi, et si aucune, à quel niveau la recherche a été élargie
+   (quartier / arrondissement / commune) pour ne jamais laisser l'utilisateur
+   devant une liste vide sans explication. */
+function mettreAJourStatutPresDeMoi(liste) {
+  const statutEl = document.getElementById("rayonStatut");
+  if (!statutEl || !presDeMoiActif) return;
+
+  const dansLeRayon = liste.filter(a => a._proximite?.niveau === 0).length;
+  if (dansLeRayon > 0) {
+    statutEl.textContent = `📍 ${dansLeRayon} logement(s) à moins de ${rayonKm} km`;
+    return;
+  }
+
+  const meilleurNiveau = liste.reduce((min, a) => Math.min(min, a._proximite?.niveau ?? 4), 4);
+  const libelles = {
+    1: "Aucun logement à moins de " + rayonKm + " km — résultats de votre quartier en tête.",
+    2: "Aucun logement à moins de " + rayonKm + " km ni dans votre quartier — résultats de votre arrondissement en tête.",
+    3: "Aucun logement à moins de " + rayonKm + " km — résultats de votre commune en tête.",
+    4: rayonKm < 5
+      ? `Aucun logement à moins de ${rayonKm} km. Essayez d'élargir le rayon.`
+      : "Aucun logement à proximité connue. Essayez une autre zone via les filtres."
+  };
+  statutEl.textContent = libelles[meilleurNiveau] || "";
+}
+
+function rendreListe(liste) {
+  const container = document.getElementById("liste-annonces-grille");
+  container.innerHTML = "";
+
+  if (liste.length === 0) {
+    container.innerHTML = modeFavoris
+      ? `<div class="etat-vide"><div class="icone">💔</div><p>Aucun favori pour le moment.<br>Touchez le cœur d'une annonce pour l'ajouter ici.</p></div>`
+      : `<p class="spinner">Aucune annonce trouvée. Modifiez vos critères.</p>`;
+    return;
+  }
+
+  liste.forEach(a => {
+    const carte = document.createElement("div");
+    const paletteType = couleurTypeBien(a.type);
+    const paletteTier = palierPrix(a.prix);
+    const dansLeRayon = presDeMoiActif && a._proximite?.niveau === 0;
+    carte.className = `carte-annonce ${paletteTier}${dansLeRayon ? " carte-proche" : ""}`;
+    carte.id = `carte-${a.id}`;
+    carte.style.setProperty("--couleur-type", paletteType);
+    const photo = a.photos && a.photos[0];
+    const badgeVendeur = getBadgeVendeur(a);
+    const etoiles = libelleEtoiles(a);
+    const distanceTexte = dansLeRayon && a._proximite.distance !== null
+      ? (a._proximite.distance < 1 ? `${Math.round(a._proximite.distance * 1000)} m` : `${a._proximite.distance.toFixed(1)} km`)
+      : "";
+    carte.innerHTML = `
+      <div class="visuel">
+        ${photo ? `<img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" loading="lazy">` : getIconeType(a.type)}
+        <button class="btn-favori ${estFavori(a.id) ? "actif" : ""}" data-id="${a.id}" aria-label="Ajouter aux favoris">${estFavori(a.id) ? "❤️" : "🤍"}</button>
+        <span class="badge badge-disponible" style="position:absolute;top:8px;right:8px;">🟢 Disponible</span>
+        <span class="badge ${badgeVendeur.classe}" style="position:absolute;bottom:8px;left:8px;">${badgeVendeur.texte}</span>
+        ${etoiles ? `<span class="badge-etoiles" title="Classement ${etoiles.texte} étoile${etoiles.nombre > 1 ? "s" : ""}" style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.75);color:#FFD700;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.3px;white-space:nowrap;">${etoiles.etoiles} ${etoiles.texte}</span>` : ""}
+        ${distanceTexte ? `<span class="badge-distance">📍 ${distanceTexte}</span>` : ""}
+      </div>
+      <div class="carte-info">
+        <h3>${escapeHTML(a.titre)}</h3>
+        ${a.type ? `<span class="type-tag">${escapeHTML(a.type)}</span>` : ""}
+        <div class="prix">${formatPrixAnnonce(a)}</div>
+        <div class="localisation">📍 ${escapeHTML(a.quartier || "")}${a.quartier ? " — " : ""}${escapeHTML(a.arrondissement || "")}, ${escapeHTML(a.commune || "")}</div>
+        ${(a.etage && a.etage !== "Non précisé") || (a.vue && a.vue !== "Non précisé") ? `
+        <div class="localisation" style="margin-top:2px;">${a.etage && a.etage !== "Non précisé" ? "🪜 " + escapeHTML(a.etage) : ""}${a.etage && a.etage !== "Non précisé" && a.vue && a.vue !== "Non précisé" ? " · " : ""}${a.vue && a.vue !== "Non précisé" ? "🌅 " + escapeHTML(a.vue) : ""}</div>` : ""}
+        ${a.dateCreation ? `<span class="date-publication">🕒 Publiée le ${escapeHTML(formaterDateHeure(a.dateCreation))}</span>` : ""}
+        <div class="numero-annonce" title="Numéro d'identification MALAGA">${numeroAnnonce(a.id)}</div>
+      </div>
+    `;
+    carte.querySelector(".btn-favori").onclick = (e) => {
+      e.stopPropagation();
+      const actif = toggleFavori(a);
+      e.currentTarget.classList.toggle("actif", actif);
+      e.currentTarget.textContent = actif ? "❤️" : "🤍";
+      if (modeFavoris && !actif) rendreTout();
+    };
+    carte.onclick = () => afficherDetail(a);
+    carte.addEventListener("mouseenter", () => survolerMarqueur(a.id, true));
+    carte.addEventListener("mouseleave", () => survolerMarqueur(a.id, false));
+
+    // Filet de sécurité : si la photo ne charge pas (lien expiré, réseau lent...),
+    // on la remplace par l'icône du type de bien au lieu de laisser une image cassée.
+    const imgEl = carte.querySelector(".visuel img");
+    if (imgEl) {
+      imgEl.addEventListener("error", () => {
+        const remplacement = document.createRange().createContextualFragment(getIconeType(a.type));
+        imgEl.replaceWith(remplacement);
+      }, { once: true });
+    }
+
+    container.appendChild(carte);
+  });
+}
+
+function rendreMarqueurs(liste) {
+  Object.values(markersParId).forEach(m => map.removeLayer(m));
+  markersParId = {};
+
+  const bounds = [];
+  liste.forEach(a => {
+    if (typeof a.lat !== "number" || typeof a.lng !== "number") return;
+    const marker = L.marker([a.lat, a.lng], { icon: iconMarqueur(a, map.getZoom()) }).addTo(map);
+    marker._annonce = a;
+    marker.bindPopup(`
+      <div class="popup-annonce">
+        <h4>${escapeHTML(a.titre)}</h4>
+        <div class="prix">${formatPrixAnnonce(a)}</div>
+        <div style="font-size:11px;color:#888;">📍 ${escapeHTML(a.quartier || "")} — ${escapeHTML(a.arrondissement || "")}, ${escapeHTML(a.commune || "")}</div>
+      </div>
+    `);
+    marker.on("click", () => { marker._etiq = true; marker.setZIndexOffset(1000); marker.setIcon(iconMarqueur(a, map.getZoom(), true)); afficherDetail(a); });
+    markersParId[a.id] = marker;
+    bounds.push([a.lat, a.lng]);
+  });
+
+  // Message adapté selon ce que le filtre courant produit (le recentrage/zoom,
+  // lui, est décidé juste après : priorité au rayon "Près de chez moi" s'il
+  // est actif, sinon comportement habituel).
+  if (liste.length === 0) {
+    afficherMessageCarteVide("Aucune annonce ne correspond à ces critères.");
+  } else if (bounds.length === 0) {
+    afficherMessageCarteVide("Ces annonces n'ont pas encore de position exacte renseignée.");
+  } else {
+    afficherMessageCarteVide(null);
+  }
+
+  mettreAJourCerclePresDeMoi();
+
+  if (presDeMoiActif && positionUtilisateur) {
+    // Le zoom est piloté par mettreAJourCerclePresDeMoi() ci-dessus : la carte
+    // se cale sur le rayon choisi (1 à 5 km) plutôt que sur l'ensemble des
+    // annonces affichées, qui peuvent inclure des résultats de repli hors
+    // rayon (quartier/arrondissement/commune).
+  } else if (bounds.length > 0) {
+    // Marge réduite + zoom max relevé : resserre la vue sur le nuage de
+    // points réel (au lieu de laisser une large bande de mer/forêt vide
+    // autour), sans toucher à la taille du cadre de la carte (gérée en CSS).
+    map.flyToBounds(bounds, { padding: [10, 10], maxZoom: 16, duration: 0.6 });
+  } else {
+    recentrerSurZoneFiltre();
+  }
+}
+
+/* Dessine (ou retire) sur la carte le cercle du rayon choisi et un marqueur
+   "vous êtes ici", et zoome/dézoome la vue pour cadrer exactement ce cercle
+   à chaque changement de rayon (curseur 1-5 km). Permet au chercheur de voir
+   d'un coup d'œil s'il y a un logement géolocalisé dans sa zone — les
+   annonces sans position exacte restent signalées par le texte de statut
+   sous le curseur plutôt que sur la carte. */
+function mettreAJourCerclePresDeMoi() {
+  if (cerclePresDeMoi) { map.removeLayer(cerclePresDeMoi); cerclePresDeMoi = null; }
+  if (markerPositionUtilisateur) { map.removeLayer(markerPositionUtilisateur); markerPositionUtilisateur = null; }
+
+  if (!presDeMoiActif || !positionUtilisateur) return;
+
+  cerclePresDeMoi = L.circle([positionUtilisateur.lat, positionUtilisateur.lng], {
+    radius: rayonKm * 1000,
+    color: "#10B981", weight: 2, fillColor: "#10B981", fillOpacity: 0.08
+  }).addTo(map);
+
+  markerPositionUtilisateur = L.marker([positionUtilisateur.lat, positionUtilisateur.lng], {
+    icon: L.divIcon({
+      className: "marqueur-moi",
+      html: '<div class="pin-moi"><div class="pin-moi-pulse"></div></div>',
+      iconSize: [16, 16], iconAnchor: [8, 8]
+    }),
+    zIndexOffset: 1000
+  }).addTo(map).bindPopup("📍 Vous êtes ici");
+
+  map.flyToBounds(cerclePresDeMoi.getBounds(), { padding: [24, 24], duration: 0.6 });
+}
+
+function survolerMarqueur(id, actif) {
+  const marker = markersParId[id];
+  if (marker) marker.getElement()?.classList.toggle("survolee", actif);
+  document.getElementById(`carte-${id}`)?.classList.toggle("survolee", actif);
+}
+
+/* ══════════ OUVERTURE DIRECTE D'UNE ANNONCE VIA L'URL (?annonce=ID) ══════════
+   Utilisé par le catalogue d'une agence (entreprise.html) et par tout lien
+   partagé pointant vers une annonce précise. On va chercher le document
+   directement par son id (getDoc), plutôt que de compter sur la liste déjà
+   affichée sur la page : celle-ci ne contient que les biens "disponible",
+   alors qu'un bien "occupé" reste visible dans le catalogue d'une agence. */
+async function ouvrirAnnonceDepuisURL() {
+  const id = new URLSearchParams(window.location.search).get("annonce");
+  if (!id) return;
+  try {
+    const snap = await getDoc(doc(db, "annonces", id));
+    if (snap.exists()) {
+      afficherDetail({ id: snap.id, ...snap.data() });
+    } else {
+      alert("Cette annonce n'existe plus ou a été retirée.");
+    }
+  } catch (err) {
+    console.error("Impossible d'ouvrir l'annonce depuis le lien :", err);
+  }
+}
+
+/* ══════════ MODAL DÉTAIL ══════════ */
+function afficherDetail(a) {
+  enregistrerVisite("annonce", a.id, a.titre);
+  const modal = document.getElementById("detailModal");
+  const panneau = document.getElementById("detailPanneau");
+  // Harmonisation avec la carte : si la fiche est ouverte alors que la carte
+  // est en plein écran (ex. clic sur une bulle d'établissement), elle
+  // s'affiche elle aussi en plein écran du téléphone, au-dessus de la carte
+  // (voir règles CSS #detailModal.ouverte / .modal-plein-ecran).
+  modal.classList.toggle("modal-plein-ecran", carteEnPleinEcran);
+  const numeroWhatsApp = (a.whatsapp || a.tel || "").replace(/[^\d]/g, "");
+  const texteWhatsAppContact = encodeURIComponent(
+    `Bonjour${a.proprietaireNom ? " " + a.proprietaireNom : ""}, je suis intéressé(e) par votre annonce "${a.titre}" (${formatPrixAnnonce(a)}) sur MALAGA. Pouvez-vous me préciser les modalités de paiement du loyer ?`
+  );
+
+  const badgeVendeurDetail = getBadgeVendeur(a);
+  const etoilesDetail = libelleEtoiles(a);
+  panneau.innerHTML = `
+    <div style="background:linear-gradient(135deg,var(--vert) 0%,var(--vert-fonce) 100%);padding:24px 20px;color:#fff;position:relative;">
+      <button id="fermerModal" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,.25);border:none;color:#fff;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:16px;">✕</button>
+      <div style="font-size:44px;margin-bottom:6px;">${getIconeType(a.type)}</div>
+      <span class="badge ${badgeVendeurDetail.classe}" style="display:inline-block;margin-bottom:6px;">${badgeVendeurDetail.texte}</span>
+      ${etoilesDetail ? `<span title="Classement ${etoilesDetail.texte} étoile${etoilesDetail.nombre > 1 ? "s" : ""}" style="display:inline-block;margin-left:6px;margin-bottom:6px;background:rgba(255,255,255,.22);color:#FFD700;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap;">${etoilesDetail.etoiles} ${etoilesDetail.texte}</span>` : ""}
+      <h2 style="font-size:18px;font-weight:800;padding-right:36px;">${escapeHTML(a.titre)}</h2>
+      <div style="font-size:21px;font-weight:900;color:var(--jaune);margin-top:4px;">${formatPrixAnnonce(a)}</div>
+      <div style="opacity:.9;font-size:13px;margin-top:2px;">📍 ${escapeHTML(a.quartier || "")} — ${escapeHTML(a.arrondissement || "")}, ${escapeHTML(a.commune || "")}</div>
+      <div style="opacity:.85;font-size:11px;margin-top:6px;font-family:'Courier New',monospace;font-weight:700;letter-spacing:.4px;">${numeroAnnonce(a.id)}</div>
+      ${a.proprietaireCompteType === "entreprise" ? `<a href="entreprise.html?id=${escapeHTML(a.proprietaireId || "")}" style="display:inline-block;margin-top:8px;font-size:12px;color:#fff;text-decoration:underline;">🏢 Voir tous les biens de ${escapeHTML(a.proprietaireRaisonSociale || a.proprietaireNom || "cette entreprise")}</a>` : ""}
+    </div>
+    <div style="padding:20px;">
+      ${a.photos && a.photos.length ? `
+        <div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;">
+          ${a.photos.map(p => `<img src="${escapeHTML(p)}" style="height:130px;border-radius:10px;flex-shrink:0;">`).join("")}
+        </div>` : ""}
+      ${a.video ? `<video src="${escapeHTML(a.video)}" controls style="width:100%;border-radius:10px;margin-bottom:16px;"></video>` : ""}
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">
+        ${a.chambres ? `<div style="background:#f5f5f5;padding:12px;border-radius:8px;text-align:center;"><div style="font-weight:700;color:#1A2332;">🛏️ ${a.chambres}</div><div style="font-size:11px;color:#666;">Chambres</div></div>` : ""}
+        ${a.salons ? `<div style="background:#f5f5f5;padding:12px;border-radius:8px;text-align:center;"><div style="font-weight:700;color:#1A2332;">🛋️ ${a.salons}</div><div style="font-size:11px;color:#666;">Salons</div></div>` : ""}
+        ${a.sdb ? `<div style="background:#f5f5f5;padding:12px;border-radius:8px;text-align:center;"><div style="font-weight:700;color:#1A2332;">🚿 ${a.sdb}</div><div style="font-size:11px;color:#666;">S. bain</div></div>` : ""}
+        ${a.surface ? `<div style="background:#f5f5f5;padding:12px;border-radius:8px;text-align:center;"><div style="font-weight:700;color:#1A2332;">📐 ${a.surface}</div><div style="font-size:11px;color:#666;">m²</div></div>` : ""}
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;">Description</h3>
+        <p style="font-size:13px;color:var(--texte-secondaire);">${escapeHTML(a.description || "Aucune description.")}</p>
+      </div>
+
+      <div style="margin-bottom:16px;font-size:13px;color:var(--texte-secondaire);line-height:1.9;">
+        ${a.cloture ? "✓ Clôturé &nbsp;" : ""}${a.eau ? `✓ Eau : ${escapeHTML(a.eau)} &nbsp;` : ""}${a.electricite ? `✓ Électricité : ${escapeHTML(a.electricite)}` : ""}
+        ${a.compteur ? `<br>✓ Compteur ${escapeHTML(a.compteur)}` : ""}
+        ${a.etat ? `<br>✓ État du bâtiment : ${escapeHTML(a.etat)}` : ""}
+        ${a.materiau ? `<br>✓ Matériau : ${escapeHTML(a.materiau)}` : ""}
+        ${a.couleurMurale ? ` &nbsp;✓ Peinture murale : ${escapeHTML(a.couleurMurale)}` : ""}
+        ${a.cuisineType ? `<br>✓ Cuisine ${escapeHTML(a.cuisineType.toLowerCase())}` : ""}
+        ${a.doucheType ? ` &nbsp;✓ Douche ${escapeHTML(a.doucheType.toLowerCase())}` : ""}
+        ${a.terrasse ? "<br>✓ Terrasse" : ""}${a.carreaux ? " &nbsp;✓ Sol carrelé" : ""}
+        ${a.zoneCaractere ? `<br>✓ Zone : ${escapeHTML(a.zoneCaractere)}` : ""}
+        ${a.pointRepere ? `<br>✓ Repère : ${escapeHTML(a.pointRepere)}` : ""}
+        ${a.numeroBien ? `<br>✓ Repérage : ${escapeHTML(a.numeroBien)}` : ""}
+        ${a.etage && a.etage !== "Non précisé" ? `<br>✓ Étage : ${escapeHTML(a.etage)}` : ""}
+        ${a.vue && a.vue !== "Non précisé" ? `<br>✓ Vue : ${escapeHTML(a.vue)}` : ""}
+      </div>
+
+      ${a.equipements && a.equipements.length ? `
+        <div style="margin-bottom:16px;">
+          <h3 style="font-size:14px;font-weight:700;margin-bottom:8px;">Équipements</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${a.equipements.map(e => `<span style="background:#E8F5EE;color:var(--vert);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;">✓ ${escapeHTML(e)}</span>`).join("")}
+          </div>
+        </div>` : ""}
+
+      ${typeof a.lat === "number" && typeof a.lng === "number" ? `
+        <div style="margin-bottom:16px;">
+          <h3 style="font-size:14px;font-weight:700;margin-bottom:8px;">📍 Localisation</h3>
+          <div id="detailMiniMap" style="width:100%;height:200px;border-radius:12px;overflow:hidden;border:1px solid #eee;margin-bottom:10px;"></div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            <a href="https://www.google.com/maps?q=${a.lat},${a.lng}" target="_blank" rel="noopener" style="text-align:center;background:#fff;border:1.5px solid #eee;border-radius:10px;padding:10px 4px;font-size:11.5px;font-weight:700;text-decoration:none;color:#222;">🗺️<br>Google Maps</a>
+            <a href="https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}" target="_blank" rel="noopener" style="text-align:center;background:#fff;border:1.5px solid #eee;border-radius:10px;padding:10px 4px;font-size:11.5px;font-weight:700;text-decoration:none;color:#222;">🧭<br>Itinéraire</a>
+            ${numeroWhatsApp ? `<a href="https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(`Bonjour, voici la position exacte de l'annonce "${a.titre}" sur MALAGA : https://www.google.com/maps?q=${a.lat},${a.lng}`)}" target="_blank" rel="noopener" style="text-align:center;background:#fff;border:1.5px solid #eee;border-radius:10px;padding:10px 4px;font-size:11.5px;font-weight:700;text-decoration:none;color:#222;">💬<br>Partager</a>` : `<div></div>`}
+          </div>
+        </div>` : `
+        <div style="margin-bottom:16px;background:#FFF7E6;border:1px solid #FDE7B0;border-radius:10px;padding:10px 12px;font-size:12px;color:#8a6b1f;">
+          ⚠️ Position exacte non renseignée par le propriétaire.
+        </div>`}
+
+      <div style="background:#f5f5f5;padding:16px;border-radius:12px;margin-bottom:16px;color:#1A2332;" id="blocReservationVisite"></div>
+
+      <div style="margin-bottom:16px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="btn-paiement-info" data-cible="blocModalites" style="background:#fff;border:1.5px solid #eee;border-radius:10px;padding:11px 6px;font-size:12.5px;font-weight:700;cursor:pointer;color:#1A2332;">📋 Modalités de paiement</button>
+          <button type="button" class="btn-paiement-info" data-cible="blocMoyens" style="background:#fff;border:1.5px solid #eee;border-radius:10px;padding:11px 6px;font-size:12.5px;font-weight:700;cursor:pointer;color:#1A2332;">💳 Moyens de paiement</button>
+        </div>
+        <div id="blocModalites" style="display:none;margin-top:10px;background:#FFF7E6;border:1px solid #FDE7B0;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#6b551a;line-height:1.6;">
+          Le loyer, la caution, l'avance éventuelle et la durée d'engagement sont à convenir <strong>directement avec le propriétaire</strong>, lors d'une visite ou d'une rencontre en personne. MALAGA n'impose ni ne garantit aucune de ces conditions.
+        </div>
+        <div id="blocMoyens" style="display:none;margin-top:10px;background:#FFF7E6;border:1px solid #FDE7B0;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#6b551a;line-height:1.6;">
+          ${a.moyensPaiement && a.moyensPaiement.length ? `
+            <div style="margin-bottom:10px;">
+              <strong>Moyens acceptés par le propriétaire :</strong>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                ${a.moyensPaiement.map(m => `<span style="background:#fff;border:1px solid #FDE7B0;color:#6b551a;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;">${escapeHTML(m)}</span>`).join("")}
+              </div>
+            </div>` : `
+            <div style="margin-bottom:10px;">Le propriétaire n'a pas encore précisé ses moyens de paiement acceptés.</div>`}
+          Toute transaction se conclut uniquement via le numéro WhatsApp fourni par le propriétaire, après une rencontre en personne. <strong>MALAGA ne collecte, ne gère et ne garantit aucun paiement</strong>, et n'est pas responsable des transactions conclues en dehors de ce cadre.
+        </div>
+      </div>
+
+      <div style="background:#f5f5f5;padding:16px;border-radius:12px;">
+        <h3 style="font-size:14px;font-weight:700;margin-bottom:10px;color:#1A2332;">${estHebergementHotel(a.type) ? "Contacter l'établissement" : "Contacter le propriétaire"}</h3>
+        <div style="font-size:13px;margin-bottom:10px;color:#1A2332;"><strong>${escapeHTML(a.proprietaireNom || "")}</strong></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${numeroWhatsApp ? `<a href="https://wa.me/${numeroWhatsApp}?text=${texteWhatsAppContact}" target="_blank" class="btn btn-vert">💬 WhatsApp</a>` : ""}
+          ${a.proprietaireTel ? `<a href="tel:${escapeHTML(a.proprietaireTel)}" class="btn btn-bleu">📞 Appeler</a>` : ""}
+          ${a.proprietaireEmail ? `<a href="mailto:${escapeHTML(a.proprietaireEmail)}" class="btn btn-outline">✉️ Email</a>` : ""}
+        </div>
+      </div>
+    </div>
+  `;
+  modal.classList.add("ouverte");
+  document.getElementById("fermerModal").onclick = () => modal.classList.remove("ouverte");
+  modal.onclick = (e) => { if (e.target === modal) modal.classList.remove("ouverte"); };
+  panneau.querySelectorAll(".btn-paiement-info").forEach(b => {
+    b.onclick = () => {
+      const cible = document.getElementById(b.dataset.cible);
+      const ouvert = cible.style.display !== "none";
+      cible.style.display = ouvert ? "none" : "block";
+      b.style.background = ouvert ? "#fff" : "#0F766E";
+      b.style.color = ouvert ? "#222" : "#fff";
+      b.style.borderColor = ouvert ? "#eee" : "#0F766E";
+    };
+  });
+  rendreBlocReservation(a);
+  initDetailMiniMap(a);
+
+  // Comptage des vues, best-effort (n'empêche pas l'affichage si ça échoue)
+  updateDoc(doc(db, "annonces", a.id), { vues: increment(1) }).catch(() => {});
+}
+
+/* Mini-carte de géolocalisation dans le détail d'une annonce.
+   Le conteneur #detailMiniMap est recréé à chaque ouverture (innerHTML plus haut),
+   donc on détruit toujours l'ancienne instance Leaflet avant d'en créer une nouvelle. */
+let detailMiniMap = null;
+function initDetailMiniMap(a) {
+  if (detailMiniMap) { detailMiniMap.remove(); detailMiniMap = null; }
+  const conteneur = document.getElementById("detailMiniMap");
+  if (!conteneur || typeof a.lat !== "number" || typeof a.lng !== "number") return;
+  detailMiniMap = L.map("detailMiniMap", { zoomControl: false, dragging: false, scrollWheelZoom: false })
+    .setView([a.lat, a.lng], 15);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(detailMiniMap);
+  L.marker([a.lat, a.lng]).addTo(detailMiniMap).bindPopup(escapeHTML(a.titre || "Position du bien"));
+  setTimeout(() => detailMiniMap?.invalidateSize(), 150);
+}
+
+/* ══════════ RÉSERVATION DE VISITE / DE CHAMBRE (gratuite, via WhatsApp) ══════════
+   Le chercheur propose une date/heure (logement classique) ou des dates
+   d'arrivée/départ (chambre d'hôtel/motel, voir estHebergementHotel) ; la
+   demande est écrite dans Firestore (demandesVisite, avec typeDemande pour
+   distinguer les deux cas) ET envoyée par WhatsApp au propriétaire/
+   établissement avec un lien vers son panneau accepter/refuser sur
+   profil.html. */
+function rendreBlocReservation(a) {
+  const bloc = document.getElementById("blocReservationVisite");
+  if (!bloc) return;
+  const estHotel = estHebergementHotel(a.type);
+
+  if (a.statutReservation === "reserve") {
+    bloc.innerHTML = estHotel ? `
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">🏨 Chambre</h3>
+      <p style="font-size:13px;color:#5B6472;">Cette chambre est actuellement occupée. Réessayez plus tard si elle redevient disponible.</p>` : `
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">📅 Visite</h3>
+      <p style="font-size:13px;color:#5B6472;">Ce bien fait déjà l'objet d'une visite programmée. Réessayez plus tard s'il redevient disponible.</p>`;
+    return;
+  }
+
+  const demandeExistante = mesDemandesVisite.find(d => d.annonceId === a.id && ["en_attente", "confirmee"].includes(d.statut));
+  if (demandeExistante) {
+    const labels = estHotel
+      ? { en_attente: "🟡 En attente de réponse de l'établissement", confirmee: "🔵 Réservation confirmée" }
+      : { en_attente: "🟡 En attente de réponse du propriétaire", confirmee: "🔵 Visite programmée" };
+    bloc.innerHTML = `
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">${estHotel ? "🏨 Votre demande de réservation" : "📅 Votre demande de visite"}</h3>
+      <p style="font-size:13px;color:#5B6472;">${labels[demandeExistante.statut]}</p>
+      <p style="font-size:12px;color:#5B6472;margin-top:4px;">Suivez son statut dans votre <a href="profil.html" style="color:var(--vert);font-weight:700;">profil</a>.</p>`;
+    return;
+  }
+
+  bloc.innerHTML = estHotel ? `
+    <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">🏨 Réserver cette chambre</h3>
+    <p style="font-size:12.5px;color:#5B6472;margin-bottom:10px;">C'est gratuit et sans engagement. Proposez vos dates d'arrivée et de départ : votre demande part directement à l'établissement par WhatsApp.</p>
+    <button type="button" class="btn btn-jaune" id="btnOuvrirReservation" style="width:100%;">🏨 Réserver cette chambre</button>
+  ` : `
+    <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">📅 Réserver une visite</h3>
+    <p style="font-size:12.5px;color:#5B6472;margin-bottom:10px;">C'est gratuit. Proposez une date et une heure : votre demande part directement au propriétaire par WhatsApp.</p>
+    <button type="button" class="btn btn-jaune" id="btnOuvrirReservation" style="width:100%;">📅 Réserver une visite</button>
+  `;
+  document.getElementById("btnOuvrirReservation").onclick = () => ouvrirModalReservation(a);
+}
+
+function ouvrirModalReservation(a) {
+  const estHotel = estHebergementHotel(a.type);
+
+  if (!utilisateurCourant) {
+    if (confirm(`Vous devez être connecté pour ${estHotel ? "réserver une chambre" : "réserver une visite"}. Aller à la page de connexion ?`)) {
+      // On repasse par ?annonce=ID (voir ouvrirAnnonceDepuisURL) pour que la personne
+      // retrouve directement cette même fiche ouverte une fois connectée, au lieu
+      // d'atterrir sur l'accueil et devoir rechercher le bien une seconde fois.
+      const retour = encodeURIComponent(`index.html?annonce=${a.id}`);
+      window.location.href = `connexion.html?retour=${retour}`;
+    }
+    return;
+  }
+
+  document.getElementById("resaAnnonceTitre").textContent = a.titre;
+  document.getElementById("formReservation").reset();
+  document.getElementById("resaErreur").classList.remove("visible");
+  document.getElementById("resaSucces").classList.remove("visible");
+  document.getElementById("formReservation").style.display = "block";
+
+  // Bascule les textes et champs du formulaire selon qu'il s'agit d'une
+  // visite classique (date + heure) ou d'une réservation de chambre
+  // d'hôtel/motel (date d'arrivée + date de départ, sans heure).
+  document.getElementById("resaTitre").textContent = estHotel ? "🏨 Réserver cette chambre" : "📅 Réserver une visite";
+  document.getElementById("resaIntro").textContent = estHotel
+    ? "C'est gratuit et sans engagement. Indiquez vos dates d'arrivée et de départ : votre demande est envoyée à l'établissement par WhatsApp, avec un lien pour qu'il confirme ou refuse directement."
+    : "C'est gratuit. Indiquez la date et l'heure souhaitées : votre demande est envoyée au propriétaire par WhatsApp, avec un lien pour qu'il accepte ou refuse directement le rendez-vous.";
+  document.getElementById("resaDateLabel").textContent = estHotel ? "Date d'arrivée *" : "Date souhaitée *";
+  document.getElementById("champHeure").style.display = estHotel ? "none" : "block";
+  document.getElementById("resaHeure").required = !estHotel;
+  document.getElementById("champDateDepart").style.display = estHotel ? "block" : "none";
+  document.getElementById("resaDateDepart").required = estHotel;
+  document.getElementById("resaRecapNuits").style.display = "none";
+
+  const champDate = document.getElementById("resaDate");
+  const champDateDepart = document.getElementById("resaDateDepart");
+  const aujourdHui = new Date().toISOString().split("T")[0];
+  if (champDate) champDate.min = aujourdHui;
+  if (champDateDepart) champDateDepart.min = aujourdHui;
+
+  const recapNuits = document.getElementById("resaRecapNuits");
+  const mettreAJourRecapNuits = () => {
+    const arrivee = champDate.value, depart = champDateDepart.value;
+    if (!arrivee || !depart) { recapNuits.style.display = "none"; return; }
+    champDateDepart.min = arrivee;
+    const nuits = Math.round((new Date(depart) - new Date(arrivee)) / 86400000);
+    if (nuits <= 0) {
+      recapNuits.textContent = "⚠️ La date de départ doit être après la date d'arrivée.";
+      recapNuits.style.display = "block";
+      return;
+    }
+    const total = a.prix ? Number(a.prix) * nuits : null;
+    recapNuits.textContent = `🛏️ ${nuits} nuit${nuits > 1 ? "s" : ""}${total ? ` — soit environ ${total.toLocaleString("fr-FR")} FCFA` : ""}`;
+    recapNuits.style.display = "block";
+  };
+  champDate.onchange = estHotel ? mettreAJourRecapNuits : null;
+  champDateDepart.onchange = estHotel ? mettreAJourRecapNuits : null;
+
+  const modal = document.getElementById("reservationModal");
+  modal.classList.add("ouverte");
+  modal.dataset.annonceId = a.id;
+  modal.dataset.annonceTitre = a.titre;
+  modal.dataset.annoncePrix = a.prix ?? "";
+  modal.dataset.proprietaireId = a.proprietaireId || "";
+  modal.dataset.proprietaireNom = a.proprietaireNom || "";
+  modal.dataset.proprietaireWhatsapp = (a.whatsapp || a.tel || "").replace(/[^\d]/g, "");
+  modal.dataset.estHotel = estHotel ? "1" : "";
+}
+
+function initReservationVisite() {
+  document.getElementById("fermerReservation")?.addEventListener("click", () => {
+    document.getElementById("reservationModal").classList.remove("ouverte");
+  });
+  document.getElementById("reservationModal")?.addEventListener("click", (e) => {
+    if (e.target.id === "reservationModal") document.getElementById("reservationModal").classList.remove("ouverte");
+  });
+
+  document.getElementById("formReservation")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const erreurEl = document.getElementById("resaErreur");
+    const succesEl = document.getElementById("resaSucces");
+    erreurEl.classList.remove("visible");
+    succesEl.classList.remove("visible");
+
+    const modal = document.getElementById("reservationModal");
+    const estHotel = modal.dataset.estHotel === "1";
+
+    const dateSouhaitee = document.getElementById("resaDate").value;
+    const heureSouhaitee = document.getElementById("resaHeure").value;
+    const dateDepart = document.getElementById("resaDateDepart").value;
+    const message = document.getElementById("resaMessage").value.trim();
+
+    let nuits = null;
+    if (estHotel) {
+      if (!dateSouhaitee || !dateDepart) {
+        erreurEl.textContent = "❌ Merci d'indiquer une date d'arrivée et une date de départ.";
+        erreurEl.classList.add("visible");
+        return;
+      }
+      nuits = Math.round((new Date(dateDepart) - new Date(dateSouhaitee)) / 86400000);
+      if (nuits <= 0) {
+        erreurEl.textContent = "❌ La date de départ doit être après la date d'arrivée.";
+        erreurEl.classList.add("visible");
+        return;
+      }
+    } else if (!dateSouhaitee || !heureSouhaitee) {
+      erreurEl.textContent = "❌ Merci d'indiquer une date et une heure.";
+      erreurEl.classList.add("visible");
+      return;
+    }
+
+    const { annonceId, annonceTitre, annoncePrix, proprietaireId, proprietaireNom, proprietaireWhatsapp } = modal.dataset;
+    const btn = document.getElementById("resaBtn");
+    btn.disabled = true; btn.textContent = "⏳ Envoi...";
+
+    try {
+      const montantEstime = estHotel && annoncePrix ? Number(annoncePrix) * nuits : null;
+      const ref = await addDoc(collection(db, "demandesVisite"), {
+        chercheurId: utilisateurCourant.uid,
+        chercheurNom: profilCourant?.nom || "",
+        chercheurTel: profilCourant?.tel || "",
+        proprietaireId: proprietaireId || "",
+        annonceId,
+        annonceTitre,
+        typeDemande: estHotel ? "reservation_chambre" : "visite",
+        dateSouhaitee,
+        heureSouhaitee: estHotel ? "" : heureSouhaitee,
+        ...(estHotel ? { dateDepart, nuits, montantEstime } : {}),
+        message,
+        statut: "en_attente",
+        dateCreation: serverTimestamp()
+      });
+
+      succesEl.textContent = proprietaireWhatsapp
+        ? `✅ Demande envoyée ! Ouverture de WhatsApp pour prévenir ${estHotel ? "l'établissement" : "le propriétaire"}…`
+        : "✅ Demande envoyée ! Suivez sa réponse dans votre profil.";
+      succesEl.classList.add("visible");
+      document.getElementById("formReservation").style.display = "none";
+
+      envoyerPush(
+        proprietaireId,
+        estHotel ? "🏨 Nouvelle demande de réservation" : "📅 Nouvelle demande de visite",
+        estHotel
+          ? `${profilCourant?.nom || "Un client"} souhaite réserver « ${annonceTitre} »`
+          : `${profilCourant?.nom || "Un chercheur"} souhaite visiter « ${annonceTitre} »`,
+        `profil.html?demande=${ref.id}`
+      );
+
+      if (proprietaireWhatsapp) {
+        const lienReponse = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, "")}profil.html?demande=${ref.id}`;
+        let texte;
+        if (estHotel) {
+          const arriveeLisible = new Date(dateSouhaitee).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+          const departLisible = new Date(dateDepart).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+          const montantTxt = montantEstime ? ` — soit environ ${montantEstime.toLocaleString("fr-FR")} FCFA` : "";
+          texte = `Bonjour${proprietaireNom ? " " + proprietaireNom : ""}, je souhaite réserver la chambre "${annonceTitre}"${annoncePrix ? " (" + formatPrixNuit(Number(annoncePrix)) + ")" : ""} sur MALAGA.\n🏨 Du ${arriveeLisible} au ${departLisible} (${nuits} nuit${nuits > 1 ? "s" : ""})${montantTxt}.${message ? "\n📝 " + message : ""}\n\n👉 Merci de confirmer ou refuser cette réservation ici : ${lienReponse}`;
+        } else {
+          const dateLisible = new Date(`${dateSouhaitee}T${heureSouhaitee}`).toLocaleString("fr-FR", {
+            weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
+          });
+          texte = `Bonjour${proprietaireNom ? " " + proprietaireNom : ""}, je suis intéressé(e) par votre annonce "${annonceTitre}"${annoncePrix ? " (" + formatPrix(Number(annoncePrix)) + ")" : ""} sur MALAGA.\n📅 Je souhaite une visite le ${dateLisible}.${message ? "\n📝 " + message : ""}\n\n👉 Merci de confirmer ou refuser ce rendez-vous ici : ${lienReponse}`;
+        }
+        window.open(`https://wa.me/${proprietaireWhatsapp}?text=${encodeURIComponent(texte)}`, "_blank");
+      }
+
+      setTimeout(() => modal.classList.remove("ouverte"), 2200);
+    } catch (err) {
+      console.error("Erreur envoi demande de réservation :", err);
+      erreurEl.textContent = "❌ Une erreur est survenue. Réessayez.";
+      erreurEl.classList.add("visible");
+    } finally {
+      btn.disabled = false; btn.textContent = "📲 Envoyer via WhatsApp";
+    }
+  });
+}
+
+/* ══════════ STATISTIQUES ══════════ */
+function mettreAJourStats() {
+  const zones = new Set(toutesLesAnnonces.map(a => `${a.commune}|${a.arrondissement}`).filter(Boolean)).size;
+  const uneSemaine = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const recentes = toutesLesAnnonces.filter(a => a.dateCreation?.toMillis?.() > uneSemaine).length;
+
+  document.getElementById("statDisponibles").textContent = toutesLesAnnonces.length;
+  document.getElementById("statZones").textContent = zones;
+  document.getElementById("statAujourdhui").textContent = recentes;
+}
+
+// Actions boutons statistiques
+function filtrerDisponibles() {
+  filtres.disponibles = !filtres.disponibles;
+  filtres.recentes = false;
+  rendreTout();
+}
+
+function afficherZones() {
+  filtres.zoneSelectionnee = !filtres.zoneSelectionnee;
+  rendreTout();
+}
+
+function afficherPublicationsRecentes() {
+  filtres.recentes = !filtres.recentes;
+  filtres.disponibles = false;
+  rendreTout();
+}
+
+/* ══════════ CATALOGUES D'AGENCES / ENTREPRISES ══════════
+   Reconstruit à partir de toutesLesAnnonces (déjà chargé en temps réel) : aucune
+   requête Firestore supplémentaire. On regroupe les annonces par proprietaireId
+   pour les comptes de type "entreprise" (champs dénormalisés proprietaireCompteType/
+   proprietaireRaisonSociale/proprietaireLogoUrl, écrits par publier.html et connexion.html). */
+function initCatalogues() {
+  const btn = document.getElementById("btnCatalogues");
+  const panel = document.getElementById("cataloguesPanel");
+  const fleche = document.getElementById("catFleche");
+  if (!btn || !panel) return;
+  btn.addEventListener("click", () => {
+    const ouvert = panel.classList.toggle("replie") === false;
+    btn.classList.toggle("actif", ouvert);
+    if (fleche) fleche.textContent = ouvert ? "▴" : "▾";
+  });
+}
+
+function construireCatalogues() {
+  const conteneur = document.getElementById("cataloguesListe");
+  if (!conteneur) return;
+
+  const parEntreprise = {};
+  toutesLesAnnonces
+    .filter(a => (a.proprietaireCompteType === "entreprise" || a.proprietaireCompteType === "hotel") && a.proprietaireId)
+    .forEach(a => {
+      const id = a.proprietaireId;
+      if (!parEntreprise[id]) {
+        parEntreprise[id] = {
+          id,
+          nom: a.proprietaireRaisonSociale || a.proprietaireNom || "Entreprise",
+          logoUrl: a.proprietaireLogoUrl || "",
+          estHotel: a.proprietaireCompteType === "hotel",
+          total: 0
+        };
+      }
+      parEntreprise[id].total++;
+    });
+
+  const entreprises = Object.values(parEntreprise).sort((a, b) => b.total - a.total);
+
+  if (entreprises.length === 0) {
+    conteneur.innerHTML = `<div class="catalogues-vide">Aucune agence, entreprise ou hôtel/motel n'a encore publié de catalogue.</div>`;
+    return;
+  }
+
+  conteneur.innerHTML = entreprises.map(e => `
+    <a class="catalogue-carte" href="entreprise.html?id=${encodeURIComponent(e.id)}">
+      <div class="logo">${e.logoUrl ? `<img src="${escapeHTML(e.logoUrl)}" alt="">` : (e.estHotel ? "🏨" : "🏢")}</div>
+      <div class="infos">
+        <div class="nom">${escapeHTML(e.nom)}</div>
+        <div class="desc">${e.total} ${e.estHotel ? "chambre" : "logement"}${e.total > 1 ? "s" : ""} disponible${e.total > 1 ? "s" : ""}</div>
+      </div>
+    </a>
+  `).join("");
+}
+
+
+
