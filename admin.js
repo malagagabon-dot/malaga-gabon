@@ -262,6 +262,7 @@ function onLoginSuccess(user) {
   demarrerEcouteAlertesFraude();
   demarrerEcouteQR();
   demarrerEcouteRevendications();
+  demarrerEcouteConnexionsNotif();
   loadDashboard();
 
   // Lien profond depuis le message WhatsApp envoyé par un propriétaire qui
@@ -334,7 +335,8 @@ function rendreAlertesAdmin() {
   const nbFraude = alertesFraudeData.filter(a => !a.traite).length;
   const nbQR = demandesQRData.filter(q => q.statut === 'en_attente').length;
   const nbRevendications = revendicationsData.filter(r => r.statut === 'en_attente').length;
-  const total = nbSignal + nbVerif + nbFraude + nbQR + nbRevendications;
+  const nbConn = (connNouvelles || []).length;
+  const total = nbSignal + nbVerif + nbFraude + nbQR + nbRevendications + nbConn;
 
   const badge = document.getElementById('badgeAlertesAdmin');
   if (badge) {
@@ -347,10 +349,12 @@ function rendreAlertesAdmin() {
     { n: nbVerif, icone: '📁', texte: "vérification(s) d'identité en attente", page: 'verification' },
     { n: nbFraude, icone: '⚠️', texte: 'alerte(s) anti-fraude', page: 'verification' },
     { n: nbQR, icone: '🔲', texte: 'demande(s) de code QR premium en attente', page: 'codesqr' },
-    { n: nbRevendications, icone: '🔑', texte: 'revendication(s) de propriétaire en attente', page: 'proprietaires' }
+    { n: nbRevendications, icone: '🔑', texte: 'revendication(s) de propriétaire en attente', page: 'proprietaires' },
+    { n: nbConn, icone: '🕒', texte: 'nouvelle(s) connexion(s)', page: 'connexions' }
   ].filter(c => c.n > 0);
 
   const panel = construirePanneauAlertesAdmin();
+  setTimeout(connDetailsPanneau, 0);
   panel.innerHTML = `
     <div class="alertes-titre-admin">🔔 Alertes</div>
     <div class="alertes-liste-admin">
@@ -1380,6 +1384,7 @@ function showPage(pageId) {
   else if (pageId === 'codesqr') { demarrerEcouteQR(); filtrerQR(); }
   else if (pageId === 'proprietaires') {
     demarrerEcouteRevendications();
+  demarrerEcouteConnexionsNotif();
     demarrerEcouteProprietairesActifs();
     filtrerRevendications();
     remplirSelectAttributionUtilisateurs();
@@ -4507,4 +4512,86 @@ async function loadConnexions(){
     body.innerHTML=html||'<tr><td colspan="6">Aucune connexion enregistrée.</td></tr>';
     var r=document.getElementById('connexionsResume'); if(r) r.textContent=tot+' connexions · '+mem+' membres · '+(tot-mem)+' inconnus';
   }catch(e){console.error(e); body.innerHTML='<tr><td colspan="6">Erreur de chargement : '+escConn(e.message)+'</td></tr>';}
+}
+
+
+/* ══════════════════════════════════════════════════════════
+   NOUVELLES CONNEXIONS dans la cloche 🔔 admin
+   Compte les sessions apparues depuis la dernière ouverture de l'onglet
+   « Connexions » (repère mémorisé dans localStorage). Temps réel.
+══════════════════════════════════════════════════════════ */
+var connSessions = [], connNouvelles = [], connEcouteOK = false;
+
+function connVuTs() {
+  try { var v = localStorage.getItem('malaga_conn_vu'); if (v) return +v; } catch (e) {}
+  var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime();
+}
+function connMarquerVu() {
+  try { localStorage.setItem('malaga_conn_vu', String(Date.now())); } catch (e) {}
+  connRecalc();
+}
+function connNomMembre(uid) {
+  try {
+    var u = (typeof usersData !== 'undefined' ? usersData : []).find(function (x) { return x.id === uid || x.uid === uid; });
+    if (u) return u.nom || u.displayName || u.pseudo || [u.prenom, u.nomFamille].filter(Boolean).join(' ') || u.email || 'Membre';
+  } catch (e) {}
+  return 'Membre';
+}
+function connRecalc() {
+  var vu = connVuTs(), cpt = {};
+  var asc = connSessions.slice().sort(function (a, b) { return a.t - b.t; });
+  asc.forEach(function (s) {
+    if (s.uid) { s.nom = connNomMembre(s.uid); s.membre = true; }
+    else { cpt[s.jour] = (cpt[s.jour] || 0) + 1; s.nom = 'Inconnu ' + cpt[s.jour]; s.membre = false; }
+  });
+  connNouvelles = asc.filter(function (s) { return s.t.getTime() > vu; }).reverse();
+  try { rendreAlertesAdmin(); } catch (e) { console.warn('cloche connexions :', e); }
+}
+function demarrerEcouteConnexionsNotif() {
+  if (connEcouteOK || !window.dbAdmin) return;
+  connEcouteOK = true;
+  var depuis = new Date(Date.now() - 2 * 864e5);
+  window.dbAdmin.collection('visites').where('dateCreation', '>=', depuis).orderBy('dateCreation', 'desc').limit(1500).onSnapshot(function (snap) {
+    var S = {};
+    snap.forEach(function (d) {
+      var v = d.data(); if (!v.dateCreation) return;
+      if (v.type !== 'page' && v.type !== 'engagement') return;
+      var t = v.dateCreation.toDate(), jour = t.toLocaleDateString('fr-CA');
+      var k = (v.session || d.id) + '|' + jour;
+      var s = S[k] || (S[k] = { t: null, jour: jour, uid: null, ville: '', src: '' });
+      if (v.uid && !s.uid) s.uid = v.uid;
+      if (v.ville && !s.ville) s.ville = v.ville;
+      if (v.type === 'page') { if (!s.t || t < s.t) s.t = t; }
+      else { try { var j = JSON.parse(v.titre || '{}'); if (j.r && !s.src) s.src = j.r + (j.c ? ' · ' + j.c : ''); } catch (e) {} }
+    });
+    connSessions = Object.keys(S).map(function (k) { return S[k]; }).filter(function (s) { return s.t; });
+    connRecalc();
+  }, function (err) { console.warn('écoute connexions :', err); });
+  var pg = document.getElementById('page-connexions');
+  if (pg && window.MutationObserver) {
+    new MutationObserver(function () { if (pg.classList.contains('active')) connMarquerVu(); })
+      .observe(pg, { attributes: true, attributeFilter: ['class'] });
+  }
+}
+function connDetailsPanneau() {
+  var panel = document.getElementById('alertesPanelAdmin');
+  if (!panel || !connNouvelles.length) return;
+  var btn = panel.querySelector('button[data-page="connexions"]'); if (!btn) return;
+  var old = panel.querySelector('.alertes-conn-liste'); if (old) old.remove();
+  var box = document.createElement('div');
+  box.className = 'alertes-conn-liste';
+  box.style.cssText = 'margin:2px 0 8px 28px;display:flex;flex-direction:column;gap:2px;max-height:220px;overflow:auto';
+  function ligne(txt) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText = 'text-align:left;background:none;border:0;padding:4px 6px;font-size:12px;color:inherit;cursor:pointer;border-radius:6px';
+    b.textContent = txt;
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); panel.classList.remove('ouvert'); showPage('connexions'); });
+    box.appendChild(b);
+  }
+  connNouvelles.slice(0, 10).forEach(function (s) {
+    ligne(s.t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + (s.membre ? '👤 ' : '❔ ') + s.nom + (s.src ? ' · 🚪 ' + s.src : '') + (s.ville ? ' · ' + s.ville : ''));
+  });
+  if (connNouvelles.length > 10) ligne('+ ' + (connNouvelles.length - 10) + ' autre(s) → voir le tableau');
+  btn.insertAdjacentElement('afterend', box);
 }
