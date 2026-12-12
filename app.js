@@ -1440,7 +1440,7 @@ function afficherDetail(a) {
     <div style="padding:20px;">
       ${a.photos && a.photos.length ? `
         <div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;">
-          ${a.photos.map(p => `<img src="${escapeHTML(p)}" style="height:130px;border-radius:10px;flex-shrink:0;">`).join("")}
+          ${a.photos.map(p => `<img class="photo-fiche" src="${escapeHTML(p)}" alt="Photo de l'annonce" style="height:130px;border-radius:10px;flex-shrink:0;cursor:zoom-in;">`).join("")}
         </div>
         ${(typeof photosPartageesConnues !== "undefined" && photosPartageesConnues.has(a.photos[0])) ? `<div style="font-size:11px;font-style:italic;color:#7a828e;text-align:center;margin:-8px 0 16px;">Image illustrative : aucune photo n'a été fournie par le propriétaire.</div>` : ""}` : ""}
       ${a.video ? `<video src="${escapeHTML(a.video)}" controls style="width:100%;border-radius:10px;margin-bottom:16px;"></video>` : ""}
@@ -1877,3 +1877,105 @@ function construireCatalogues() {
 
 
 function normaliserTelGabon(t){let n=String(t||"").replace(/[^\d]/g,"");if(!n)return "";if(n.startsWith("00"))n=n.slice(2);if(n.startsWith("241"))return n;if(n.startsWith("0"))return "241"+n.replace(/^0+/,"");if(n.length<=8)return "241"+n;return n;}
+
+
+/* ══════════════════════════════════════════════════════════
+   PHOTOS DE LA FICHE EN PLEIN ÉCRAN (malagaLightbox)
+   Clic sur une photo de la fiche → visionneuse plein écran : balayage
+   gauche/droite, flèches, compteur, double tap pour zoomer, glisser vers
+   le bas / ✕ / bouton Retour du téléphone pour fermer.
+══════════════════════════════════════════════════════════ */
+(function malagaLightbox() {
+  var lb = null, img = null, cpt = null, srcs = [], idx = 0, sc = 1, ox = 0, oy = 0, ouvert = false;
+
+  function maj() { if (img) img.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + sc + ')'; }
+  function aller(i) {
+    if (!srcs.length) return;
+    idx = (i + srcs.length) % srcs.length; sc = 1; ox = 0; oy = 0;
+    img.style.transition = 'none'; img.style.opacity = '1'; img.src = srcs[idx]; maj();
+    cpt.textContent = (idx + 1) + ' / ' + srcs.length;
+  }
+  function fermer(depuisPop) {
+    if (!ouvert) return;
+    ouvert = false;
+    if (lb && lb.parentNode) lb.parentNode.removeChild(lb);
+    lb = null; img = null;
+    document.removeEventListener('keydown', touche, true);
+    if (!depuisPop && history.state && history.state.malagaLb) history.back();
+  }
+  function touche(e) {
+    if (e.key === 'Escape') { e.stopPropagation(); fermer(); }
+    else if (e.key === 'ArrowRight') aller(idx + 1);
+    else if (e.key === 'ArrowLeft') aller(idx - 1);
+  }
+  function bouton(txt, css, label, fn) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = txt; b.setAttribute('aria-label', label);
+    b.style.cssText = 'position:absolute;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:50%;width:44px;height:44px;font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;' + css;
+    b.addEventListener('click', function (e) { e.stopPropagation(); fn(); });
+    return b;
+  }
+  function basculerZoom() { sc = sc > 1 ? 1 : 2.5; ox = 0; oy = 0; img.style.transition = 'transform .2s'; maj(); }
+
+  function ouvrir(liste, i) {
+    if (ouvert) return;
+    srcs = liste; ouvert = true;
+    lb = document.createElement('div');
+    lb.id = 'malagaLightbox';
+    lb.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.95);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden';
+    img = document.createElement('img');
+    img.draggable = false; img.alt = 'Photo en plein écran';
+    img.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;will-change:transform';
+    img.addEventListener('dblclick', basculerZoom);
+    cpt = document.createElement('div');
+    cpt.style.cssText = 'position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:50%;transform:translateX(-50%);color:#fff;font:700 14px system-ui,sans-serif;background:rgba(0,0,0,.55);padding:4px 12px;border-radius:14px';
+    lb.appendChild(img); lb.appendChild(cpt);
+    lb.appendChild(bouton('✕', 'top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;', 'Fermer', function () { fermer(); }));
+    if (srcs.length > 1) {
+      lb.appendChild(bouton('‹', 'top:50%;left:10px;transform:translateY(-50%);', 'Photo précédente', function () { aller(idx - 1); }));
+      lb.appendChild(bouton('›', 'top:50%;right:10px;transform:translateY(-50%);', 'Photo suivante', function () { aller(idx + 1); }));
+    }
+
+    var t0 = null, dx = 0, dy = 0, dernier = 0, pan0 = null;
+    lb.addEventListener('touchstart', function (e) {
+      if (e.target.closest && e.target.closest('button')) return;
+      if (e.touches.length !== 1) { t0 = null; return; }
+      var t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY }; dx = 0; dy = 0; pan0 = { x: ox, y: oy };
+      img.style.transition = 'none';
+      var now = Date.now();
+      if (now - dernier < 300) { basculerZoom(); dernier = 0; t0 = null; } else dernier = now;
+    }, { passive: true });
+    lb.addEventListener('touchmove', function (e) {
+      if (!t0 || e.touches.length !== 1) return;
+      var t = e.touches[0]; dx = t.clientX - t0.x; dy = t.clientY - t0.y;
+      if (sc > 1) { ox = pan0.x + dx; oy = pan0.y + dy; }
+      else if (Math.abs(dx) >= Math.abs(dy)) { ox = dx; oy = 0; img.style.opacity = '1'; }
+      else { ox = 0; oy = dy > 0 ? dy : 0; img.style.opacity = String(Math.max(.3, 1 - oy / 400)); }
+      maj();
+    }, { passive: true });
+    lb.addEventListener('touchend', function () {
+      if (!t0) return; t0 = null;
+      img.style.transition = 'transform .2s, opacity .2s';
+      if (sc === 1) {
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) && srcs.length > 1) aller(idx + (dx < 0 ? 1 : -1));
+        else if (dy > 100 && dy > Math.abs(dx)) fermer();
+        else { ox = 0; oy = 0; img.style.opacity = '1'; maj(); }
+      }
+    }, { passive: true });
+
+    document.body.appendChild(lb);
+    document.addEventListener('keydown', touche, true);
+    try { history.pushState({ malagaLb: 1 }, ''); } catch (e) {}
+    aller(i);
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('.photo-fiche');
+    if (!el || !el.parentElement) return;
+    e.preventDefault();
+    var liste = [], i = 0;
+    el.parentElement.querySelectorAll('.photo-fiche').forEach(function (x, k) { liste.push(x.currentSrc || x.src); if (x === el) i = k; });
+    ouvrir(liste, i);
+  }, true);
+  window.addEventListener('popstate', function () { if (ouvert) fermer(true); });
+})();
