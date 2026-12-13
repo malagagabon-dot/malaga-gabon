@@ -732,6 +732,7 @@
           doucheType: residentiel ? document.getElementById("doucheType").value : "",
           etat: document.getElementById("etat").value,
           numeroBien: document.getElementById("numeroBien").value.trim(),
+          lienFacebook: (typeof window.fbLienCourant === "function" ? window.fbLienCourant() : null),
           residenceId: window.__residence?.id || "", residenceNom: window.__residence?.nom || "", modeleResidence: window.__modeleResidence || "",
           etage: document.getElementById("etage").value,
           vue: document.getElementById("vue").value,
@@ -789,5 +790,6 @@
 <script src="malaga-notif-panel.js?v=1796556789" defer></script>
 <script src="pub-stabilite.js?v=1"></script>
 <script type="module" src="engagement.js?v=1797102969"></script>
+<script type="module" src="fb-annonce-public.js?v=1797141983"></script>
 </body>
 </html>
