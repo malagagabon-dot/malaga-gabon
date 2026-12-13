@@ -1443,6 +1443,7 @@ function afficherDetail(a) {
           ${a.photos.map(p => `<img class="photo-fiche" src="${escapeHTML(p)}" alt="Photo de l'annonce" style="height:130px;border-radius:10px;flex-shrink:0;cursor:zoom-in;">`).join("")}
         </div>
         ${(typeof photosPartageesConnues !== "undefined" && photosPartageesConnues.has(a.photos[0])) ? `<div style="font-size:11px;font-style:italic;color:#7a828e;text-align:center;margin:-8px 0 16px;">Image illustrative : aucune photo n'a été fournie par le propriétaire.</div>` : ""}` : ""}
+      ${a.lienFacebook && /^https?:\/\/((www|m|web)\.)?(facebook\.com|fb\.com|fb\.watch)/i.test(a.lienFacebook) ? `<div style="text-align:center;margin:0 0 16px;"><a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:9px 16px;border-radius:999px;background:#1877f2;color:#fff;font-weight:700;text-decoration:none;font-size:14px;">📘 Voir la publication Facebook</a></div>` : ""}
       ${a.video ? `<video src="${escapeHTML(a.video)}" controls style="width:100%;border-radius:10px;margin-bottom:16px;"></video>` : ""}
 
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">

@@ -4105,6 +4105,7 @@ function adapterPubFormulaireAuType() {
 window.adapterPubFormulaireAuType = adapterPubFormulaireAuType;
 
 function publierAnnonce() {
+  if (window.fbPhotosEnCours) { alert('⏳ Des photos sont encore en cours d\'envoi, patientez quelques secondes.'); return; }
   const titre = document.getElementById('pubTitre').value.trim();
   const type = document.getElementById('pubType').value;
   const commune = document.getElementById('pubVille').value;
@@ -4148,6 +4149,8 @@ function publierAnnonce() {
     proprietaireEmail: document.getElementById('pubProprioEmail').value.trim() || null,
     whatsapp: tel,
     lat, lng,
+    photos: (typeof window.fbPhotosCourantes === 'function' ? window.fbPhotosCourantes() : []),
+    lienFacebook: (typeof window.fbLienCourant === 'function' ? window.fbLienCourant() : null),
     vues: 0,
     dateCreation: firebase.firestore.FieldValue.serverTimestamp()
   };
@@ -4187,6 +4190,7 @@ function resetForm() {
   document.getElementById('pubVue').value = 'Non précisé';
   if (pubMarqueur && pubMiniMap) { pubMiniMap.removeLayer(pubMarqueur); pubMarqueur = null; }
   document.querySelectorAll('#tagsPicker input:checked').forEach(el => el.checked = false);
+  if (typeof window.fbResetAnnonce === 'function') window.fbResetAnnonce();
 }
 
 function genererTitreIA() {
