@@ -525,6 +525,7 @@
       marqueur = L.marker([lat, lng], { draggable: true }).addTo(miniMap);
       miniMap.setView([lat, lng], 15);
     }
+    window.__placerMarqueur = placerMarqueur;
     miniMap.on("click", (e) => placerMarqueur(e.latlng.lat, e.latlng.lng));
     // === Préremplissage depuis une résidence (?residence=ID) ===
     (async () => {
@@ -656,11 +657,13 @@
       const erreurMsg = document.getElementById("erreurMsg");
       erreurMsg.classList.remove("visible");
 
-      if (photosFichiers.length === 0) {
+      const modeFacebook = typeof window.fbLienCourant === "function" && !!window.fbLienCourant();
+      if (photosFichiers.length === 0 && !modeFacebook) {
         erreurMsg.textContent = "Ajoutez au moins une photo.";
         erreurMsg.classList.add("visible");
         return;
       }
+      if (!marqueur && modeFacebook && typeof window.fbPositionAuto === "function") { try { await window.fbPositionAuto(); } catch (err) {} }
       if (!marqueur) {
         erreurMsg.textContent = "Placez la position du logement sur la carte.";
         erreurMsg.classList.add("visible");
@@ -790,6 +793,6 @@
 <script src="malaga-notif-panel.js?v=1796556789" defer></script>
 <script src="pub-stabilite.js?v=1"></script>
 <script type="module" src="engagement.js?v=1797102969"></script>
-<script type="module" src="fb-annonce-public.js?v=1797141983"></script>
+<script type="module" src="fb-annonce-public.js?v=1797142281"></script>
 </body>
 </html>

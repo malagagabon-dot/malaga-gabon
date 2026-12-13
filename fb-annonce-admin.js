@@ -4,6 +4,7 @@
    photos depuis la galerie (Cloudinary), lien Facebook conservé avec l'annonce. */
 (function () {
   'use strict';
+  var CFG = {};
   var FB_RESOLVE = 'https://green-bread-a77fgsc-fb-resolve.gabonsportconnectgsc.workers.dev';
   var CLOUD = 'enpphgwu', PRESET = 'malaga_photos', MAX_PHOTOS = 10;
   var PHOTOS = [], EN_COURS = 0;
@@ -105,6 +106,40 @@
     R.N = N; return R;
   }
 
+  /* ───────────── Position automatique d'après le quartier ───────────── */
+  var CTR = { 'Libreville': { lat: 0.3924, lng: 9.4536 }, 'Akanda': { lat: 0.4870, lng: 9.4290 }, 'Owendo': { lat: 0.2870, lng: 9.5010 } };
+  var IDS = { q: 'pubQuartier', c: 'pubVille' };
+  function depuisAnnonces() { return Promise.resolve(null); }
+  function nominatim(q, com, ctr) {
+    var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ga&q=' + encodeURIComponent(q + ', ' + com + ', Gabon');
+    return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.ok ? r.json() : []; }).then(function (j) {
+      if (!j || !j[0]) return null;
+      var la = parseFloat(j[0].lat), ln = parseFloat(j[0].lon);
+      if (isNaN(la) || isNaN(ln) || Math.abs(la - ctr.lat) > 0.35 || Math.abs(ln - ctr.lng) > 0.35) return null;
+      return { lat: la, lng: ln };
+    }).catch(function () { return null; });
+  }
+  function positionner() {
+    if (!window.fbLienCourant()) return Promise.resolve(null);
+    var q = (($(IDS.q) || {}).value || '').trim(), com = ($(IDS.c) || {}).value || 'Libreville', ctr = CTR[com] || CTR['Libreville'];
+    var p = q ? depuisAnnonces(q).then(function (r) { return r ? { pos: r, src: 'les annonces du même quartier' } : nominatim(q, com, ctr).then(function (r2) { return r2 ? { pos: r2, src: 'la carte (OpenStreetMap)' } : null; }); }) : Promise.resolve(null);
+    return p.then(function (res) {
+      var pos = res ? res.pos : { lat: ctr.lat, lng: ctr.lng }, src = res ? res.src : 'le centre de ' + com + ' (quartier inconnu)';
+      var la = $('pubLat'), ln = $('pubLng'); if (la && ln) { la.value = pos.lat.toFixed(6); ln.value = pos.lng.toFixed(6); }
+    try {
+      if (typeof pubMiniMap !== 'undefined' && pubMiniMap && window.L) {
+        if (pubMarqueur) pubMiniMap.removeLayer(pubMarqueur);
+        pubMarqueur = L.marker([pos.lat, pos.lng], { draggable: true }).addTo(pubMiniMap);
+        pubMiniMap.setView([pos.lat, pos.lng], 15);
+        pubMarqueur.on('dragend', function () { var pp = pubMarqueur.getLatLng(); $('pubLat').value = pp.lat.toFixed(6); $('pubLng').value = pp.lng.toFixed(6); });
+      }
+    } catch (e) {}
+      var el = $('fbPos'); if (el) el.innerHTML = '📍 <b>Position placée</b> d\'après ' + esc(src) + (q ? ' — quartier « ' + esc(q) + ' »' : '') + '. Vous pouvez la corriger en déplaçant le point sur la carte.';
+      return pos;
+    });
+  }
+  window.fbPositionAuto = positionner;
+
   function flash(el) { try { el.style.outline = '2px solid #0A7A45'; setTimeout(function () { el.style.outline = ''; }, 5000); } catch (e) {} }
   function setv(id, v) {
     var el = $(id); if (!el || v == null || v === '') return false;
@@ -148,8 +183,9 @@
     var h = '<div style="font-size:13px;line-height:1.6"><b>✅ Rempli :</b> ' + esc(ok.join(', ') || '—') + '<br>';
     var man = ko.filter(function (x) { return ['Type', 'Ville', 'Quartier', 'Loyer', 'Téléphone', 'Titre'].indexOf(x) >= 0; });
     if (man.length) h += '<b style="color:#c0392b">⚠️ À compléter à la main :</b> ' + esc(man.join(', ')) + '<br>';
-    h += '<b>📍 À faire :</b> placer la position exacte sur la carte (obligatoire) et vérifier les champs surlignés.</div>';
+    h += '<span id="fbPos">📍 Calcul de la position d\'après le quartier…</span><br>Vérifiez les champs surlignés.</div>';
     $('fbBilan').innerHTML = h;
+    positionner();
     var lien = window.fbLienCourant(); if (lien && !$('fbLien').value) $('fbLien').value = lien;
     try { $('pubType').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
   }
@@ -223,6 +259,7 @@
     $('fbToggle').addEventListener('click', function () { var p = $('fbPanel'); p.style.display = p.style.display === 'none' ? 'block' : 'none'; });
     $('fbAfficher').addEventListener('click', afficherApercu);
     $('fbRemplir').addEventListener('click', remplir);
+    var qe = $('pubQuartier'); if (qe) qe.addEventListener('change', function () { if (window.fbLienCourant()) { if (!$('fbPos')) $('fbBilan').insertAdjacentHTML('beforeend', '<div id="fbPos"></div>'); positionner(); } });
     $('fbChoisir').addEventListener('click', function () { $('fbFichiers').click(); });
     $('fbFichiers').addEventListener('change', function (e) { if (e.target.files.length) ajouterFichiers(e.target.files); e.target.value = ''; });
     $('fbPhotos').addEventListener('click', function (e) {

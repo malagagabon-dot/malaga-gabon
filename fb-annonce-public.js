@@ -3,6 +3,8 @@
    remplissage du formulaire depuis le texte collé, lien Facebook conservé.
    Les photos se choisissent avec la zone d'ajout déjà présente dans la page. */
 import { auth, onAuthStateChanged } from "./firebase-config.js";
+import * as CFG from "./firebase-config.js";
+import { CENTRES } from "./malaga-reference.js";
 
 (function () {
   'use strict';
@@ -102,6 +104,41 @@ import { auth, onAuthStateChanged } from "./firebase-config.js";
     R.N = N; return R;
   }
 
+  /* ───────────── Position automatique d'après le quartier ───────────── */
+  var CTR = CENTRES;
+  var IDS = { q: 'quartier', c: 'commune' };
+  function depuisAnnonces(q) {
+    try {
+      if (!(CFG.getDocs && CFG.query && CFG.where && CFG.collection && CFG.db)) return Promise.resolve(null);
+      return CFG.getDocs(CFG.query(CFG.collection(CFG.db, 'annonces'), CFG.where('quartier', '==', q))).then(function (s) {
+        var la = 0, ln = 0, n = 0;
+        s.forEach(function (d) { var v = d.data(); if (typeof v.lat === 'number' && typeof v.lng === 'number' && n < 30) { la += v.lat; ln += v.lng; n++; } });
+        return n ? { lat: la / n, lng: ln / n } : null;
+      }).catch(function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  function nominatim(q, com, ctr) {
+    var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ga&q=' + encodeURIComponent(q + ', ' + com + ', Gabon');
+    return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.ok ? r.json() : []; }).then(function (j) {
+      if (!j || !j[0]) return null;
+      var la = parseFloat(j[0].lat), ln = parseFloat(j[0].lon);
+      if (isNaN(la) || isNaN(ln) || Math.abs(la - ctr.lat) > 0.35 || Math.abs(ln - ctr.lng) > 0.35) return null;
+      return { lat: la, lng: ln };
+    }).catch(function () { return null; });
+  }
+  function positionner() {
+    if (!window.fbLienCourant()) return Promise.resolve(null);
+    var q = (($(IDS.q) || {}).value || '').trim(), com = ($(IDS.c) || {}).value || 'Libreville', ctr = CTR[com] || CTR['Libreville'];
+    var p = q ? depuisAnnonces(q).then(function (r) { return r ? { pos: r, src: 'les annonces du même quartier' } : nominatim(q, com, ctr).then(function (r2) { return r2 ? { pos: r2, src: 'la carte (OpenStreetMap)' } : null; }); }) : Promise.resolve(null);
+    return p.then(function (res) {
+      var pos = res ? res.pos : { lat: ctr.lat, lng: ctr.lng }, src = res ? res.src : 'le centre de ' + com + ' (quartier inconnu)';
+      if (window.__placerMarqueur) window.__placerMarqueur(pos.lat, pos.lng);
+      var el = $('fbPos'); if (el) el.innerHTML = '📍 <b>Position placée</b> d\'après ' + esc(src) + (q ? ' — quartier « ' + esc(q) + ' »' : '') + '. Vous pouvez la corriger en déplaçant le point sur la carte.';
+      return pos;
+    });
+  }
+  window.fbPositionAuto = positionner;
+
   function flash(el) { try { el.style.outline = '2px solid #0A7A45'; setTimeout(function () { el.style.outline = ''; }, 5000); } catch (e) {} }
   function setv(id, v) {
     var el = $(id); if (!el || v == null || v === '') return false;
@@ -150,8 +187,9 @@ import { auth, onAuthStateChanged } from "./firebase-config.js";
     var h = '<div style="font-size:13px;line-height:1.6"><b>✅ Rempli :</b> ' + esc(ok.join(', ') || '—') + '<br>';
     var man = ko.filter(function (x) { return ['Type', 'Commune', 'Quartier', 'Loyer', 'Téléphone', 'Titre'].indexOf(x) >= 0; });
     if (man.length) h += '<b style="color:#c0392b">⚠️ À compléter à la main :</b> ' + esc(man.join(', ')) + '<br>';
-    h += '<b>📷📍 À faire :</b> ajouter les photos (zone plus bas) et placer la position sur la carte, puis vérifier les champs surlignés.</div>';
+    h += '<b>📷 Photos :</b> inutiles, le lien Facebook les affiche.<br><span id="fbPos">📍 Calcul de la position d\'après le quartier…</span><br>Vérifiez les champs surlignés.</div>';
     $('fbBilan').innerHTML = h;
+    positionner();
     var lien = window.fbLienCourant(); if (lien && !$('fbLien').value) $('fbLien').value = lien;
   }
 
@@ -172,6 +210,7 @@ import { auth, onAuthStateChanged } from "./firebase-config.js";
     $('fbToggle').addEventListener('click', function () { var p = $('fbPanel'); p.style.display = p.style.display === 'none' ? 'block' : 'none'; });
     $('fbAfficher').addEventListener('click', afficherApercu);
     $('fbRemplir').addEventListener('click', remplir);
+    var qe = $('quartier'); if (qe) qe.addEventListener('change', function () { if (window.fbLienCourant()) { if (!$('fbPos')) $('fbBilan').insertAdjacentHTML('beforeend', '<div id="fbPos"></div>'); positionner(); } });
     return true;
   }
   onAuthStateChanged(auth, function (u) {
