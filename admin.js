@@ -4603,3 +4603,16 @@ function connDetailsPanneau() {
 }
 
 window.rendreAlertesAdmin = rendreAlertesAdmin;
+
+/* Cloche admin : le clic est capté avant les scripts de notifications du site public */
+(function malagaCloche() {
+  if (window.__malagaCloche) return; window.__malagaCloche = true;
+  window.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('#btnAlertesAdmin');
+    if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    try { rendreAlertesAdmin(); } catch (x) {}
+    var p = document.getElementById('alertesPanelAdmin');
+    if (p) p.classList.toggle('ouvert');
+  }, true);
+})();
