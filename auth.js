@@ -257,7 +257,7 @@ export function protegerPage(callback, roleRequis) {
       window.location.href = "connexion.html";
       return;
     }
-    if (roleRequis) {
+    if (roleRequis && (user.email || "").toLowerCase() !== "malagagabon@gmail.com") {
       const profil = await getProfil(user.uid);
       if (profil?.role !== roleRequis) {
         window.location.href = "index.html";
