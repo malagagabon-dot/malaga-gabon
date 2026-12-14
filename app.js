@@ -1198,7 +1198,7 @@ function rendreListe(listeComplete) {
     carte.addEventListener("mouseleave", () => survolerMarqueur(a.id, false));
     if (a.sourceFacebook && photo) {
       carte.style.gridColumn = "1 / -1";
-      carte.innerHTML = `<a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-decoration:none;color:inherit;"><img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" style="display:block;width:100%;height:auto;"><div style="padding:12px;font-weight:700;">${escapeHTML(a.titre)}<div style="color:#1877f2;margin-top:4px;">📘 Voir sur Facebook ↗</div></div></a>`;
+      carte.innerHTML = `<a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-decoration:none;color:inherit;"><img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" style="display:block;width:100%;height:auto;"><div style="padding:12px;font-weight:700;">${escapeHTML(a.titre)}<div style="font-weight:400;font-size:13px;margin-top:6px;white-space:pre-line;">${escapeHTML(a.description || "")}</div><div style="color:#1877f2;margin-top:4px;">📘 Voir sur Facebook ↗</div></div></a>`;
       carte.onclick = null;
     }
     if (a.sourceFacebook && !photo) {
