@@ -1200,11 +1200,18 @@ function villeAlUne(a) {
   const v = a.ville || a.commune || a.city || '';
   return typeof v === 'string' ? v.trim() : '';
 }
+const alUneOuverts = new Set();
 function choisirTypeAlUne(i) {
   const t = (window._alUneTypes || [])[i];
-  alUneType = (alUneType === t) ? '' : t;
+  if (t === undefined) return;
+  if (alUneOuverts.has(t)) alUneOuverts.delete(t); else alUneOuverts.add(t);
   rendreAlUne();
+  if (alUneOuverts.has(t)) {
+    const el = document.getElementById('alUneG' + i);
+    if (el) el.scrollIntoView({ block: 'start' });
+  }
 }
+function toutPlierAlUne() { alUneOuverts.clear(); rendreAlUne(); }
 function rendreAlUne() {
   const liste = document.getElementById('alUneListe');
   const res = document.getElementById('alUneResultats');
@@ -1223,37 +1230,41 @@ function rendreAlUne() {
       + '<div style="font-size:11px;opacity:.75;">' + escapeHTML(String(x.id)) + ' · ' + escapeHTML(villeAlUne(x)) + escapeHTML(fin) + '</div></div>'
       + '<button onclick="alUnePage(\'' + x.id + '\')" style="background:' + col + ';color:#fff;border:0;border-radius:6px;padding:8px 12px;font-size:12px;white-space:nowrap;">' + lbl + '</button></div>';
   };
-  // villes
   if (sel && sel.options.length <= 1) {
     const villes = [...new Set(data.map(villeAlUne).filter(Boolean))].sort();
     villes.forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
   }
   const ville = sel ? sel.value : '';
-  // boutons de type
-  const compte = {};
-  data.forEach((x) => { const t = typeAlUne(x); compte[t] = (compte[t] || 0) + 1; });
-  const types = Object.keys(compte).sort((p, q) => compte[q] - compte[p]);
+  const q = (document.getElementById('filterAlUne')?.value || '').toLowerCase().trim();
+  const filtrees = data.filter((x) =>
+    (!ville || villeAlUne(x) === ville) &&
+    (q.length < 2 || Object.values(x).some((v) => typeof v === 'string' && v.toLowerCase().includes(q))));
+  const groupes = {};
+  filtrees.forEach((x) => { const t = typeAlUne(x); (groupes[t] = groupes[t] || []).push(x); });
+  const types = TYPES_ALUNE.filter((t) => groupes[t]).concat(Object.keys(groupes).filter((t) => !TYPES_ALUNE.includes(t)));
   window._alUneTypes = types;
   if (chips) {
     chips.innerHTML = types.map((t, i) => {
-      const actif = (t === alUneType);
+      const actif = alUneOuverts.has(t);
       return '<button onclick="choisirTypeAlUne(' + i + ')" style="border:1px solid ' + (actif ? '#FACC15' : '#999') + ';background:' + (actif ? '#FACC15' : 'transparent') + ';color:' + (actif ? '#1A2332' : 'inherit') + ';border-radius:20px;padding:8px 14px;font-size:13px;font-weight:600;">'
-        + escapeHTML(t) + ' <span style="opacity:.8;">' + compte[t] + '</span></button>';
-    }).join('');
+        + escapeHTML(t) + ' <span style="opacity:.8;">' + groupes[t].length + '</span></button>';
+    }).join('') + '<button onclick="toutPlierAlUne()" style="border:1px solid #999;background:transparent;color:inherit;border-radius:20px;padding:8px 14px;font-size:13px;font-weight:600;">▲ Tout plier</button>';
   }
-  // actuellement à la une
   const actives = data.filter(estALaUneAdmin).sort((x, y) => msALaUneAdmin(x) - msALaUneAdmin(y));
   liste.innerHTML = actives.length ? actives.map(ligne).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce à la une.</div>';
-  // résultats
-  const q = (document.getElementById('filterAlUne')?.value || '').toLowerCase().trim();
-  if (!alUneType && !ville && q.length < 2) { res.innerHTML = '<div style="font-size:13px;opacity:.7;">Touche un type ci-dessus pour voir les annonces.</div>'; return; }
-  let trouvees = data.filter((x) =>
-    (!alUneType || typeAlUne(x) === alUneType) &&
-    (!ville || villeAlUne(x) === ville) &&
-    (q.length < 2 || Object.values(x).some((v) => typeof v === 'string' && v.toLowerCase().includes(q))));
-  const total = trouvees.length;
-  trouvees = trouvees.slice(0, 50);
-  res.innerHTML = (total ? '<div style="font-size:12px;opacity:.7;margin-bottom:6px;">' + total + ' annonce(s)' + (total > 50 ? ' (50 affichées, affine avec la ville ou la recherche)' : '') + '</div>' + trouvees.map(ligne).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce trouvée.</div>');
+  res.innerHTML = types.length ? types.map((t, i) => {
+    const ouvert = alUneOuverts.has(t);
+    const items = groupes[t];
+    let corps = '';
+    if (ouvert) {
+      corps = '<div style="padding:8px 0;">' + items.slice(0, 60).map(ligne).join('')
+        + (items.length > 60 ? '<div style="font-size:12px;opacity:.7;">60 affichées sur ' + items.length + ' : affine avec la ville ou la recherche.</div>' : '') + '</div>';
+    }
+    return '<div id="alUneG' + i + '">'
+      + '<div onclick="choisirTypeAlUne(' + i + ')" style="display:flex;align-items:center;justify-content:space-between;background:#0F7B3F;color:#fff;border-radius:10px;padding:14px 16px;margin-top:10px;font-weight:700;font-size:16px;cursor:pointer;">'
+      + '<span>' + escapeHTML(t) + ' <span style="background:#fff;color:#0F7B3F;border-radius:20px;padding:2px 10px;margin-left:6px;font-size:14px;">' + items.length + '</span></span>'
+      + '<span>' + (ouvert ? '▼' : '▶') + '</span></div>' + corps + '</div>';
+  }).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce trouvée.</div>';
 }
 function alUnePage(id) {
   const a = annoncesData.find((x) => x.id === id);
