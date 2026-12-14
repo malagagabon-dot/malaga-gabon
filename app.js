@@ -763,7 +763,7 @@ function ecouterAnnoncesTempsReel() {
     orderBy("dateCreation", "desc")
   );
   onSnapshot(q, (snap) => {
-    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => !a.masquee));
     photosPartageesConnues = construirePhotosPartagees(toutesLesAnnonces);
     purgerFavorisInexistants(toutesLesAnnonces.map(a => a.id));
     rendreTout();

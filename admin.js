@@ -1689,7 +1689,7 @@ function loadAnnonces(liste) {
     if (a.__groupe) return `<tr><td colspan="8" style="background:#0A7A45;color:#fff;font-weight:800;padding:8px 12px;">${escapeHTML(a.__groupe)} (${a.__n})</td></tr>`;
     const titre = texte(a, 'titre', 'title');
     return `
-      <tr>
+      <tr style="${a.masquee ? 'opacity:.55;' : ''}">
         <td style="font-size:11px;color:#0A7A45;font-family:'Courier New',monospace;font-weight:700;" title="${a.id}">${(window.MALAGA_ID?.numeroAnnonce(a.id)) || a.id}</td>
         <td style="font-weight:600;">${escapeHTML(String(titre).substring(0, 20))}</td>
         <td>${escapeHTML(texte(a, 'proprietaireNom', 'proprio', 'nomProprietaire'))}${champ(a, 'proprietaireCompteType') === 'entreprise' ? ' 🏢' : ' 🏠'}</td>
