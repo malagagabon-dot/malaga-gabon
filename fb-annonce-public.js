@@ -1,7 +1,7 @@
 /* MALAGA : publier une annonce avec le seul lien Facebook (admin) */
 import { auth, onAuthStateChanged, db } from "./firebase-config.js";
 import { doc, collection, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-const RESOLVE = "https://green-bread-a77fgsc-fb-resolve.gabonsportconnectgsc.workers.dev";
+const RESOLVE = "https://malaga-fb-resolve.malagagabon.workers.dev";
 
 async function copierImage(source) {
   const fd = new FormData();

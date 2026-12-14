@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var CFG = {};
-  var FB_RESOLVE = 'https://green-bread-a77fgsc-fb-resolve.gabonsportconnectgsc.workers.dev';
+  var FB_RESOLVE = 'https://malaga-fb-resolve.malagagabon.workers.dev';
   var CLOUD = 'enpphgwu', PRESET = 'malaga_photos', MAX_PHOTOS = 10;
   var PHOTOS = [], EN_COURS = 0;
   window.fbPhotosEnCours = 0;
