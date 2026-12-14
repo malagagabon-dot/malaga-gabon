@@ -1152,6 +1152,16 @@ function nbLikesAnnonce(a) {
 }
 const famillesPliees = new Set();
 const famillesVues = new Set();
+const famillesAutresOuvertes = new Set();
+(function () {
+  const st = document.createElement("style");
+  st.textContent = ".carte-autre-cachee{display:none !important;}";
+  document.head.appendChild(st);
+})();
+function aVraiePhotoAnnonce(a) {
+  const ph = a && a.photos && a.photos[0];
+  return !!ph && !photosPartageesConnues.has(ph);
+}
 function majFlechesFamilles() {
   document.querySelectorAll(".titre-famille").forEach(h => {
     const f = h.querySelector(".fleche-fam");
@@ -1178,7 +1188,7 @@ function grouperParFamille(liste) {
   const rang = n => { if (n === "Annonces Facebook") return -1; const i = ORDRE_FAMILLES.indexOf(n); return i < 0 ? 99 : i; };
   return Object.keys(m)
     .sort((x, y) => (rang(x) - rang(y)) || x.localeCompare(y))
-    .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); if (!m[n].some(estALaUne)) famillesPliees.add(idFamille(n)); } return { nom: n, items: m[n].sort((p, q) => (Number(estALaUne(q)) - Number(estALaUne(p))) || (nbLikesAnnonce(q) - nbLikesAnnonce(p)) || (timestampAnnonce(q) - timestampAnnonce(p))) }; });
+    .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); if (!m[n].some(estALaUne)) famillesPliees.add(idFamille(n)); } return { nom: n, items: m[n].sort((p, q) => (Number(estALaUne(q)) - Number(estALaUne(p))) || (Number(aVraiePhotoAnnonce(q)) - Number(aVraiePhotoAnnonce(p))) || (nbLikesAnnonce(q) - nbLikesAnnonce(p)) || (timestampAnnonce(q) - timestampAnnonce(p))) }; });
 }
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
@@ -1253,6 +1263,22 @@ function rendreListe(listeComplete) {
       h.style.alignItems = "center";
       h.innerHTML = `<span>${escapeHTML(g.nom)} <span class="mg-badge-n" style="display:inline-block;min-width:22px;text-align:center;margin-left:6px;padding:1px 9px;border-radius:12px;background:#fff;color:#0A7A45;font-weight:800;">${g.items.length}</span></span><span class="fleche-fam">${famillesPliees.has(h.id) ? "▶" : "▼"}</span>`;
       h.onclick = () => basculerFamille(h.id);
+      const nbUne = g.items.filter(estALaUne).length;
+      if (nbUne && nbUne < g.items.length) {
+        const nbAutres = g.items.length - nbUne;
+        const b = document.createElement("button");
+        const maj = () => { b.textContent = famillesAutresOuvertes.has(g.nom) ? "Masquer les autres" : "Voir les autres (" + nbAutres + ")"; };
+        b.style.cssText = "background:#FACC15;color:#1A2332;border:0;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:800;margin-left:8px;";
+        maj();
+        b.onclick = (e) => {
+          e.stopPropagation();
+          if (famillesAutresOuvertes.has(g.nom)) famillesAutresOuvertes.delete(g.nom); else famillesAutresOuvertes.add(g.nom);
+          const ouvert = famillesAutresOuvertes.has(g.nom);
+          document.querySelectorAll('.carte-autre[data-famille="' + h.id + '"]').forEach((c) => c.classList.toggle("carte-autre-cachee", !ouvert));
+          maj();
+        };
+        h.insertBefore(b, h.children[1] || null);
+      }
       container.appendChild(h);
     }
     g.items.forEach(a => {
@@ -1265,6 +1291,10 @@ function rendreListe(listeComplete) {
     carte.dataset.famille = idFamille(g.nom);
     if (famillesPliees.has(idFamille(g.nom))) carte.style.display = "none";
     if (estALaUne(a)) carte.style.boxShadow = "0 0 0 2px #FACC15";
+    if (g.items.some(estALaUne) && !estALaUne(a)) {
+      carte.classList.add("carte-autre");
+      if (!famillesAutresOuvertes.has(g.nom)) carte.classList.add("carte-autre-cachee");
+    }
     carte.style.setProperty("--couleur-type", paletteType);
     const photo = a.photos && a.photos[0];
     const badgeVendeur = getBadgeVendeur(a);
