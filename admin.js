@@ -1177,28 +1177,83 @@ function demarrerEcouteLikes() {
 /* ══════════════════════════════════════════════════════════
    CLASSEMENT DES LIKES
 ══════════════════════════════════════════════════════════ */
+let alUneType = '';
+const TYPES_ALUNE = ['Maison','Villa','Appartement','Studio','Chambre',"Chambre d'hôtel",'Chambre de motel','Bureau','Local commercial','Box',"Chambre d'auberge"];
+function normAlUne(s) { return String(s).toLowerCase().replace(/’/g, "'").trim(); }
+function typeAlUne(a) {
+  const cles = ['type','typeBien','typeLogement','categorie','category'];
+  for (const k of cles) {
+    if (typeof a[k] === 'string' && a[k].trim()) {
+      const t = TYPES_ALUNE.find((x) => normAlUne(x) === normAlUne(a[k]));
+      return t || a[k].trim();
+    }
+  }
+  for (const v of Object.values(a)) {
+    if (typeof v === 'string') {
+      const t = TYPES_ALUNE.find((x) => normAlUne(x) === normAlUne(v));
+      if (t) return t;
+    }
+  }
+  return 'Autre';
+}
+function villeAlUne(a) {
+  const v = a.ville || a.commune || a.city || '';
+  return typeof v === 'string' ? v.trim() : '';
+}
+function choisirTypeAlUne(i) {
+  const t = (window._alUneTypes || [])[i];
+  alUneType = (alUneType === t) ? '' : t;
+  rendreAlUne();
+}
 function rendreAlUne() {
   const liste = document.getElementById('alUneListe');
   const res = document.getElementById('alUneResultats');
+  const chips = document.getElementById('alUneChips');
+  const sel = document.getElementById('alUneVille');
   if (!liste || !res) return;
-  const q = (document.getElementById('filterAlUne')?.value || '').toLowerCase().trim();
   const data = (typeof annoncesData !== 'undefined' && annoncesData) ? annoncesData : [];
-  const nomA = (a) => String(a.titre || a.title || a.nom || a.id);
-  const ligne = (a) => {
-    const on = estALaUneAdmin(a);
-    const fin = on ? ' · jusqu\'au ' + new Date(msALaUneAdmin(a)).toLocaleDateString('fr-FR') : '';
+  const nomA = (x) => String(x.titre || x.title || x.nom || x.id);
+  const ligne = (x) => {
+    const on = estALaUneAdmin(x);
+    const fin = on ? ' · jusqu\'au ' + new Date(msALaUneAdmin(x)).toLocaleDateString('fr-FR') : '';
     const lbl = on ? 'Retirer' : '⭐ Mettre à la une';
     const col = on ? '#B91C1C' : '#B45309';
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;margin-bottom:6px;border:1px solid #ccc;border-radius:8px;">'
-      + '<div style="min-width:0;"><div style="font-weight:600;font-size:13px;">' + (on ? '⭐ ' : '') + escapeHTML(nomA(a).substring(0, 40)) + '</div>'
-      + '<div style="font-size:11px;opacity:.75;">' + escapeHTML(String(a.id)) + escapeHTML(fin) + '</div></div>'
-      + '<button onclick="alUnePage(\'' + a.id + '\')" style="background:' + col + ';color:#fff;border:0;border-radius:6px;padding:6px 10px;font-size:12px;white-space:nowrap;">' + lbl + '</button></div>';
+      + '<div style="min-width:0;"><div style="font-weight:600;font-size:13px;">' + (on ? '⭐ ' : '') + escapeHTML(nomA(x).substring(0, 40)) + '</div>'
+      + '<div style="font-size:11px;opacity:.75;">' + escapeHTML(String(x.id)) + ' · ' + escapeHTML(villeAlUne(x)) + escapeHTML(fin) + '</div></div>'
+      + '<button onclick="alUnePage(\'' + x.id + '\')" style="background:' + col + ';color:#fff;border:0;border-radius:6px;padding:8px 12px;font-size:12px;white-space:nowrap;">' + lbl + '</button></div>';
   };
+  // villes
+  if (sel && sel.options.length <= 1) {
+    const villes = [...new Set(data.map(villeAlUne).filter(Boolean))].sort();
+    villes.forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+  }
+  const ville = sel ? sel.value : '';
+  // boutons de type
+  const compte = {};
+  data.forEach((x) => { const t = typeAlUne(x); compte[t] = (compte[t] || 0) + 1; });
+  const types = Object.keys(compte).sort((p, q) => compte[q] - compte[p]);
+  window._alUneTypes = types;
+  if (chips) {
+    chips.innerHTML = types.map((t, i) => {
+      const actif = (t === alUneType);
+      return '<button onclick="choisirTypeAlUne(' + i + ')" style="border:1px solid ' + (actif ? '#FACC15' : '#999') + ';background:' + (actif ? '#FACC15' : 'transparent') + ';color:' + (actif ? '#1A2332' : 'inherit') + ';border-radius:20px;padding:8px 14px;font-size:13px;font-weight:600;">'
+        + escapeHTML(t) + ' <span style="opacity:.8;">' + compte[t] + '</span></button>';
+    }).join('');
+  }
+  // actuellement à la une
   const actives = data.filter(estALaUneAdmin).sort((x, y) => msALaUneAdmin(x) - msALaUneAdmin(y));
   liste.innerHTML = actives.length ? actives.map(ligne).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce à la une.</div>';
-  if (q.length < 2) { res.innerHTML = ''; return; }
-  const trouvees = data.filter((a) => Object.values(a).some((v) => typeof v === 'string' && v.toLowerCase().includes(q))).slice(0, 30);
-  res.innerHTML = trouvees.length ? trouvees.map(ligne).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce trouvée.</div>';
+  // résultats
+  const q = (document.getElementById('filterAlUne')?.value || '').toLowerCase().trim();
+  if (!alUneType && !ville && q.length < 2) { res.innerHTML = '<div style="font-size:13px;opacity:.7;">Touche un type ci-dessus pour voir les annonces.</div>'; return; }
+  let trouvees = data.filter((x) =>
+    (!alUneType || typeAlUne(x) === alUneType) &&
+    (!ville || villeAlUne(x) === ville) &&
+    (q.length < 2 || Object.values(x).some((v) => typeof v === 'string' && v.toLowerCase().includes(q))));
+  const total = trouvees.length;
+  trouvees = trouvees.slice(0, 50);
+  res.innerHTML = (total ? '<div style="font-size:12px;opacity:.7;margin-bottom:6px;">' + total + ' annonce(s)' + (total > 50 ? ' (50 affichées, affine avec la ville ou la recherche)' : '') + '</div>' + trouvees.map(ligne).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce trouvée.</div>');
 }
 function alUnePage(id) {
   const a = annoncesData.find((x) => x.id === id);
