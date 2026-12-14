@@ -1195,6 +1195,15 @@ function rendreListe(listeComplete) {
     carte.onclick = () => afficherDetail(a);
     carte.addEventListener("mouseenter", () => survolerMarqueur(a.id, true));
     carte.addEventListener("mouseleave", () => survolerMarqueur(a.id, false));
+    if (a.sourceFacebook) {
+      const href = a.lienFacebookIntegre || a.lienFacebook;
+      const video = /\/(videos|reel)\/|\/share\/[vr]\//.test(href + " " + a.lienFacebook);
+      const w = Math.max(280, Math.min(500, window.innerWidth - 40)), h = video ? 500 : 560;
+      const src = `https://www.facebook.com/plugins/${video ? "video" : "post"}.php?href=${encodeURIComponent(href)}&show_text=true&width=${w}&height=${h}`;
+      carte.style.gridColumn = "1 / -1";
+      carte.innerHTML = `<div style="position:relative;width:100%;text-align:center;background:#fff;"><iframe src="${escapeHTML(src)}" width="${w}" height="${h}" loading="lazy" scrolling="no" style="border:0;max-width:100%;pointer-events:none;"></iframe><a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" aria-label="Voir sur Facebook" style="position:absolute;inset:0;"></a></div>`;
+      carte.onclick = null;
+    }
 
     // Filet de sécurité : si la photo ne charge pas (lien expiré, réseau lent...),
     // on la remplace par l'icône du type de bien au lieu de laisser une image cassée.
@@ -1410,6 +1419,7 @@ function ajouterPartageDetail(panneau, a) {
 }
 
 function afficherDetail(a) {
+  if (a?.sourceFacebook) { window.open(a.lienFacebook, "_blank", "noopener"); return; }
   enregistrerVisite("annonce", a.id, a.titre);
   const modal = document.getElementById("detailModal");
   const panneau = document.getElementById("detailPanneau");

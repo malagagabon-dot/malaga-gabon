@@ -351,6 +351,7 @@ export function formatPrixNuit(prix) {
    (nuit pour un hébergement hôtelier, mois sinon) — à utiliser partout où
    une annonce complète est disponible (cartes, détail, mes-annonces). */
 export function formatPrixAnnonce(annonce) {
+  if (annonce?.sourceFacebook) return "Prix sur Facebook";
   return estHebergementHotel(annonce.type) ? formatPrixNuit(annonce.prix) : formatPrix(annonce.prix);
 }
 
