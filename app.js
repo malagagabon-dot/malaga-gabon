@@ -1142,6 +1142,7 @@ function msALaUne(a) {
 }
 function estALaUne(a) { return msALaUne(a) > Date.now(); }
 const famillesPliees = new Set();
+const famillesVues = new Set();
 function majFlechesFamilles() {
   document.querySelectorAll(".titre-famille").forEach(h => {
     const f = h.querySelector(".fleche-fam");
@@ -1168,7 +1169,7 @@ function grouperParFamille(liste) {
   const rang = n => { if (n === "Annonces Facebook") return -1; const i = ORDRE_FAMILLES.indexOf(n); return i < 0 ? 99 : i; };
   return Object.keys(m)
     .sort((x, y) => (rang(x) - rang(y)) || x.localeCompare(y))
-    .map(n => ({ nom: n, items: m[n].sort((p, q) => (Number(estALaUne(q)) - Number(estALaUne(p))) || (timestampAnnonce(q) - timestampAnnonce(p))) }));
+    .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); famillesPliees.add(idFamille(n)); } return { nom: n, items: m[n].sort((p, q) => (Number(estALaUne(q)) - Number(estALaUne(p))) || (timestampAnnonce(q) - timestampAnnonce(p))) }; });
 }
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
