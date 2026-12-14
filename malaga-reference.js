@@ -352,6 +352,8 @@ export function formatPrixNuit(prix) {
    une annonce complète est disponible (cartes, détail, mes-annonces). */
 export function formatPrixAnnonce(annonce) {
   if (annonce?.sourceFacebook) return "Prix sur Facebook";
+  const prixNum = Number(annonce?.prix);
+  if (!prixNum || prixNum <= 0 || isNaN(prixNum)) return "Prix non disponible";
   return estHebergementHotel(annonce.type) ? formatPrixNuit(annonce.prix) : formatPrix(annonce.prix);
 }
 
