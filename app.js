@@ -1132,6 +1132,48 @@ function timestampAnnonce(a) {
   return d?.toMillis ? d.toMillis() : (d?.seconds ? d.seconds * 1000 : (d instanceof Date ? d.getTime() : 0));
 }
 
+const ORDRE_FAMILLES = ["Maison","Villa","Appartement","Studio","Chambre","Hôtel","Motel","Résidence hôtelière","Auberge","Chambre d'hôtel","Chambre de motel","Chambre d'auberge","Bureau","Local commercial","Box"];
+function nomFamille(a) {
+  if (a.sourceFacebook) return "Annonces Facebook";
+  return String(a.type || "").trim() || "Autres";
+}
+function idFamille(nom) {
+  return "famille-" + nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+function grouperParFamille(liste) {
+  const m = {};
+  liste.forEach(a => { const n = nomFamille(a); (m[n] = m[n] || []).push(a); });
+  const rang = n => { if (n === "Annonces Facebook") return -1; const i = ORDRE_FAMILLES.indexOf(n); return i < 0 ? 99 : i; };
+  return Object.keys(m)
+    .sort((x, y) => (rang(x) - rang(y)) || x.localeCompare(y))
+    .map(n => ({ nom: n, items: m[n].sort((p, q) => timestampAnnonce(q) - timestampAnnonce(p)) }));
+}
+function majSousTitres(listeComplete) {
+  const bouton = document.getElementById("count-annonces")?.parentElement;
+  if (!bouton) return;
+  let bar = document.getElementById("mg-sous-titres");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "mg-sous-titres";
+    bar.style.cssText = "grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px;";
+    bouton.appendChild(bar);
+  }
+  bar.innerHTML = "";
+  grouperParFamille(listeComplete).forEach(g => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.textContent = `${g.nom} (${g.items.length})`;
+    chip.style.cssText = "border:0;border-radius:14px;padding:5px 11px;background:rgba(255,255,255,.2);color:#fff;font-size:12px;font-weight:700;cursor:pointer;";
+    chip.onclick = (e) => {
+      e.stopPropagation(); e.preventDefault();
+      document.querySelector(".liste-col")?.classList.remove("mg-repli");
+      if (!afficherToutesAnnonces && !filtresActifs()) { afficherToutesAnnonces = true; rendreTout(); }
+      setTimeout(() => document.getElementById(idFamille(g.nom))?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+    };
+    bar.appendChild(chip);
+  });
+}
+
 function rendreListe(listeComplete) {
   const container = document.getElementById("liste-annonces-grille");
   container.innerHTML = "";
@@ -1144,6 +1186,8 @@ function rendreListe(listeComplete) {
     liste = [plusRecente];
   }
 
+  majSousTitres(listeComplete);
+
   if (liste.length === 0) {
     container.innerHTML = modeFavoris
       ? `<div class="etat-vide"><div class="icone">💔</div><p>Aucun favori pour le moment.<br>Touchez le cœur d'une annonce pour l'ajouter ici.</p></div>`
@@ -1151,7 +1195,16 @@ function rendreListe(listeComplete) {
     return;
   }
 
-  liste.forEach(a => {
+  grouperParFamille(liste).forEach(g => {
+    if (!reduire) {
+      const h = document.createElement("div");
+      h.id = idFamille(g.nom);
+      h.className = "titre-famille";
+      h.style.cssText = "grid-column:1/-1;background:#0A7A45;color:#fff;font-weight:800;padding:8px 12px;border-radius:10px;margin:10px 0 2px;scroll-margin-top:70px;";
+      h.textContent = `${g.nom} (${g.items.length})`;
+      container.appendChild(h);
+    }
+    g.items.forEach(a => {
     const carte = document.createElement("div");
     const paletteType = couleurTypeBien(a.type);
     const paletteTier = palierPrix(a.prix);
@@ -1214,7 +1267,7 @@ function rendreListe(listeComplete) {
 
     container.appendChild(carte);
   });
-
+  });
   // Bouton « Voir toutes / Réduire » (seulement quand aucun filtre n'est actif)
   if (!filtresActifs() && listeComplete.length > 1) {
     const btn = document.createElement("button");
