@@ -1618,6 +1618,53 @@ function loadDashboard() {
 /* ══════════════════════════════════════════════════════════
    ANNONCES (temps réel Firestore)
 ══════════════════════════════════════════════════════════ */
+/* ── Menu ⋮ des annonces : modifier / republier / masquer / supprimer ── */
+function fermerMenuAnnonce() { const m = document.getElementById('menuAnnonce'); if (m) m.remove(); }
+function menuAnnonce(ev, id) {
+  ev.stopPropagation();
+  const a = annoncesData.find(x => x.id === id);
+  if (!a) return;
+  fermerMenuAnnonce();
+  const r = ev.currentTarget.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.id = 'menuAnnonce';
+  m.style.cssText = 'position:fixed;z-index:99999;background:#fff;border:1px solid #ddd;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);min-width:190px;padding:6px;';
+  const items = [
+    ['✏️ Modifier', "modifierAnnonce('" + id + "')", '#222'],
+    ['🔄 Republier', "republierAnnonce('" + id + "')", '#222'],
+    [a.masquee ? '👁️ Démasquer' : '🙈 Masquer', "masquerAnnonce('" + id + "')", '#222'],
+    ['🗑️ Supprimer', "supprimerAnnonce('" + id + "')", '#EF4444']
+  ];
+  m.innerHTML = items.map(it => '<button onclick="fermerMenuAnnonce();' + it[1] + '" style="display:block;width:100%;text-align:left;padding:11px 12px;background:none;border:none;border-radius:8px;font-size:14px;font-weight:600;color:' + it[2] + ';cursor:pointer;">' + it[0] + '</button>').join('');
+  document.body.appendChild(m);
+  const h = m.offsetHeight, w = m.offsetWidth;
+  m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+  m.style.top = (r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+}
+if (!window.__menuAnnonceInit) {
+  window.__menuAnnonceInit = true;
+  document.addEventListener('click', fermerMenuAnnonce);
+  window.addEventListener('scroll', fermerMenuAnnonce, true);
+  window.addEventListener('resize', fermerMenuAnnonce);
+}
+function masquerAnnonce(id) {
+  const a = annoncesData.find(x => x.id === id);
+  if (!a) return;
+  const v = !a.masquee;
+  window.dbAdmin.collection('annonces').doc(id).update({ masquee: v })
+    .then(() => toast(v ? '🙈 Annonce masquée' : '👁️ Annonce de nouveau visible'))
+    .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
+}
+function republierAnnonce(id) {
+  window.dbAdmin.collection('annonces').doc(id).update({
+    dateCreation: firebase.firestore.FieldValue.serverTimestamp(),
+    statut: 'disponible',
+    masquee: false
+  })
+    .then(() => toast('🔄 Annonce republiée'))
+    .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
+}
+
 function trierEtGrouperAnnonces(data) {
   const ORDRE = ['Maison','Appartement','Studio','Villa','Chambre','Bureau','Local commercial','Box','Hôtel','Motel','Auberge'];
   const ms = (a) => { const d = a.dateCreation; if (!d) return 0; if (d.toMillis) return d.toMillis(); if (d.seconds) return d.seconds * 1000; const t = new Date(d).getTime(); return isNaN(t) ? 0 : t; };
@@ -1649,11 +1696,10 @@ function loadAnnonces(liste) {
         <td>${escapeHTML(texte(a, 'commune', 'ville'))}</td>
         <td>${nombre(a, 'prix', 'prixMensuel', 'loyer').toLocaleString()}</td>
         <td>${nombre(a, 'vues').toLocaleString()}</td>
-        <td><span style="background:#D1FAE5;padding:3px 8px;border-radius:6px;font-size:11px;">${escapeHTML(texte(a, 'statut', 'disponibilite'))}</span></td>
-        <td>
+        <td><span style="background:#D1FAE5;padding:3px 8px;border-radius:6px;font-size:11px;">${escapeHTML(texte(a, 'statut', 'disponibilite'))}</span>${a.masquee ? ' <span style="background:#E5E7EB;color:#555;padding:3px 8px;border-radius:6px;font-size:11px;">🙈 Masquée</span>' : ''}</td>
+        <td style="white-space:nowrap;">
           <button onclick="voirAnnonce('${a.id}')" style="padding:4px 8px;background:#3A75C4;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">Voir</button>
-          <button onclick="modifierAnnonce('${a.id}')" style="padding:4px 8px;background:#F59E0B;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✏️ Modifier</button>
-          <button onclick="supprimerAnnonce('${a.id}')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">Supprimer</button>
+          <button onclick="menuAnnonce(event,'${a.id}')" aria-label="Actions" style="padding:3px 10px;background:#fff;color:#333;border:1px solid #ccc;border-radius:5px;cursor:pointer;font-size:17px;font-weight:900;line-height:1.1;">⋮</button>
         </td>
       </tr>
     `;
