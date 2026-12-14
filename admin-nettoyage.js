@@ -28,7 +28,9 @@ async function charger(zone) {
         const b = el("button", "Supprimer la sélection", BTN + "background:#c0392b;color:#fff");
         b.onclick = async () => {
           const ids = coches.filter(c => c.checked).map(c => c.value);
-          if (!ids.length || !confirm("Supprimer définitivement " + ids.length + " annonce(s) ?")) return;
+          if (!ids.length) return;
+          if (!confirm("Voulez-vous supprimer cette ou ces annonces ? (" + ids.length + ")")) return;
+          if (!confirm("Confirmer la suppression ? Elle est définitive.")) return;
           b.disabled = true;
           try { for (let i = 0; i < ids.length; i++) { b.textContent = (i + 1) + "/" + ids.length; await deleteDoc(doc(db, "annonces", ids[i])); } }
           catch (e) { alert("Erreur : " + e.message); }
