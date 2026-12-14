@@ -2046,6 +2046,29 @@ function renderPhotosModif() {
     : '<p class="photos-empty">Aucune photo pour l\'instant. Clique sur « Ajouter une photo » ci-dessous.</p>';
 }
 
+async function importerPhotoModif(input) {
+  const fichier = input.files && input.files[0];
+  if (!fichier) return;
+  const btn = document.getElementById('btnImportPhotoModif');
+  const texteInitial = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Envoi…'; }
+  try {
+    const optimisee = await compresserImage(fichier);
+    const url = await uploaderVersCloudinary(optimisee);
+    const vide = modPhotosActuelles.findIndex((u) => !u || !String(u).trim());
+    if (vide >= 0) modPhotosActuelles[vide] = url; else modPhotosActuelles.push(url);
+    renderPhotosModif();
+    toast('✅ Photo importée : pense à appuyer sur Enregistrer');
+  } catch (err) {
+    console.error(err);
+    toast('❌ Envoi impossible : ' + (err.message || err));
+  } finally {
+    input.value = '';
+    if (btn) { btn.disabled = false; btn.textContent = texteInitial; }
+  }
+}
+window.importerPhotoModif = importerPhotoModif;
+
 function ajouterPhotoModif() {
   modPhotosActuelles.push('');
   renderPhotosModif();
