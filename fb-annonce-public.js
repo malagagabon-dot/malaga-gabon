@@ -5,7 +5,9 @@ const RESOLVE = "https://green-bread-a77fgsc-fb-resolve.gabonsportconnectgsc.wor
 
 async function copierImage(source) {
   const fd = new FormData();
-  fd.append("file", source); fd.append("upload_preset", "malaga_photos");
+  const blob = await (await fetch(RESOLVE + "/?img=" + encodeURIComponent(source))).blob();
+  if (!blob.type.startsWith("image/")) throw new Error("image inaccessible");
+  fd.append("file", blob, "photo.jpg"); fd.append("upload_preset", "malaga_photos");
   const r = await fetch("https://api.cloudinary.com/v1_1/enpphgwu/image/upload", { method: "POST", body: fd });
   const j = await r.json();
   if (!j.secure_url) throw new Error(j.error?.message || "image refusée");
@@ -21,7 +23,7 @@ async function publier() {
   try {
     let d = { url: u.href };
     if (u.pathname.startsWith("/share/")) {
-      d = await (await fetch(RESOLVE + "/?u=" + encodeURIComponent(u.href))).json();
+      d = await (await fetch(RESOLVE + "/?u=" + encodeURIComponent(u.href) + "&t=" + Date.now())).json();
       if (!d.url && !d.image) throw new Error("Publication inaccessible (est-elle publique ?)");
     }
     let photos = [], note = "";
