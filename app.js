@@ -711,6 +711,9 @@ function iconMarqueur(annonce, zoomActuel, force) {
   const couleur = disponible ? couleurTypeBien(annonce.type) : "var(--gris-clair)";
   const classe = disponible ? "marker-prix" : "marker-prix occupe";
   const abrege = escapeHTML(abregeType(annonce.type));
+  const etoileUne = estALaUne(annonce)
+    ? `<span style="position:absolute;top:-9px;right:-9px;font-size:15px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));pointer-events:none;">⭐</span>`
+    : "";
 
   const zoom = typeof zoomActuel === "number" ? zoomActuel : (map ? map.getZoom() : 0);
 
@@ -737,7 +740,7 @@ function iconMarqueur(annonce, zoomActuel, force) {
 
   return L.divIcon({
     className: "",
-    html: `<div class="${classe}" style="background:${couleur};position:relative;">${abrege}${etiquette}</div>`,
+    html: `<div class="${classe}" style="background:${couleur};position:relative;${etoileUne ? "box-shadow:0 0 0 2px #FACC15;" : ""}">${abrege}${etoileUne}${etiquette}</div>`,
     iconSize: null
   });
 }
@@ -1341,6 +1344,7 @@ function rendreMarqueurs(liste) {
     if (typeof a.lat !== "number" || typeof a.lng !== "number") return;
     const marker = L.marker([a.lat, a.lng], { icon: iconMarqueur(a, map.getZoom()) }).addTo(map);
     marker._annonce = a;
+    if (estALaUne(a)) marker.setZIndexOffset(500);
     marker.bindPopup(`
       <div class="popup-annonce">
         <h4>${escapeHTML(a.titre)}</h4>
