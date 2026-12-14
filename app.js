@@ -1152,6 +1152,12 @@ function nbLikesAnnonce(a) {
 }
 const famillesPliees = new Set();
 const famillesVues = new Set();
+function photoDefautType(a) {
+  try {
+    const u = window.MALAGA_PHOTOS_DEFAUT && window.MALAGA_PHOTOS_DEFAUT.obtenir(a && a.type);
+    return (typeof u === "string" && u) ? u : "";
+  } catch (e) { return ""; }
+}
 const famillesAutresOuvertes = new Set();
 (function () {
   const st = document.createElement("style");
@@ -1296,7 +1302,8 @@ function rendreListe(listeComplete) {
       if (!famillesAutresOuvertes.has(g.nom)) carte.classList.add("carte-autre-cachee");
     }
     carte.style.setProperty("--couleur-type", paletteType);
-    const photo = a.photos && a.photos[0];
+    const photoReelle = a.photos && a.photos[0];
+    const photo = photoReelle || photoDefautType(a);
     const badgeVendeur = getBadgeVendeur(a);
     const etoiles = libelleEtoiles(a);
     const distanceTexte = dansLeRayon && a._proximite.distance !== null
@@ -1309,7 +1316,7 @@ function rendreListe(listeComplete) {
         <span class="badge badge-disponible" style="position:absolute;top:8px;right:8px;">🟢 Disponible</span>
         ${estALaUne(a) ? `<span class="badge-alune" style="position:absolute;top:36px;right:8px;background:#FACC15;color:#1A2332;font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;box-shadow:0 1px 4px rgba(0,0,0,.4);">⭐ À la une</span>` : ""}
         <span class="badge ${badgeVendeur.classe}" style="position:absolute;bottom:8px;left:8px;">${badgeVendeur.texte}</span>
-        ${(photo && photosPartageesConnues.has(photo)) ? `<span style="position:absolute;bottom:${etoiles ? 38 : 8}px;right:8px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-style:italic;padding:3px 8px;border-radius:12px;">Image illustrative</span>` : ""}
+        ${(photo && (!photoReelle || photosPartageesConnues.has(photo))) ? `<span style="position:absolute;bottom:${etoiles ? 38 : 8}px;right:8px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-style:italic;padding:3px 8px;border-radius:12px;">Image illustrative</span>` : ""}
         ${etoiles ? `<span class="badge-etoiles" title="Classement ${etoiles.texte} étoile${etoiles.nombre > 1 ? "s" : ""}" style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.75);color:#FFD700;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.3px;white-space:nowrap;">${etoiles.etoiles} ${etoiles.texte}</span>` : ""}
         ${distanceTexte ? `<span class="badge-distance">📍 ${distanceTexte}</span>` : ""}
       </div>
