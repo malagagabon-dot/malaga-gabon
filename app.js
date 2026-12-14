@@ -1196,7 +1196,12 @@ function rendreListe(listeComplete) {
     carte.onclick = () => afficherDetail(a);
     carte.addEventListener("mouseenter", () => survolerMarqueur(a.id, true));
     carte.addEventListener("mouseleave", () => survolerMarqueur(a.id, false));
-    if (a.sourceFacebook) {
+    if (a.sourceFacebook && photo) {
+      carte.style.gridColumn = "1 / -1";
+      carte.innerHTML = `<a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-decoration:none;color:inherit;"><img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" style="display:block;width:100%;height:auto;"><div style="padding:12px;font-weight:700;">${escapeHTML(a.titre)}<div style="color:#1877f2;margin-top:4px;">📘 Voir sur Facebook ↗</div></div></a>`;
+      carte.onclick = null;
+    }
+    if (a.sourceFacebook && !photo) {
       const href = a.lienFacebookIntegre || a.lienFacebook;
       const video = /\/(videos|reel)\/|\/share\/[vr]\//.test(href + " " + a.lienFacebook);
       const w = Math.max(280, Math.min(500, window.innerWidth - 40)), h = video ? 500 : 560;
