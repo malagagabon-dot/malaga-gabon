@@ -395,6 +395,15 @@ function demarrerEcouteAnnonces() {
 
   window.dbAdmin.collection('annonces').onSnapshot((snap) => {
     annoncesData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    try {
+      const idModif = new URLSearchParams(location.search).get('modifier');
+      if (idModif && !window._modifierOuvert && annoncesData.some(x => x.id === idModif)) {
+        window._modifierOuvert = true;
+        history.replaceState(null, '', location.pathname);
+        showPage('annonces');
+        setTimeout(() => modifierAnnonce(idModif), 300);
+      }
+    } catch (e) { console.warn('Ouverture directe impossible :', e); }
     document.getElementById('badgeAnnonces').textContent = annoncesData.length;
     if (pageActuelle === 'dashboard') loadDashboard();
     if (pageActuelle === 'annonces') { filtrerAnnonces(); rendreImportsEnAttente(); chargerPhotosDefaut(); verifierAnciensImportsOSM(); rendreListePhotoParProprietaire(); }

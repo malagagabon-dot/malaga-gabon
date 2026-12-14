@@ -8,7 +8,7 @@ function estAdmin() {
 function ajouterBouton() {
   const p = document.getElementById("detailPanneau");
   const a = window.__annonceOuverte;
-  if (!p || !a || !a.id || !estAdmin() || p.querySelector("#adminSupprAnnonce")) return;
+  if (!p || !a || !a.id || !estAdmin() || p.querySelector("#adminSupprAnnonce") || p.querySelector("#adminModifAnnonce")) return;
   const zone = p.lastElementChild || p;
   const b = document.createElement("button");
   b.id = "adminSupprAnnonce";
@@ -28,6 +28,13 @@ function ajouterBouton() {
       alert("Suppression refusée : " + (e.code || e.message));
     }
   };
+  const m = document.createElement("button");
+  m.id = "adminModifAnnonce";
+  m.type = "button";
+  m.textContent = "✏️ Modifier cette annonce";
+  m.style.cssText = "display:block;width:100%;margin-top:16px;padding:12px;background:#0A7A45;color:#fff;border:none;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;";
+  m.onclick = () => { window.open("admin.html?modifier=" + encodeURIComponent(a.id), "_blank"); };
+  zone.appendChild(m);
   zone.appendChild(b);
 }
 const panneau = document.getElementById("detailPanneau");
