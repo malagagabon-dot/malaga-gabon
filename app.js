@@ -1132,6 +1132,15 @@ function timestampAnnonce(a) {
   return d?.toMillis ? d.toMillis() : (d?.seconds ? d.seconds * 1000 : (d instanceof Date ? d.getTime() : 0));
 }
 
+function msALaUne(a) {
+  const t = a && a.miseEnAvantJusqua;
+  if (!t) return 0;
+  if (typeof t.toMillis === "function") return t.toMillis();
+  if (typeof t.seconds === "number") return t.seconds * 1000;
+  const n = typeof t === "number" ? t : new Date(t).getTime();
+  return isNaN(n) ? 0 : n;
+}
+function estALaUne(a) { return msALaUne(a) > Date.now(); }
 const famillesPliees = new Set();
 function majFlechesFamilles() {
   document.querySelectorAll(".titre-famille").forEach(h => {
@@ -1159,7 +1168,7 @@ function grouperParFamille(liste) {
   const rang = n => { if (n === "Annonces Facebook") return -1; const i = ORDRE_FAMILLES.indexOf(n); return i < 0 ? 99 : i; };
   return Object.keys(m)
     .sort((x, y) => (rang(x) - rang(y)) || x.localeCompare(y))
-    .map(n => ({ nom: n, items: m[n].sort((p, q) => timestampAnnonce(q) - timestampAnnonce(p)) }));
+    .map(n => ({ nom: n, items: m[n].sort((p, q) => (Number(estALaUne(q)) - Number(estALaUne(p))) || (timestampAnnonce(q) - timestampAnnonce(p))) }));
 }
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
@@ -1245,6 +1254,7 @@ function rendreListe(listeComplete) {
     carte.id = `carte-${a.id}`;
     carte.dataset.famille = idFamille(g.nom);
     if (famillesPliees.has(idFamille(g.nom))) carte.style.display = "none";
+    if (estALaUne(a)) carte.style.boxShadow = "0 0 0 2px #FACC15";
     carte.style.setProperty("--couleur-type", paletteType);
     const photo = a.photos && a.photos[0];
     const badgeVendeur = getBadgeVendeur(a);
@@ -1257,6 +1267,7 @@ function rendreListe(listeComplete) {
         ${photo ? `<img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" loading="lazy">` : getIconeType(a.type)}
         <button class="btn-favori ${estFavori(a.id) ? "actif" : ""}" data-id="${a.id}" aria-label="Ajouter aux favoris">${estFavori(a.id) ? "❤️" : "🤍"}</button>
         <span class="badge badge-disponible" style="position:absolute;top:8px;right:8px;">🟢 Disponible</span>
+        ${estALaUne(a) ? `<span class="badge-alune" style="position:absolute;top:36px;right:8px;background:#FACC15;color:#1A2332;font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;box-shadow:0 1px 4px rgba(0,0,0,.4);">⭐ À la une</span>` : ""}
         <span class="badge ${badgeVendeur.classe}" style="position:absolute;bottom:8px;left:8px;">${badgeVendeur.texte}</span>
         ${(photo && photosPartageesConnues.has(photo)) ? `<span style="position:absolute;bottom:${etoiles ? 38 : 8}px;right:8px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-style:italic;padding:3px 8px;border-radius:12px;">Image illustrative</span>` : ""}
         ${etoiles ? `<span class="badge-etoiles" title="Classement ${etoiles.texte} étoile${etoiles.nombre > 1 ? "s" : ""}" style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.75);color:#FFD700;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.3px;white-space:nowrap;">${etoiles.etoiles} ${etoiles.texte}</span>` : ""}
