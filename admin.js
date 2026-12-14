@@ -1177,6 +1177,48 @@ function demarrerEcouteLikes() {
 /* ══════════════════════════════════════════════════════════
    CLASSEMENT DES LIKES
 ══════════════════════════════════════════════════════════ */
+function rendreAlUne() {
+  const liste = document.getElementById('alUneListe');
+  const res = document.getElementById('alUneResultats');
+  if (!liste || !res) return;
+  const q = (document.getElementById('filterAlUne')?.value || '').toLowerCase().trim();
+  const data = (typeof annoncesData !== 'undefined' && annoncesData) ? annoncesData : [];
+  const nomA = (a) => String(a.titre || a.title || a.nom || a.id);
+  const ligne = (a) => {
+    const on = estALaUneAdmin(a);
+    const fin = on ? ' · jusqu\'au ' + new Date(msALaUneAdmin(a)).toLocaleDateString('fr-FR') : '';
+    const lbl = on ? 'Retirer' : '⭐ Mettre à la une';
+    const col = on ? '#B91C1C' : '#B45309';
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;margin-bottom:6px;border:1px solid #ccc;border-radius:8px;">'
+      + '<div style="min-width:0;"><div style="font-weight:600;font-size:13px;">' + (on ? '⭐ ' : '') + escapeHTML(nomA(a).substring(0, 40)) + '</div>'
+      + '<div style="font-size:11px;opacity:.75;">' + escapeHTML(String(a.id)) + escapeHTML(fin) + '</div></div>'
+      + '<button onclick="alUnePage(\'' + a.id + '\')" style="background:' + col + ';color:#fff;border:0;border-radius:6px;padding:6px 10px;font-size:12px;white-space:nowrap;">' + lbl + '</button></div>';
+  };
+  const actives = data.filter(estALaUneAdmin).sort((x, y) => msALaUneAdmin(x) - msALaUneAdmin(y));
+  liste.innerHTML = actives.length ? actives.map(ligne).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce à la une.</div>';
+  if (q.length < 2) { res.innerHTML = ''; return; }
+  const trouvees = data.filter((a) => Object.values(a).some((v) => typeof v === 'string' && v.toLowerCase().includes(q))).slice(0, 30);
+  res.innerHTML = trouvees.length ? trouvees.map(ligne).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce trouvée.</div>';
+}
+function alUnePage(id) {
+  const a = annoncesData.find((x) => x.id === id);
+  if (!a) return;
+  const ref = window.dbAdmin.collection('annonces').doc(id);
+  if (estALaUneAdmin(a)) {
+    ref.update({ miseEnAvantJusqua: firebase.firestore.FieldValue.delete() })
+      .then(() => { delete a.miseEnAvantJusqua; toast('⭐ Retirée de la une'); rendreAlUne(); })
+      .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
+    return;
+  }
+  const saisie = prompt('Mettre à la une pendant combien de jours ?', '7');
+  if (saisie === null) return;
+  const n = parseInt(saisie, 10);
+  if (!n || n < 1 || n > 365) { toast('❌ Nombre de jours invalide (1 à 365)'); return; }
+  const ts = firebase.firestore.Timestamp.fromDate(new Date(Date.now() + n * 86400000));
+  ref.update({ miseEnAvantJusqua: ts })
+    .then(() => { a.miseEnAvantJusqua = ts; toast('⭐ À la une pendant ' + n + ' jour(s)'); rendreAlUne(); })
+    .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
+}
 function changerPeriodeClassement() {
   periodeClassement = document.getElementById('filterPeriodeClassement')?.value || 'tout';
   rendreClassement();
@@ -1373,6 +1415,7 @@ function showPage(pageId) {
     'stats': 'Statistiques',
     'publier': 'Publier une annonce',
     'classement': '🔥 Classement des likes',
+    'alune': '⭐ À la une',
     'notifications': '🔔 Notifications',
     'parametres': '⚙️ Paramètres du site'
   };
@@ -1399,6 +1442,7 @@ function showPage(pageId) {
   else if (pageId === 'connexions') loadConnexions();
   else if (pageId === 'stats') demarrerEcouteVisites();
   else if (pageId === 'publier') { initPubMiniMap(); adapterPubFormulaireAuType(); }
+  else if (pageId === 'alune') { rendreAlUne(); }
   else if (pageId === 'classement') { demarrerEcouteLikes(); rendreClassement(); }
   else if (pageId === 'notifications') { demarrerEcouteNotifsPrefs(); demarrerEcouteNotificationsGlobales(); }
   else if (pageId === 'parametres') chargerParametresSite();

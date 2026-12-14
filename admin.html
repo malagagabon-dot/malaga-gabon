@@ -179,6 +179,9 @@
       <span class="nav-icon">🕒</span> Connexions
       <span class="nav-badge" id="badgeConnexions">0</span>
     </a>
+    <a class="nav-item" onclick="showPage('alune')" data-page="alune">
+      <span class="nav-icon">⭐</span> À la une
+    </a>
     <a class="nav-item" onclick="showPage('classement')" data-page="classement">
       <span class="nav-icon">🔥</span> Classement
       <span class="nav-badge" id="badgeClassement">0</span>
@@ -1198,6 +1201,17 @@
     </div>
   </div>
 
+  <!-- ═══ PAGE : A LA UNE ═══ -->
+  <div class="page" id="page-alune">
+    <h1>⭐ Annonces à la une</h1>
+    <p style="font-size:13px;opacity:.8;">Les annonces à la une passent en tête de leur groupe sur l'accueil, avec un badge doré. Elles retombent seules à la date de fin.</p>
+    <h3 style="margin:16px 0 8px;">Actuellement à la une</h3>
+    <div id="alUneListe"></div>
+    <h3 style="margin:20px 0 8px;">Ajouter une annonce</h3>
+    <input type="text" class="filter-input" id="filterAlUne" placeholder="🔍 Titre, code MLG-AN-… ou propriétaire (2 lettres min.)" oninput="rendreAlUne()" style="width:100%;margin-bottom:10px;" />
+    <div id="alUneResultats"></div>
+  </div>
+
   <!-- ═══ PAGE : CLASSEMENT (likes) ═══ -->
   <div class="page" id="page-classement">
     <div class="page-header">
@@ -1854,8 +1868,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check-compat.js"></script>
 <script src="firebase-config-compat.js"></script>
-<script src="admin.js?v=1797241020"></script>
-<script src="reservations-admin.js?v=1797241020"></script>
+<script src="admin.js?v=1797242099"></script>
+<script src="reservations-admin.js?v=1797242099"></script>
 <script src="guide.js?v=1792402174" defer></script>
 <script src="admin-sync.js?v=2" defer></script>
 <script type="module">
@@ -1872,8 +1886,8 @@ initZoomImport({ db, auth, doc, getDoc, setDoc, serverTimestamp, ref: { TYPES_BI
 <script src="admin-fiche.js?v=1"></script>
 <script src="pub-stabilite.js?v=1"></script>
 <script src="admin-engagement.js?v=1797099806"></script>
-<script src="securite-admin.js?v=1797241020"></script>
-<script src="fb-annonce-admin.js?v=1797241020"></script>
+<script src="securite-admin.js?v=1797242099"></script>
+<script src="fb-annonce-admin.js?v=1797242099"></script>
 <script type="module" src="admin-nettoyage.js?v=1797233750"></script>
 <script type="module" src="fb-annonce-public.js?v=1797236410"></script>
 </body>
