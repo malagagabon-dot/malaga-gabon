@@ -1404,8 +1404,8 @@ function demarrerEcouteVisites() {
   ecouteVisitesDemarree = true;
   if (!window.dbAdmin) return;
 
-  window.dbAdmin.collection('visites').orderBy('dateCreation', 'desc').limit(300).onSnapshot((snap) => {
-    visitesData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  window.dbAdmin.collection('visites').orderBy('dateCreation', 'desc').limit(1500).onSnapshot((snap) => {
+    visitesData = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(v => v.type !== 'engagement');
     rendreStatsVisites();
   }, (err) => {
     console.error('Erreur de synchronisation des visites :', err);
@@ -1508,7 +1508,7 @@ function showPage(pageId) {
     'signalements': 'Signalements',
     'reservations': 'Demandes de visite',
     'messages': 'Messages',
-    'connexions': '🕒 Connexions',
+    'connexions': '🕒 Connexions', engagement: 'Engagement',
     'stats': 'Statistiques',
     'publier': 'Publier une annonce',
     'classement': '🔥 Classement des likes',
@@ -1537,6 +1537,7 @@ function showPage(pageId) {
   else if (pageId === 'reservations' && window.chargerReservations) window.chargerReservations();
   else if (pageId === 'messages') loadMessages();
   else if (pageId === 'connexions') loadConnexions();
+  else if (pageId === 'engagement' && window.loadEngagement) window.loadEngagement();
   else if (pageId === 'stats') demarrerEcouteVisites();
   else if (pageId === 'publier') { initPubMiniMap(); adapterPubFormulaireAuType(); }
   else if (pageId === 'alune') { rendreAlUne(); }
@@ -4738,7 +4739,7 @@ async function loadConnexions(){
   body.innerHTML='<tr><td colspan="6">Chargement…</td></tr>';
   try{
     var res=await Promise.all([
-      window.dbAdmin.collection('visites').orderBy('dateCreation','desc').limit(3000).get(),
+      window.dbAdmin.collection('visites').orderBy('dateCreation','desc').limit(6000).get(),
       window.dbAdmin.collection('users').get()
     ]);
     var noms={};

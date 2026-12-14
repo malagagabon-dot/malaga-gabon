@@ -1,10 +1,9 @@
 /* MALAGA — engagement.js
    Mesure l'engagement : temps actif, défilement, boutons utilisés, étapes des
-   formulaires, erreurs vues et porte d'entrée (source de trafic).
-   Écrit dans "visites" (type "engagement") avec les mêmes champs que tracking.js ;
-   le détail est dans "titre" (JSON). Aucune saisie du visiteur n'est enregistrée. */
+   formulaires, erreurs vues et porte d'entrée (source). Écrit dans "visites"
+   (type "engagement") avec les mêmes champs que tracking.js ; le détail est
+   dans "titre" (JSON). Aucune saisie du visiteur n'est enregistrée. */
 import { db, auth, addDoc, collection, serverTimestamp } from "./firebase-config.js";
-import * as CFG from "./firebase-config.js";
 (function () {
   var page = (location.pathname.split("/").pop() || "index").replace(/\.html$/i, "") || "index";
   if (page === "admin" || window.__malagaEng) return;
@@ -31,7 +30,6 @@ import * as CFG from "./firebase-config.js";
   }
   sid(); vid();
 
-  /* Porte d'entrée : lue une seule fois, à la première page de la session */
   function source() {
     try {
       var k = sessionStorage.getItem("malaga_src");
@@ -58,28 +56,6 @@ import * as CFG from "./firebase-config.js";
     } catch (e) { return {}; }
   }
   source();
-
-  /* Blocage : appareil ou compte bloqué par l'admin (onglet Sécurité) */
-  function verrou() {
-    try {
-      if (document.getElementById("malagaVerrou")) return;
-      var d = document.createElement("div"); d.id = "malagaVerrou";
-      d.style.cssText = "position:fixed;inset:0;z-index:2147483600;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:system-ui,sans-serif";
-      d.innerHTML = '<div style="font-size:54px">🚫</div><h2 style="margin:12px 0 6px">Accès suspendu</h2><p style="max-width:320px;opacity:.8">Votre accès à MALAGA a été suspendu pour des raisons de sécurité. Contactez l\'administrateur si vous pensez à une erreur.</p>';
-      document.body.appendChild(d);
-    } catch (e) {}
-  }
-  (async function () {
-    try {
-      if (!CFG.getDoc || !CFG.doc) return;
-      var v0 = vid();
-      if (v0) { var s0 = await CFG.getDoc(CFG.doc(db, "appareilsBloques", v0)); if (s0.exists()) { verrou(); return; } }
-      if (CFG.onAuthStateChanged) CFG.onAuthStateChanged(auth, async function (u) {
-        if (!u) return;
-        try { var s1 = await CFG.getDoc(CFG.doc(db, "comptesBloques", u.uid)); if (s1.exists()) verrou(); } catch (e) {}
-      });
-    } catch (e) {}
-  })();
 
   var sec = 0, lastSent = 0, lastAct = Date.now(), scrollMax = 0, actions = {}, etapes = [], dirty = false, mort = false;
 

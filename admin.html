@@ -650,7 +650,7 @@
       </div>
     </div>
     <!-- Champ caché partagé, utilisé par le bouton "📷 Photo" de chaque ligne
-         (voir ouvrirImportPhotoCompte / onFichierImportPhotoCompte dans admin.js) -->
+         (voir ouvrirImportPhotoCompte / onFichierImportPhotoCompte dans admin.js?v=1797266413) -->
     <input type="file" id="fileImportPhotoCompte" accept="image/*" style="display:none;" onchange="onFichierImportPhotoCompte(this)">
   </div>
 
@@ -1841,16 +1841,16 @@
 
 <!-- Firebase -->
 <!-- Pont ES module → global : expose les listes de référence de malaga-reference.js
-     à admin.js (script classique) via window.MALAGA_REF. Les scripts "module" sont
+     à admin.js?v=1797266413 (script classique) via window.MALAGA_REF. Les scripts "module" sont
      différés automatiquement par le navigateur et s'exécutent avant DOMContentLoaded,
-     donc window.MALAGA_REF est garanti disponible quand admin.js l'utilise. -->
+     donc window.MALAGA_REF est garanti disponible quand admin.js?v=1797266413 l'utilise. -->
 <script type="module">
   // Branche le moteur de traduction FR/EN partagé : nav.js applique
   // automatiquement la langue mémorisée à tout élément [data-i18n] dès son
   // chargement, puis à chaque bascule (déclenchée depuis Paramètres ou le
   // menu ☰ du site public — la topbar admin n'a plus de bouton dédié depuis
   // que l'icône 🌐 y a été remplacée par la cloche d'alertes 🔔, gérée
-  // directement dans admin.js). Les autres init (drawer, favoris, centre
+  // directement dans admin.js?v=1797266413). Les autres init (drawer, favoris, centre
   // d'alertes utilisateur...) que nav.js tente au passage sont sans effet ici
   // (aucun élément correspondant dans admin.html) et n'empêchent jamais ce
   // chargement de fonctionner.
@@ -1872,7 +1872,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check-compat.js"></script>
 <script src="firebase-config-compat.js"></script>
-<script src="admin.js?v=1797248012"></script>
+<script src="admin.js?v=1797266413"></script>
 <script src="reservations-admin.js?v=1797248012"></script>
 <script src="guide.js?v=1792402174" defer></script>
 <script src="admin-sync.js?v=2" defer></script>
@@ -1889,7 +1889,7 @@ initZoomImport({ db, auth, doc, getDoc, setDoc, serverTimestamp, ref: { TYPES_BI
 <script src="admin-badges.js?v=1"></script>
 <script src="admin-fiche.js?v=1"></script>
 <script src="pub-stabilite.js?v=1"></script>
-<script src="admin-engagement.js?v=1797099806"></script>
+<script src="admin-engagement.js?v=1797266413"></script>
 <script src="securite-admin.js?v=1797248012"></script>
 <script src="fb-annonce-admin.js?v=1797248012"></script>
 <script type="module" src="admin-nettoyage.js?v=1797233750"></script>

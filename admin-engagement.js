@@ -1,4 +1,4 @@
-/* MALAGA — admin-engagement.js : onglet admin « Engagement » (porte d'entrée incluse) */
+/* MALAGA — admin-engagement.js : onglet admin « Engagement » */
 (function () {
   'use strict';
   var CACHE = null, JOURS = 7;
@@ -7,7 +7,6 @@
   function norm(c) { c = String(c || '').toLowerCase().replace(/\.html$/, '').replace(/^\/+/, ''); return (!c || c === 'accueil') ? 'index' : c; }
   function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
   var CARD = 'border:1px solid rgba(127,127,127,.3);border-radius:12px;padding:12px 14px;background:rgba(127,127,127,.07);';
-  var TR = '<tr style="border-top:1px solid rgba(127,127,127,.25)">';
 
   window.engDureeHtml = function (e) {
     if (!e || !e.sec) return '';
@@ -19,19 +18,13 @@
     var p = pct(val, tot);
     return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>' + esc(lib) + '</span><span><b>' + val + '</b> · ' + p + ' %' + (extra || '') + '</span></div><div style="height:8px;border-radius:4px;background:rgba(127,127,127,.2)"><div style="height:8px;border-radius:4px;width:' + p + '%;background:' + (col || '#0A7A45') + '"></div></div></div>';
   }
-  function getDb() {
-    if (window.dbAdmin) return window.dbAdmin;
-    try { if (window.firebase && firebase.firestore) return firebase.firestore(); } catch (e) {}
-    return null;
-  }
 
   function charger() {
     var box = document.getElementById('engBody'); if (!box) return;
-    var dbx = getDb();
-    if (!dbx) { box.textContent = 'Base non prête, rouvrez l\'onglet.'; return; }
+    if (!window.dbAdmin) { box.textContent = 'Base non prête, rouvrez l\'onglet.'; return; }
     box.textContent = 'Chargement…';
     var since = new Date(Date.now() - 30 * 864e5);
-    dbx.collection('visites').where('dateCreation', '>=', since).orderBy('dateCreation', 'desc').limit(5000).get().then(function (snap) {
+    window.dbAdmin.collection('visites').where('dateCreation', '>=', since).orderBy('dateCreation', 'desc').limit(5000).get().then(function (snap) {
       var docs = [];
       snap.forEach(function (d) {
         var v = d.data();
@@ -128,7 +121,6 @@
     var D = {};
     list.forEach(function (s) { var t = (s.app || '').split(' · ')[0] || 'Inconnu'; var d = D[t] || (D[t] = { n: 0, sec: 0, ns: 0 }); d.n++; if (s.sec > 0) { d.sec += s.sec; d.ns++; } });
 
-    /* Porte d'entrée et page d'arrivée */
     var SRC = {}, ENT = {};
     list.forEach(function (s) {
       var n = s.src || 'Non mesuré'; var x = SRC[n] || (SRC[n] = { n: 0, reb: 0, sec: 0, ns: 0, mem: 0 });
@@ -151,9 +143,6 @@
     var ex = lignesPages.slice().sort(function (a, b) { return P[b].sorties - P[a].sorties; })[0];
     if (ex && P[ex].sorties > 0) tips.push('Page où l\'on quitte le plus : <b>' + esc(ex) + '</b> (' + P[ex].sorties + ' sorties). C\'est là qu\'il faut une action claire pour retenir le visiteur.');
 
-    var lignesSrc = srcTri.map(function (n) { var x = SRC[n]; return TR + '<td style="padding:6px 4px"><b>' + esc(n) + '</b></td><td>' + x.n + '</td><td>' + pct(x.n, total) + ' %</td><td>' + (x.ns ? fmt(x.sec / x.ns) : '—') + '</td><td>' + pct(x.reb, x.n) + ' %</td><td>' + pct(x.mem, x.n) + ' %</td></tr>'; }).join('');
-    var lignesEnt = Object.keys(ENT).sort(function (a, b) { return ENT[b].n - ENT[a].n; }).slice(0, 8).map(function (p) { var x = ENT[p]; return TR + '<td style="padding:6px 4px"><b>' + esc(p) + '</b></td><td>' + x.n + '</td><td>' + pct(x.reb, x.n) + ' %</td></tr>'; }).join('');
-
     var h = '';
     if (!hasEng) h += '<div style="' + CARD + 'margin-bottom:12px">ℹ️ Les durées, actions et sources commencent à être mesurées après la mise en ligne d\'<code>engagement.js</code>. Les pages vues, le rebond et les sorties ci-dessous sont déjà calculés.</div>';
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">' +
@@ -163,10 +152,14 @@
       carte('Pages / session', pagesMoy.toFixed(1), '') +
       carte('Visiteurs de retour', (JOURS > 1 && nv) ? pct(rev, nv) + ' %' : '—', nv ? rev + ' sur ' + nv + ' appareils' : 'en attente de mesures') + '</div>';
     if (tips.length) h += '<div style="' + CARD + 'margin-bottom:14px"><b>💡 Constats et pistes pour retenir les visiteurs</b><ul style="margin:8px 0 0 18px;padding:0;font-size:13px;line-height:1.5">' + tips.map(function (t) { return '<li style="margin:4px 0">' + t + '</li>'; }).join('') + '</ul></div>';
+
+    var lignesSrc = srcTri.map(function (n) { var x = SRC[n]; return '<tr style="border-top:1px solid rgba(127,127,127,.25)"><td style="padding:6px 4px"><b>' + esc(n) + '</b></td><td>' + x.n + '</td><td>' + pct(x.n, total) + ' %</td><td>' + (x.ns ? fmt(x.sec / x.ns) : '—') + '</td><td>' + pct(x.reb, x.n) + ' %</td><td>' + pct(x.mem, x.n) + ' %</td></tr>'; }).join('');
+    var lignesEnt = Object.keys(ENT).sort(function (a, b) { return ENT[b].n - ENT[a].n; }).slice(0, 8).map(function (p) { var x = ENT[p]; return '<tr style="border-top:1px solid rgba(127,127,127,.25)"><td style="padding:6px 4px"><b>' + esc(p) + '</b></td><td>' + x.n + '</td><td>' + pct(x.reb, x.n) + ' %</td></tr>'; }).join('');
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:14px"><div style="' + CARD + '"><b>🚪 Porte d\'entrée : d\'où viennent les visiteurs</b><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr style="text-align:left;opacity:.7"><th>Source</th><th>Sessions</th><th>Part</th><th>Durée moy.</th><th>Rebond</th><th>Membres</th></tr>' + lignesSrc + '</table></div><div style="font-size:11px;opacity:.65;margin-top:6px">« Direct » = lien reçu par WhatsApp, SMS, QR, favori ou adresse tapée (ces applis ne transmettent pas leur origine). Pour les distinguer, ajoutez <code>?src=tiktok</code> à vos liens.</div></div><div style="' + CARD + '"><b>🛬 Page d\'arrivée</b><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr style="text-align:left;opacity:.7"><th>Page</th><th>Sessions</th><th>Rebond</th></tr>' + lignesEnt + '</table></div></div></div>';
+
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:14px">' + htmlEntonnoir('📝 Entonnoir de publication', pub) + htmlEntonnoir('🔐 Connexion / inscription', ins) + '</div>';
     h += '<div style="' + CARD + 'margin-bottom:14px"><b>📄 Pages : vues, temps, sorties</b><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr style="text-align:left;opacity:.7"><th>Page</th><th>Sessions</th><th>Temps moyen</th><th>Sorties</th><th>% sortie</th></tr>' +
-      lignesPages.map(function (p) { var x = P[p]; return TR + '<td style="padding:6px 4px"><b>' + esc(p) + '</b></td><td>' + x.vues + '</td><td>' + (x.nsec ? fmt(x.sec / x.nsec) : '—') + '</td><td>' + x.sorties + '</td><td>' + pct(x.sorties, x.vues) + ' %</td></tr>'; }).join('') + '</table></div></div>';
+      lignesPages.map(function (p) { var x = P[p]; return '<tr style="border-top:1px solid rgba(127,127,127,.25)"><td style="padding:6px 4px"><b>' + esc(p) + '</b></td><td>' + x.vues + '</td><td>' + (x.nsec ? fmt(x.sec / x.nsec) : '—') + '</td><td>' + x.sorties + '</td><td>' + pct(x.sorties, x.vues) + ' %</td></tr>'; }).join('') + '</table></div></div>';
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px"><div style="' + CARD + '"><b>👆 Options les plus utilisées</b>' +
       (topA.length ? topA.map(function (n) { return barre(n, A[n], maxA, '#2d6cdf').replace(/ · \d+ %/, ''); }).join('') : '<p style="opacity:.7;font-size:13px">Aucune action mesurée pour l\'instant.</p>') + '</div>' +
       '<div style="' + CARD + '"><b>📱 Appareils</b>' + Object.keys(D).sort(function (a, b) { return D[b].n - D[a].n; }).map(function (t) { var d = D[t]; return barre(t, d.n, total, '#8e44ad', d.ns ? ' · ⏱ ' + fmt(d.sec / d.ns) : ''); }).join('') + '</div></div>';
@@ -184,67 +177,29 @@
     try {
       if (document.getElementById('page-engagement')) return true;
       var pg = document.getElementById('page-connexions');
-      if (!pg) return false;
-      var cands = document.querySelectorAll('[onclick*="connexions"]');
-      var navSrc = null;
-      for (var i = 0; i < cands.length; i++) { if (!cands[i].closest('#page-engagement')) { navSrc = cands[i]; break; } }
-
-      var sec = document.createElement('div');
-      sec.id = 'page-engagement';
-      sec.className = (pg.className || '').replace(/\bactive\b/g, '').trim();
-      sec.style.display = 'none';
-      sec.innerHTML = '<h2 style="margin:0 0 10px">📈 Engagement des visiteurs</h2>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">' +
+      var cands = document.querySelectorAll('[onclick*="connexions"],[data-page="connexions"],[data-target="connexions"]');
+      var item = null;
+      for (var i = 0; i < cands.length; i++) { if (!pg || !pg.contains(cands[i])) { item = cands[i]; break; } }
+      if (!pg || !item) return false;
+      var c = item.cloneNode(true);
+      ['onclick', 'data-page', 'data-target'].forEach(function (a) { if (c.hasAttribute(a)) c.setAttribute(a, c.getAttribute(a).split('connexions').join('engagement')); });
+      c.removeAttribute('id'); c.classList.remove('active');
+      c.querySelectorAll('[id]').forEach(function (e) { e.removeAttribute('id'); });
+      c.querySelectorAll('*').forEach(function (e) { if (!e.children.length && /^\s*\d+\s*$/.test(e.textContent)) e.remove(); });
+      var w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = w.nextNode())) { n.nodeValue = n.nodeValue.replace(/Connexions/i, 'Engagement').replace('🕒', '📈'); }
+      item.parentNode.insertBefore(c, item.nextSibling);
+      var np = pg.cloneNode(false); np.id = 'page-engagement'; np.classList.remove('active');
+      np.innerHTML = '<div style="padding:4px 0"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><b>Période :</b>' +
         '<button type="button" data-j="1">Aujourd\'hui</button><button type="button" data-j="7">7 jours</button><button type="button" data-j="30">30 jours</button>' +
-        '<button type="button" id="engRefresh" style="padding:6px 12px;border-radius:16px;border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;cursor:pointer">↻</button>' +
-        '<span id="engResume" style="font-size:12px;opacity:.7"></span></div><div id="engBody"></div>';
-      pg.parentNode.insertBefore(sec, pg.nextSibling);
-
-      sec.addEventListener('click', function (ev) {
-        var b = ev.target.closest && ev.target.closest('[data-j]');
-        if (b) { JOURS = +b.getAttribute('data-j'); marquer(); rendre(); return; }
-        if (ev.target.id === 'engRefresh') charger();
-      });
+        '<span id="engResume" style="margin-left:auto;opacity:.7;font-size:12px"></span></div><div id="engBody">Chargement…</div></div>';
+      pg.parentNode.insertBefore(np, pg.nextSibling);
+      np.querySelectorAll('[data-j]').forEach(function (b) { b.onclick = function () { JOURS = +b.getAttribute('data-j'); marquer(); rendre(); }; });
       marquer();
-
-      var nav = null;
-      if (navSrc) {
-        nav = navSrc.cloneNode(true);
-        nav.removeAttribute('onclick');
-        nav.setAttribute('data-eng', '1');
-        nav.classList.remove('active');
-        nav.innerHTML = navSrc.innerHTML.replace(/Connexions?/i, 'Engagement').replace(/👥|🔌|🌐|🔗/, '📈');
-        navSrc.parentNode.insertBefore(nav, navSrc.nextSibling);
-      }
-
-      function ouvrir() {
-        try { if (typeof window.showPage === 'function') window.showPage('connexions'); } catch (e) {}
-        pg.classList.remove('active'); pg.style.display = 'none';
-        sec.classList.add('active'); sec.style.display = 'block';
-        if (nav && nav.parentNode) {
-          Array.prototype.forEach.call(nav.parentNode.children, function (n) { n.classList.remove('active'); });
-          nav.classList.add('active');
-        }
-        charger();
-        try { window.scrollTo(0, 0); } catch (e) {}
-      }
-      if (nav) nav.addEventListener('click', function (ev) { ev.preventDefault(); ouvrir(); });
-
-      /* Dès qu'un autre onglet est choisi, on referme le nôtre */
-      document.addEventListener('click', function (ev) {
-        var t = ev.target.closest && ev.target.closest('[onclick*="showPage"]');
-        if (t && !t.hasAttribute('data-eng')) {
-          sec.classList.remove('active'); sec.style.display = 'none';
-          pg.style.display = '';
-          if (nav) nav.classList.remove('active');
-        }
-      }, true);
-
-      window.ouvrirEngagement = ouvrir;
       return true;
-    } catch (e) { console.warn('engagement admin :', e); return true; }
+    } catch (e) { console.warn('Onglet Engagement :', e); return false; }
   }
 
-  var essais = 0;
-  var iv = setInterval(function () { essais++; if (injecter() || essais > 120) clearInterval(iv); }, 500);
+  window.loadEngagement = function () { marquer(); charger(); };
+  if (!injecter()) setTimeout(injecter, 1500);
 })();
