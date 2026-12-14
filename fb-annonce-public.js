@@ -34,9 +34,12 @@ async function publier() {
 
 function injecter() {
   const form = document.getElementById("formAnnonce");
-  if (!form || document.getElementById("fbAnnonceBox")) return;
+  if (!form) return;
+  const retirer = () => document.getElementById("fbPanel")?.parentElement.remove();
+  retirer(); new MutationObserver(retirer).observe(document.body, { childList: true, subtree: true });
+  if (document.getElementById("fbLienBox")) return;
   const box = document.createElement("div");
-  box.id = "fbAnnonceBox";
+  box.id = "fbLienBox";
   box.style.cssText = "margin:0 0 14px;padding:14px;border:1px solid rgba(24,119,242,.45);border-radius:14px";
   box.innerHTML = '<b>🔗 Publier un lien Facebook</b><input type="url" id="fbLienSeul" placeholder="Collez le lien ici" style="width:100%;box-sizing:border-box;padding:11px;margin:10px 0;border-radius:10px;border:1px solid #ccc"><button type="button" id="fbPublier" style="width:100%;padding:12px;border:0;border-radius:12px;background:#1877f2;color:#fff;font-weight:700">Publier le lien</button><div id="fbEtat" style="margin-top:8px;font-size:13px"></div>';
   form.parentNode.insertBefore(box, form);
