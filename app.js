@@ -1,3 +1,4 @@
+import { annoncesVisibles } from "./expiration.js";
 /* ═══════════════════════════════════════════
    MALAGA — app.js (page publique)
    Liste + carte Leaflet synchronisées en temps réel avec Firestore
@@ -762,7 +763,7 @@ function ecouterAnnoncesTempsReel() {
     orderBy("dateCreation", "desc")
   );
   onSnapshot(q, (snap) => {
-    toutesLesAnnonces = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     photosPartageesConnues = construirePhotosPartagees(toutesLesAnnonces);
     purgerFavorisInexistants(toutesLesAnnonces.map(a => a.id));
     rendreTout();
