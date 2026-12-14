@@ -1418,6 +1418,7 @@ function ajouterPartageDetail(panneau, a) {
 function afficherDetail(a) {
   if (a?.sourceFacebook) { window.open(a.lienFacebook, "_blank", "noopener"); return; }
   enregistrerVisite("annonce", a.id, a.titre);
+  window.__annonceOuverte = a;
   const modal = document.getElementById("detailModal");
   const panneau = document.getElementById("detailPanneau");
   // Harmonisation avec la carte : si la fiche est ouverte alors que la carte

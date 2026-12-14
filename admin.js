@@ -1618,6 +1618,17 @@ function loadDashboard() {
 /* ══════════════════════════════════════════════════════════
    ANNONCES (temps réel Firestore)
 ══════════════════════════════════════════════════════════ */
+function trierEtGrouperAnnonces(data) {
+  const ORDRE = ['Maison','Appartement','Studio','Villa','Chambre','Bureau','Local commercial','Box','Hôtel','Motel','Auberge'];
+  const ms = (a) => { const d = a.dateCreation; if (!d) return 0; if (d.toMillis) return d.toMillis(); if (d.seconds) return d.seconds * 1000; const t = new Date(d).getTime(); return isNaN(t) ? 0 : t; };
+  const groupes = {};
+  data.forEach(a => { const t = String(texte(a, 'type') || '').trim() || 'Autres'; (groupes[t] = groupes[t] || []).push(a); });
+  const noms = Object.keys(groupes).sort((x, y) => { const i = ORDRE.indexOf(x), j = ORDRE.indexOf(y); return ((i < 0 ? 99 : i) - (j < 0 ? 99 : j)) || x.localeCompare(y); });
+  const out = [];
+  noms.forEach(n => { groupes[n].sort((x, y) => ms(y) - ms(x)); out.push({ __groupe: n, __n: groupes[n].length }); groupes[n].forEach(a => out.push(a)); });
+  return out;
+}
+
 function loadAnnonces(liste) {
   const tbody = document.getElementById('annoncesTableBody');
   const data = liste || annoncesData;
@@ -1627,7 +1638,8 @@ function loadAnnonces(liste) {
     return;
   }
 
-  tbody.innerHTML = data.map(a => {
+  tbody.innerHTML = trierEtGrouperAnnonces(data).map(a => {
+    if (a.__groupe) return `<tr><td colspan="8" style="background:#0A7A45;color:#fff;font-weight:800;padding:8px 12px;">${escapeHTML(a.__groupe)} (${a.__n})</td></tr>`;
     const titre = texte(a, 'titre', 'title');
     return `
       <tr>
