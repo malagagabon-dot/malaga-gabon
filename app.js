@@ -1171,8 +1171,7 @@ async function chargerPhotosDefautAccueil() {
   try {
     const snap = await getDoc(doc(db, "parametres", "photosDefaut"));
     photosDefautAccueil = snap.exists() ? (snap.data() || {}) : {};
-    const champ = document.querySelector("#recherche, input[type=search], input[type=text]");
-    if (champ) champ.dispatchEvent(new Event("input", { bubbles: true }));
+    try { rendreTout(); } catch (e2) { /* la liste n'est pas encore prête : elle utilisera les photos au premier rendu */ }
   } catch (e) { console.warn("Photos par défaut non chargées :", e); }
 }
 chargerPhotosDefautAccueil();
