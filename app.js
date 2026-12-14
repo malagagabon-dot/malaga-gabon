@@ -1152,6 +1152,30 @@ function nbLikesAnnonce(a) {
 }
 const famillesPliees = new Set();
 const famillesVues = new Set();
+let photosDefautAccueil = {};
+function slugPhotoDefautAccueil(t) {
+  return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+window.MALAGA_PHOTOS_DEFAUT = window.MALAGA_PHOTOS_DEFAUT || {
+  obtenir(t) {
+    const k = slugPhotoDefautAccueil(t);
+    if (photosDefautAccueil[k]) return photosDefautAccueil[k];
+    if (k.indexOf("hotel") !== -1) return photosDefautAccueil.hotel || null;
+    if (k.indexOf("motel") !== -1) return photosDefautAccueil.motel || null;
+    if (k.indexOf("auberge") !== -1) return photosDefautAccueil.auberge || null;
+    return null;
+  }
+};
+async function chargerPhotosDefautAccueil() {
+  try {
+    const snap = await getDoc(doc(db, "parametres", "photosDefaut"));
+    photosDefautAccueil = snap.exists() ? (snap.data() || {}) : {};
+    const champ = document.querySelector("#recherche, input[type=search], input[type=text]");
+    if (champ) champ.dispatchEvent(new Event("input", { bubbles: true }));
+  } catch (e) { console.warn("Photos par défaut non chargées :", e); }
+}
+chargerPhotosDefautAccueil();
 function photoDefautType(a) {
   try {
     const u = window.MALAGA_PHOTOS_DEFAUT && window.MALAGA_PHOTOS_DEFAUT.obtenir(a && a.type);
