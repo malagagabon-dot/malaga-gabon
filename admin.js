@@ -2166,8 +2166,8 @@ function enregistrerModificationAnnonce() {
 
   const titre = document.getElementById('modTitre').value.trim();
   const prix = document.getElementById('modPrix').value;
-  if (!titre || !prix) {
-    alert('⚠️ Le titre et le loyer sont obligatoires.');
+  if (!titre) {
+    alert('⚠️ Le titre est obligatoire.');
     return;
   }
 
