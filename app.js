@@ -1196,18 +1196,9 @@ function rendreListe(listeComplete) {
     carte.onclick = () => afficherDetail(a);
     carte.addEventListener("mouseenter", () => survolerMarqueur(a.id, true));
     carte.addEventListener("mouseleave", () => survolerMarqueur(a.id, false));
-    if (a.sourceFacebook && photo) {
+    if (a.sourceFacebook) {
       carte.style.gridColumn = "1 / -1";
-      carte.innerHTML = `<a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-decoration:none;color:inherit;"><img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" style="display:block;width:100%;height:auto;"><div style="padding:12px;font-weight:700;">${escapeHTML(a.titre)}<div style="font-weight:400;font-size:13px;margin-top:6px;white-space:pre-line;">${escapeHTML(a.description || "")}</div><div style="color:#1877f2;margin-top:4px;">📘 Voir sur Facebook ↗</div></div></a>`;
-      carte.onclick = null;
-    }
-    if (a.sourceFacebook && !photo) {
-      const href = a.lienFacebookIntegre || a.lienFacebook;
-      const video = /\/(videos|reel)\/|\/share\/[vr]\//.test(href + " " + a.lienFacebook);
-      const w = Math.max(280, Math.min(500, window.innerWidth - 40)), h = video ? 500 : 560;
-      const src = `https://www.facebook.com/plugins/${video ? "video" : "post"}.php?href=${encodeURIComponent(href)}&show_text=true&width=${w}&height=${h}`;
-      carte.style.gridColumn = "1 / -1";
-      carte.innerHTML = `<div style="position:relative;width:100%;text-align:center;background:#fff;"><iframe src="${escapeHTML(src)}" width="${w}" height="${h}" loading="lazy" scrolling="no" style="border:0;max-width:100%;pointer-events:none;"></iframe><a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" aria-label="Voir sur Facebook" style="position:absolute;inset:0;"></a></div>`;
+      carte.innerHTML = `<a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-decoration:none;color:inherit;">${photo ? `<img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" style="display:block;width:100%;height:auto;">` : ""}<div style="padding:12px;font-weight:700;">${escapeHTML(a.titre)}<div style="font-weight:400;font-size:13px;margin-top:6px;white-space:pre-line;">${escapeHTML(a.description || "")}</div><div style="color:#1877f2;margin-top:4px;">📘 Voir sur Facebook ↗</div></div></a>`;
       carte.onclick = null;
     }
 
