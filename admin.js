@@ -1200,6 +1200,28 @@ function villeAlUne(a) {
   const v = a.ville || a.commune || a.city || '';
   return typeof v === 'string' ? v.trim() : '';
 }
+function urlPhotoAlUne(a) {
+  const estUrl = (v) => typeof v === 'string' && /^(https?:\/\/|data:image)/i.test(v.trim());
+  const lire = (v) => {
+    if (estUrl(v)) return v.trim();
+    if (Array.isArray(v)) { for (const e of v) { const r = lire(e); if (r) return r; } return ''; }
+    if (v && typeof v === 'object') { return lire(v.url || v.src || v.photo || v.image || ''); }
+    return '';
+  };
+  const cles = ['photos','photo','photoPrincipale','images','image','imageUrl','photoUrl','photoURL','urlPhoto','couverture','miniature'];
+  for (const k of cles) { const r = lire(a[k]); if (r) return r; }
+  for (const v of Object.values(a)) {
+    if (estUrl(v) && (/\.(jpe?g|png|webp|gif)(\?|$)/i.test(v) || /firebasestorage|googleusercontent|cloudinary|imgur/i.test(v))) return v.trim();
+    if (Array.isArray(v)) { const r = lire(v); if (r && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(r) || r && /firebasestorage|googleusercontent|cloudinary|imgur|^data:image/i.test(r)) return r; }
+  }
+  return '';
+}
+function vignetteAlUne(a) {
+  const u = urlPhotoAlUne(a);
+  const vide = '<div style="width:64px;height:64px;flex:none;border-radius:8px;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:26px;">🏠</div>';
+  if (!u) return vide;
+  return '<img src="' + escapeHTML(u) + '" loading="lazy" alt="" style="width:64px;height:64px;flex:none;object-fit:cover;border-radius:8px;background:#e5e7eb;" onerror="this.outerHTML=\'<div style=&quot;width:64px;height:64px;flex:none;border-radius:8px;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:26px;&quot;>🏠</div>\'">';
+}
 const alUneOuverts = new Set();
 function choisirTypeAlUne(i) {
   const t = (window._alUneTypes || [])[i];
@@ -1226,7 +1248,7 @@ function rendreAlUne() {
     const lbl = on ? 'Retirer' : '⭐ Mettre à la une';
     const col = on ? '#B91C1C' : '#B45309';
     return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;margin-bottom:6px;border:1px solid #ccc;border-radius:8px;">'
-      + '<div style="min-width:0;"><div style="font-weight:600;font-size:13px;">' + (on ? '⭐ ' : '') + escapeHTML(nomA(x).substring(0, 40)) + '</div>'
+      + vignetteAlUne(x) + '<div style="min-width:0;flex:1;"><div style="font-weight:600;font-size:13px;">' + (on ? '⭐ ' : '') + escapeHTML(nomA(x).substring(0, 40)) + '</div>'
       + '<div style="font-size:11px;opacity:.75;">' + escapeHTML(String(x.id)) + ' · ' + escapeHTML(villeAlUne(x)) + escapeHTML(fin) + '</div></div>'
       + '<button onclick="alUnePage(\'' + x.id + '\')" style="background:' + col + ';color:#fff;border:0;border-radius:6px;padding:8px 12px;font-size:12px;white-space:nowrap;">' + lbl + '</button></div>';
   };
