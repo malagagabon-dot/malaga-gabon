@@ -1632,6 +1632,7 @@ function menuAnnonce(ev, id) {
   const items = [
     ['✏️ Modifier', "modifierAnnonce('" + id + "')", '#222'],
     ['🔄 Republier', "republierAnnonce('" + id + "')", '#222'],
+    [estALaUneAdmin(a) ? '⭐ Retirer de la une' : '⭐ Mettre à la une', "alUneAnnonce('" + id + "')", '#B45309'],
     [a.masquee ? '👁️ Démasquer' : '🙈 Masquer', "masquerAnnonce('" + id + "')", '#222'],
     ['🗑️ Supprimer', "supprimerAnnonce('" + id + "')", '#EF4444']
   ];
@@ -1646,6 +1647,34 @@ if (!window.__menuAnnonceInit) {
   document.addEventListener('click', fermerMenuAnnonce);
   window.addEventListener('scroll', fermerMenuAnnonce, true);
   window.addEventListener('resize', fermerMenuAnnonce);
+}
+function msALaUneAdmin(a) {
+  const t = a && a.miseEnAvantJusqua;
+  if (!t) return 0;
+  if (typeof t.toMillis === 'function') return t.toMillis();
+  if (typeof t.seconds === 'number') return t.seconds * 1000;
+  const n = typeof t === 'number' ? t : new Date(t).getTime();
+  return isNaN(n) ? 0 : n;
+}
+function estALaUneAdmin(a) { return msALaUneAdmin(a) > Date.now(); }
+function alUneAnnonce(id) {
+  const a = annoncesData.find(x => x.id === id);
+  if (!a) return;
+  const ref = window.dbAdmin.collection('annonces').doc(id);
+  if (estALaUneAdmin(a)) {
+    ref.update({ miseEnAvantJusqua: firebase.firestore.FieldValue.delete() })
+      .then(() => toast('⭐ Retirée de la une'))
+      .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
+    return;
+  }
+  const saisie = prompt('Mettre à la une pendant combien de jours ?', '7');
+  if (saisie === null) return;
+  const n = parseInt(saisie, 10);
+  if (!n || n < 1 || n > 365) { toast('❌ Nombre de jours invalide (1 à 365)'); return; }
+  const fin = new Date(Date.now() + n * 86400000);
+  ref.update({ miseEnAvantJusqua: firebase.firestore.Timestamp.fromDate(fin) })
+    .then(() => toast('⭐ À la une pendant ' + n + ' jour(s)'))
+    .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
 }
 function masquerAnnonce(id) {
   const a = annoncesData.find(x => x.id === id);
@@ -1691,7 +1720,7 @@ function loadAnnonces(liste) {
     return `
       <tr style="${a.masquee ? 'opacity:.55;' : ''}">
         <td style="font-size:11px;color:#0A7A45;font-family:'Courier New',monospace;font-weight:700;" title="${a.id}">${(window.MALAGA_ID?.numeroAnnonce(a.id)) || a.id}</td>
-        <td style="font-weight:600;">${escapeHTML(String(titre).substring(0, 20))}</td>
+        <td style="font-weight:600;">${estALaUneAdmin(a) ? '⭐ ' : ''}${escapeHTML(String(titre).substring(0, 20))}</td>
         <td>${escapeHTML(texte(a, 'proprietaireNom', 'proprio', 'nomProprietaire'))}${champ(a, 'proprietaireCompteType') === 'entreprise' ? ' 🏢' : ' 🏠'}</td>
         <td>${escapeHTML(texte(a, 'commune', 'ville'))}</td>
         <td>${nombre(a, 'prix', 'prixMensuel', 'loyer').toLocaleString()}</td>
