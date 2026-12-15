@@ -1,7 +1,7 @@
 /* MALAGA : suppression groupée par période (admin) */
 import { auth, onAuthStateChanged, db } from "./firebase-config.js";
 import { collection, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { age, exempteur } from "./expiration.js";
+import { age, exempteur } from "./expiration.js?v=1797361859";
 const PERIODES = [["Semaine dernière (7 à 14 jours)",7,14],["Avant-dernière (14 à 21 jours)",14,21],["3 semaines (21 à 28 jours)",21,28],["1 mois (28 à 60 jours)",28,60],["2 mois et plus",60,1e9]];
 const el = (tag, texte, css) => { const e = document.createElement(tag); if (texte) e.textContent = texte; if (css) e.style.cssText = css; return e; };
 const BTN = "border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;";

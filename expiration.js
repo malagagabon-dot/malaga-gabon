@@ -1,14 +1,13 @@
-/* MALAGA : durée de vie des annonces */
-export const JOURS = 14, SEUIL_PARC = 5;
-const tel = (a) => String(a.whatsapp || "").replace(/\D/g, "").slice(-8);
+/* MALAGA : durée de vie des annonces. Au-delà de JOURS jours, une annonce
+   n'est plus publique (elle apparaît dans Admin > Vérification & Archives).
+   Permanents : hôtels, motels, auberges, résidences, établissements, entreprises/agences. */
+export const JOURS = 7;
 export function age(a) { const d = a.dateCreation?.toDate?.(); return d ? (Date.now() - d.getTime()) / 86400000 : 0; }
-export function exempteur(liste) {
-  const nb = {};
-  liste.forEach(a => { const t = tel(a); if (t) nb[t] = (nb[t] || 0) + 1; });
+export function exempteur() {
   return (a) => /h[oô]tel|motel|auberge|r[ée]sidence/i.test(a.type || "") || !!a.nomEtablissement || !!a.residenceId
-    || a.proprietaireCompteType === "entreprise" || (nb[tel(a)] || 0) >= SEUIL_PARC;
+    || a.proprietaireCompteType === "entreprise" || a.proprietaireCompteType === "hotel";
 }
 export function annoncesVisibles(liste) {
-  const exempt = exempteur(liste);
+  const exempt = exempteur();
   return liste.filter(a => exempt(a) || age(a) < JOURS);
 }
