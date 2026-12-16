@@ -1229,7 +1229,7 @@ function grouperParFamille(liste) {
   const rang = n => { if (n === "Annonces Facebook") return -1; const i = ORDRE_FAMILLES.indexOf(n); return i < 0 ? 99 : i; };
   return Object.keys(m)
     .sort((x, y) => (rang(x) - rang(y)) || x.localeCompare(y))
-    .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); if (n === "Annonces Facebook" || !m[n].some(estALaUne)) famillesPliees.add(idFamille(n)); } return { nom: n, items: ordonnerFamille(m[n]) }; });
+    .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); /* toutes les catégories restent dépliées */ } return { nom: n, items: ordonnerFamille(m[n]) }; });
 }
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
@@ -1305,10 +1305,10 @@ function rendreListe(listeComplete) {
       h.innerHTML = `<span>${escapeHTML(g.nom)} <span class="mg-badge-n" style="display:inline-block;min-width:22px;text-align:center;margin-left:6px;padding:1px 9px;border-radius:12px;background:#fff;color:#0A7A45;font-weight:800;">${g.items.length}</span></span><span class="fleche-fam">${famillesPliees.has(h.id) ? "▶" : "▼"}</span>`;
       h.onclick = () => basculerFamille(h.id);
       const nbUne = g.items.filter(estALaUne).length;
-      if (false) {
-        const nbAutres = g.items.length - nbUne;
+      if (g.items.length > 1) {
+        const nbAutres = g.items.length - 1;
         const b = document.createElement("button");
-        const maj = () => { b.textContent = famillesAutresOuvertes.has(g.nom) ? "Masquer les autres" : "Voir les autres (" + nbAutres + ")"; };
+        const maj = () => { b.textContent = famillesAutresOuvertes.has(g.nom) ? "Réduire" : "Voir tout (" + nbAutres + ")"; };
         b.style.cssText = "background:#FACC15;color:#1A2332;border:0;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:800;margin-left:8px;";
         maj();
         b.onclick = (e) => {
@@ -1322,7 +1322,7 @@ function rendreListe(listeComplete) {
       }
       container.appendChild(h);
     }
-    g.items.forEach(a => {
+    g.items.forEach((a, idxCarte) => {
     const carte = document.createElement("div");
     const paletteType = couleurTypeBien(a.type);
     const paletteTier = palierPrix(a.prix);
@@ -1332,7 +1332,7 @@ function rendreListe(listeComplete) {
     carte.dataset.famille = idFamille(g.nom);
     if (famillesPliees.has(idFamille(g.nom))) carte.style.display = "none";
     if (estALaUne(a)) carte.style.boxShadow = "0 0 0 2px #FACC15";
-    if (false) {
+    if (idxCarte > 0) {
       carte.classList.add("carte-autre");
       if (!famillesAutresOuvertes.has(g.nom)) carte.classList.add("carte-autre-cachee");
     }
