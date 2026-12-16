@@ -21,3 +21,23 @@
   essayer();
   window.addEventListener("load", function () { setTimeout(essayer, 300); setTimeout(essayer, 1200); });
 })();
+
+/* publier.html?fb=1 : amène directement sur la case « Collez le lien ici » */
+(function () {
+  if (new URLSearchParams(location.search).get("fb") !== "1") return;
+  var fait = false, mo = null;
+  function viser() {
+    if (fait) return;
+    var i = document.querySelector('input[placeholder*="Collez le lien"]');
+    if (!i) return;
+    fait = true;
+    if (mo) mo.disconnect();
+    i.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(function () { try { i.focus(); } catch (e) {} }, 500);
+  }
+  mo = new MutationObserver(viser);
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+  viser();
+  window.addEventListener("load", function () { setTimeout(viser, 400); });
+  setTimeout(function () { if (mo) mo.disconnect(); }, 20000);
+})();

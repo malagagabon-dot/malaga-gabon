@@ -77,3 +77,23 @@ const grille = document.getElementById("liste-annonces-grille");
 if (grille) new MutationObserver(ajouterBarres).observe(grille, { childList: true });
 onAuthStateChanged(auth, ajouterBarres);
 ajouterBarres();
+
+/* Catégorie Annonces Facebook : bouton « Ajouter lien Facebook » au-dessus de « Supprimer » */
+function ajouterBoutonFacebook() {
+  const g = document.getElementById("liste-annonces-grille");
+  if (!g || !estAdmin()) return;
+  g.querySelectorAll('[id^="carte-"][data-famille="famille-annonces-facebook"]:not(.carte-autre)').forEach(carte => {
+    if (carte.querySelector(".admin-fb-ajout")) return;
+    const barre = document.createElement("div");
+    barre.className = "admin-fb-ajout";
+    barre.style.cssText = "padding:0 12px;";
+    const b = bouton("➕ Ajouter lien Facebook", "var(--c,#5B9DFF)", "#0B1220");
+    b.onclick = (e) => { e.stopPropagation(); e.preventDefault(); window.open("publier.html?fb=1", "_blank"); };
+    barre.appendChild(b);
+    const suppr = carte.querySelector(".fb-suppr-admin");
+    if (suppr) carte.insertBefore(barre, suppr); else carte.appendChild(barre);
+  });
+}
+if (grille) new MutationObserver(ajouterBoutonFacebook).observe(grille, { childList: true });
+onAuthStateChanged(auth, ajouterBoutonFacebook);
+ajouterBoutonFacebook();
