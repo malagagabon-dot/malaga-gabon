@@ -1220,7 +1220,7 @@ function ordonnerFamille(items) {
   const autres = items.filter(a => !estALaUne(a)).sort(parPhotoDate);
   if (!unes.length) return autres;
   if (!autres.length) return unes;
-  return [autres[0], ...unes, ...autres.slice(1)];
+  return [...unes, ...autres];
 }
 function grouperParFamille(liste) {
   const m = {};
@@ -1228,7 +1228,7 @@ function grouperParFamille(liste) {
   const rang = n => { if (n === "Annonces Facebook") return -1; const i = ORDRE_FAMILLES.indexOf(n); return i < 0 ? 99 : i; };
   return Object.keys(m)
     .sort((x, y) => (rang(x) - rang(y)) || x.localeCompare(y))
-    .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); if (!m[n].some(estALaUne)) famillesPliees.add(idFamille(n)); } return { nom: n, items: ordonnerFamille(m[n]) }; });
+    .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); if (n === "Annonces Facebook" || !m[n].some(estALaUne)) famillesPliees.add(idFamille(n)); } return { nom: n, items: ordonnerFamille(m[n]) }; });
 }
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
@@ -1377,7 +1377,7 @@ function rendreListe(listeComplete) {
     carte.addEventListener("mouseleave", () => survolerMarqueur(a.id, false));
     if (a.sourceFacebook) {
       carte.style.gridColumn = "1 / -1";
-      carte.innerHTML = `<a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" style="display:flex;gap:10px;align-items:flex-start;width:100%;text-decoration:none;color:inherit;">${photo ? `<img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" loading="lazy" style="flex:0 0 96px;width:96px;height:112px;object-fit:cover;display:block;">` : ""}<div style="flex:1;min-width:0;max-height:112px;overflow:hidden;padding:8px 10px 8px ${photo ? "0" : "10px"};"><div style="font-weight:700;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHTML(a.titre)}</div><div style="font-weight:400;font-size:12px;line-height:1.3;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHTML((a.description || "").replace(/\s+/g, " "))}</div><div style="color:#1877f2;font-size:12px;font-weight:700;margin-top:4px;">📘 Voir sur Facebook ↗</div></div></a>`;
+      carte.innerHTML = `<a href="${escapeHTML(a.lienFacebook)}" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;text-decoration:none;color:inherit;"><div style="display:flex;gap:10px;align-items:flex-start;">${photo ? `<img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" loading="lazy" style="flex:0 0 96px;width:96px;height:112px;object-fit:cover;display:block;">` : ""}<div style="flex:1;min-width:0;padding:8px 10px 4px ${photo ? "0" : "10px"};"><div style="font-weight:700;font-size:14px;line-height:1.25;">${escapeHTML(a.titre)}</div><div style="font-weight:400;font-size:12px;line-height:1.35;margin-top:3px;word-break:break-word;">${escapeHTML((a.description || "").replace(/\s+/g, " "))}</div></div></div><div style="color:#1877f2;font-size:12px;font-weight:700;padding:4px 10px 10px;">📘 Voir sur Facebook ↗</div></a>`;
       carte.onclick = null;
     }
 
