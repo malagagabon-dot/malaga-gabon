@@ -38,3 +38,10 @@
   border:2px solid var(--c) !important;
   box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 35%,transparent),0 6px 18px color-mix(in srgb,var(--c) 22%,transparent) !important;
 }
+
+/* Mes annonces : cadre coloré par catégorie */
+.ligne-annonce[data-cat]{
+  border:2px solid var(--c) !important;
+  border-left-width:7px !important;
+  box-shadow:0 4px 14px color-mix(in srgb,var(--c) 22%,transparent) !important;
+}

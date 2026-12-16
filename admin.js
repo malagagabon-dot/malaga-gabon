@@ -1292,7 +1292,7 @@ function rendreAlUne() {
         + (items.length > 60 ? '<div style="font-size:12px;opacity:.7;">60 affichées sur ' + items.length + ' : affine avec la ville ou la recherche.</div>' : '') + '</div>';
     }
     return '<div id="alUneG' + i + '">'
-      + '<div onclick="choisirTypeAlUne(' + i + ')" style="display:flex;align-items:center;justify-content:space-between;background:#0F7B3F;color:#fff;border-radius:10px;padding:14px 16px;margin-top:10px;font-weight:700;font-size:16px;cursor:pointer;">'
+      + '<div onclick="choisirTypeAlUne(' + i + ')" style="display:flex;align-items:center;justify-content:space-between;background:' + window.MALAGA_CAT.fond(t) + ';color:' + window.MALAGA_CAT.couleur(t) + ';border-left:6px solid ' + window.MALAGA_CAT.couleur(t) + ';border-radius:10px;padding:14px 16px;margin-top:10px;font-weight:700;font-size:16px;cursor:pointer;">'
       + '<span>' + escapeHTML(t) + ' <span style="background:#fff;color:#0F7B3F;border-radius:20px;padding:2px 10px;margin-left:6px;font-size:14px;">' + items.length + '</span></span>'
       + '<span>' + (ouvert ? '▼' : '▶') + '</span></div>' + corps + '</div>';
   }).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce trouvée.</div>';
@@ -1857,11 +1857,11 @@ function loadAnnonces(liste) {
   }
 
   tbody.innerHTML = trierEtGrouperAnnonces(data).map(a => {
-    if (a.__groupe) return `<tr><td colspan="8" style="background:#0A7A45;color:#fff;font-weight:800;padding:8px 12px;">${escapeHTML(a.__groupe)} (${a.__n})</td></tr>`;
+    if (a.__groupe) return `<tr><td colspan="8" style="${window.MALAGA_CAT.styleGroupe(a.__groupe)}">${escapeHTML(a.__groupe)} (${a.__n})</td></tr>`;
     const titre = texte(a, 'titre', 'title');
     return `
       <tr style="${a.masquee ? 'opacity:.55;' : ''}">
-        <td style="font-size:11px;color:#0A7A45;font-family:'Courier New',monospace;font-weight:700;" title="${a.id}">${(window.MALAGA_ID?.numeroAnnonce(a.id)) || a.id}</td>
+        <td style="box-shadow:inset 6px 0 0 ${window.MALAGA_CAT.couleur(typeAlUne(a))};padding-left:14px;font-size:11px;color:#0A7A45;font-family:'Courier New',monospace;font-weight:700;" title="${a.id}">${(window.MALAGA_ID?.numeroAnnonce(a.id)) || a.id}</td>
         <td style="font-weight:600;">${estALaUneAdmin(a) ? '⭐ ' : ''}${escapeHTML(String(titre).substring(0, 20))}</td>
         <td>${escapeHTML(texte(a, 'proprietaireNom', 'proprio', 'nomProprietaire'))}${champ(a, 'proprietaireCompteType') === 'entreprise' ? ' 🏢' : ' 🏠'}</td>
         <td>${escapeHTML(texte(a, 'commune', 'ville'))}</td>

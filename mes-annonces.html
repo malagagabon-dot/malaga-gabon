@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#009E60">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=20260822e">
+<link rel="stylesheet" href="categories-couleurs.css?v=1797447829">
+<script src="categories-couleurs.js?v=1797447829"></script>
 </head>
 <body>
 
@@ -634,6 +636,8 @@
       annonces.forEach(a => {
         const ligne = document.createElement("div");
         ligne.className = "ligne-annonce";
+        ligne.style.setProperty("--c", window.MALAGA_CAT.couleur(a.type));
+        ligne.setAttribute("data-cat", "1");
         const photo = a.photos && a.photos[0];
         ligne.innerHTML = `
           <div class="miniature">${photo ? `<img src="${escapeHTML(photo)}" class="miniature-photo">` : getIconeType(a.type)}</div>
