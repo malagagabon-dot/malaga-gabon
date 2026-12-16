@@ -1,0 +1,40 @@
+/* Palette d'identification des catégories — MALAGA */
+:root{--cat-defaut:#94A3B8;}
+.titre-famille,[data-famille]{--c:var(--cat-defaut);}
+
+#famille-maison,[data-famille="famille-maison"]{--c:#FB923C;}
+#famille-villa,[data-famille="famille-villa"]{--c:#A78BFA;}
+#famille-appartement,[data-famille="famille-appartement"]{--c:#60A5FA;}
+#famille-studio,[data-famille="famille-studio"]{--c:#F472B6;}
+#famille-chambre,[data-famille="famille-chambre"]{--c:#2DD4BF;}
+#famille-hotel,[data-famille="famille-hotel"]{--c:#FCD34D;}
+#famille-motel,[data-famille="famille-motel"]{--c:#FB7185;}
+#famille-residence-hoteliere,[data-famille="famille-residence-hoteliere"]{--c:#22D3EE;}
+#famille-auberge,[data-famille="famille-auberge"]{--c:#E879F9;}
+#famille-chambre-d-hotel,[data-famille="famille-chambre-d-hotel"]{--c:#FACC15;}
+#famille-chambre-de-motel,[data-famille="famille-chambre-de-motel"]{--c:#F87171;}
+#famille-chambre-d-auberge,[data-famille="famille-chambre-d-auberge"]{--c:#F0ABFC;}
+#famille-bureau,[data-famille="famille-bureau"]{--c:#CBD5E1;}
+#famille-local-commercial,[data-famille="famille-local-commercial"]{--c:#A3E635;}
+#famille-box,[data-famille="famille-box"]{--c:#4ADE80;}
+#famille-annonces-facebook,[data-famille="famille-annonces-facebook"]{--c:#5B9DFF;}
+
+/* Bandeau de catégorie : fond sombre + barre de couleur */
+.titre-famille{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,#0b1220) 0%,#0b1220 75%) !important;
+  border-left:6px solid var(--c) !important;
+  box-shadow:0 2px 10px color-mix(in srgb,var(--c) 25%,transparent) !important;
+}
+/* Nom de catégorie uniquement */
+.titre-famille .nom-cat{
+  color:var(--c) !important;
+  font-family:"Poppins","Segoe UI",system-ui,-apple-system,Roboto,sans-serif !important;
+  font-weight:800 !important;
+  letter-spacing:.3px !important;
+  text-shadow:none !important;
+}
+/* Cadre des annonces de la catégorie */
+[data-famille]{
+  border:2px solid var(--c) !important;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 35%,transparent),0 6px 18px color-mix(in srgb,var(--c) 22%,transparent) !important;
+}
