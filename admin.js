@@ -1292,7 +1292,7 @@ function rendreAlUne() {
         + (items.length > 60 ? '<div style="font-size:12px;opacity:.7;">60 affichées sur ' + items.length + ' : affine avec la ville ou la recherche.</div>' : '') + '</div>';
     }
     return '<div id="alUneG' + i + '">'
-      + '<div onclick="choisirTypeAlUne(' + i + ')" style="display:flex;align-items:center;justify-content:space-between;background:' + window.MALAGA_CAT.fond(t) + ';color:' + window.MALAGA_CAT.couleur(t) + ';border-left:6px solid ' + window.MALAGA_CAT.couleur(t) + ';border-radius:10px;padding:14px 16px;margin-top:10px;font-weight:700;font-size:16px;cursor:pointer;">'
+      + '<div onclick="choisirTypeAlUne(' + i + ')" style="display:flex;align-items:center;justify-content:space-between;background:' + window.MALAGA_CAT.fond(t) + ';color:#0B1220;border-radius:10px;padding:14px 16px;margin-top:10px;font-weight:700;font-size:16px;cursor:pointer;">'
       + '<span>' + escapeHTML(t) + ' <span style="background:#fff;color:#0F7B3F;border-radius:20px;padding:2px 10px;margin-left:6px;font-size:14px;">' + items.length + '</span></span>'
       + '<span>' + (ouvert ? '▼' : '▶') + '</span></div>' + corps + '</div>';
   }).join('') : '<div style="font-size:13px;opacity:.7;">Aucune annonce trouvée.</div>';

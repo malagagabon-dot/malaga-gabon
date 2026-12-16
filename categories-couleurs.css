@@ -45,3 +45,15 @@
   border-left-width:7px !important;
   box-shadow:0 4px 14px color-mix(in srgb,var(--c) 22%,transparent) !important;
 }
+
+/* v2 : barre de catégorie claire et unique, frontière nette */
+.titre-famille{
+  background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 78%,white)) !important;
+  border-left:0 !important;
+  border-bottom:3px solid color-mix(in srgb,var(--c) 65%,#0b1220) !important;
+  margin-top:30px !important;
+  box-shadow:0 0 0 3px rgba(11,18,32,.88),0 8px 18px color-mix(in srgb,var(--c) 35%,transparent) !important;
+}
+.titre-famille .nom-cat{color:#0B1220 !important;}
+.titre-famille .fleche-fam{color:#0B1220 !important;}
+.titre-famille > button{border:2px solid #0B1220 !important;}
