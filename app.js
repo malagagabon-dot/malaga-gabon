@@ -1184,7 +1184,7 @@ function photoDefautType(a) {
 const famillesAutresOuvertes = new Set();
 (function () {
   const st = document.createElement("style");
-  st.textContent = ".carte-autre-cachee{display:none !important;}";
+  st.textContent = ".carte-autre-cachee{display:none !important;}.titre-famille{gap:8px;}.titre-famille > span:first-child{color:#FACC15;display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;font-size:18px;line-height:1.15;text-shadow:0 1px 2px rgba(0,0,0,.35);}.titre-famille > button{flex:0 0 auto;white-space:nowrap !important;font-size:11px !important;padding:4px 10px !important;margin-left:0 !important;}.titre-famille .fleche-fam{flex:0 0 auto;color:#FACC15;}";
   document.head.appendChild(st);
 })();
 function aVraiePhotoAnnonce(a) {
@@ -1302,7 +1302,7 @@ function rendreListe(listeComplete) {
       h.style.display = "flex";
       h.style.justifyContent = "space-between";
       h.style.alignItems = "center";
-      h.innerHTML = `<span>${escapeHTML(g.nom)} <span class="mg-badge-n" style="display:inline-block;min-width:22px;text-align:center;margin-left:6px;padding:1px 9px;border-radius:12px;background:#fff;color:#0A7A45;font-weight:800;">${g.items.length}</span></span><span class="fleche-fam">${famillesPliees.has(h.id) ? "▶" : "▼"}</span>`;
+      h.innerHTML = `<span><span class="nom-cat">${escapeHTML(g.nom)}</span> <span class="mg-badge-n" style="display:inline-block;min-width:22px;text-align:center;margin-left:6px;padding:1px 9px;border-radius:12px;background:#fff;color:#0A7A45;font-weight:800;">${g.items.length}</span></span><span class="fleche-fam">${famillesPliees.has(h.id) ? "▶" : "▼"}</span>`;
       h.onclick = () => basculerFamille(h.id);
       const nbUne = g.items.filter(estALaUne).length;
       if (g.items.length > 1) {
