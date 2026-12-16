@@ -1213,9 +1213,10 @@ function idFamille(nom) {
 }
 /* Ordre dans une catégorie : la plus récente (avec photo d'abord) en 1re place,
    puis les annonces à la une, puis les autres du plus récent au plus ancien. */
+function aPhotoPresente(a) { return !!(a && Array.isArray(a.photos) && a.photos[0] && String(a.photos[0]).trim()); }
 function ordonnerFamille(items) {
   const parDate = (x, y) => timestampAnnonce(y) - timestampAnnonce(x);
-  const parPhotoDate = (x, y) => (Number(aVraiePhotoAnnonce(y)) - Number(aVraiePhotoAnnonce(x))) || parDate(x, y);
+  const parPhotoDate = (x, y) => (Number(aPhotoPresente(y)) - Number(aPhotoPresente(x))) || parDate(x, y);
   const unes = items.filter(estALaUne).sort(parDate);
   const autres = items.filter(a => !estALaUne(a)).sort(parPhotoDate);
   if (!unes.length) return autres;
