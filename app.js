@@ -1596,6 +1596,20 @@ function ajouterPartageDetail(panneau, a) {
   conteneur.appendChild(bloc);
 }
 
+/* Description de la fiche : blocs justifiés, centrés, un paragraphe par ligne de saisie,
+   dernière ligne centrée, césure française automatique. */
+function htmlDescription(texte) {
+  const STYLE = "margin:0 0 10px;font-size:13px;line-height:1.65;color:var(--texte-secondaire);text-align:justify !important;text-align-last:center !important;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;";
+  const brut = String(texte || "").replace(/\r/g, "").trim();
+  if (!brut) return `<p style="${STYLE}">Aucune description.</p>`;
+  const paras = brut
+    .replace(/\s*(Annonce reprise du journal)/i, "\n$1")
+    .split(/\n+/)
+    .map(t => t.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  return `<div style="max-width:34em;margin:0 auto;">${paras.map(t => `<p style="${STYLE}">${escapeHTML(t)}</p>`).join("")}</div>`;
+}
+
 function afficherDetail(a) {
   if (a?.sourceFacebook) { window.open(a.lienFacebook, "_blank", "noopener"); return; }
   enregistrerVisite("annonce", a.id, a.titre);
@@ -1644,7 +1658,7 @@ function afficherDetail(a) {
 
       <div style="margin-bottom:16px;">
         <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;">Description</h3>
-        <p style="font-size:13px;color:var(--texte-secondaire);">${escapeHTML(a.description || "Aucune description.")}</p>
+        ${htmlDescription(a.description)}
       </div>
 
       <div style="margin-bottom:16px;font-size:13px;color:var(--texte-secondaire);line-height:1.9;">
