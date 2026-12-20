@@ -942,3 +942,10 @@ body.theme-sombre .alertes-item.non-vue { background: rgba(16,185,129,.12); }
   .ligne-annonce { grid-template-columns: 72px minmax(0, 1fr); align-items: start; }
   .ligne-annonce .miniature { width: 72px; height: 72px; }
 }
+
+/* == PATCH-AFFICHAGE v1 == */
+:root{--sat:env(safe-area-inset-top,0px)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html .header{padding-top:calc(8px + var(--sat))}
+input,select,textarea{font-size:max(16px,1em)}
+
