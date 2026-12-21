@@ -950,3 +950,12 @@ html .header{padding-top:calc(8px + var(--sat))}
 input,select,textarea{font-size:max(16px,1em)}
 
 @media (max-width:959px){body{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}}
+
+/* == PATCH-BUREAU v1 == */
+@media (min-width:861px){
+  #liste-annonces-grille.grille-annonces.grille-scroll{max-height:none;overflow:visible;padding-right:0}
+  #liste-annonces-grille:not(.vue-liste):not(.vue-compacte) > .carte-annonce:not(.carte-autre):not([class*="cachee"]):not([class*="pliee"]):has(> .visuel):not(:has(+ .carte-autre:not(.carte-autre-cachee))){
+    grid-column:1/-1;display:grid;grid-template-columns:minmax(260px,40%) 1fr;align-content:start}
+  #liste-annonces-grille:not(.vue-liste):not(.vue-compacte) > .carte-annonce:not(.carte-autre):not(:has(+ .carte-autre:not(.carte-autre-cachee))) > *{grid-column:2}
+  #liste-annonces-grille:not(.vue-liste):not(.vue-compacte) > .carte-annonce:not(.carte-autre):not(:has(+ .carte-autre:not(.carte-autre-cachee))) > .visuel{grid-column:1;grid-row:1/span 8;height:100%;min-height:220px}
+}
