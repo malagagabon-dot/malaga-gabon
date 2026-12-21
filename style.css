@@ -949,3 +949,4 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html .header{padding-top:calc(8px + var(--sat))}
 input,select,textarea{font-size:max(16px,1em)}
 
+@media (max-width:959px){body{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}}
