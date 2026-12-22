@@ -1253,6 +1253,32 @@ function trierParQuartier(items) {
 }
 document.head.insertAdjacentHTML("beforeend", "<style>.titre-quartier.carte-autre-cachee{display:none!important}</style>");
 
+/* Recherche au-dessus de la liste */
+var motRecherche = "", annoncesRecherche = [];
+const simplifier = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-’']/g, " ");
+function filtrerRecherche(liste, container) {
+  annoncesRecherche = liste;
+  if (!document.getElementById("mg-recherche")) {
+    const cadre = document.createElement("div");
+    cadre.id = "mg-recherche";
+    cadre.style.cssText = "grid-column:1/-1;margin:8px 0;padding:10px;border:2px solid #FACC15;border-radius:14px;background:#0A7A45;";
+    cadre.innerHTML = '<input type="search" list="mg-suggestions" placeholder="🔎 Quartier, type, prix, mot-clé…" aria-label="Rechercher une annonce" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border:0;border-radius:10px;background:#fff;color:#1A2332;"><datalist id="mg-suggestions"></datalist>';
+    container.parentElement.insertBefore(cadre, container);
+    cadre.querySelector("input").addEventListener("input", e => {
+      motRecherche = simplifier(e.target.value).trim();
+      rendreListe(annoncesRecherche);
+    });
+  }
+  const choix = [...new Set(liste.flatMap(a => [quartierDe(a), a.type]).filter(v => v && v !== SANS_QUARTIER))].sort((x, y) => x.localeCompare(y, "fr"));
+  document.getElementById("mg-suggestions").innerHTML = choix.map(v => '<option value="' + escapeHTML(v) + '"></option>').join("");
+  if (!motRecherche) return liste;
+  const mots = motRecherche.split(/\s+/);
+  return liste.filter(a => {
+    const texte = simplifier([a.titre, a.description, a.type, quartierDe(a), a.quartier, a.arrondissement, a.commune, a.prix].join(" "));
+    return mots.every(m => texte.includes(m));
+  });
+}
+
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
   if (!bouton) return;
@@ -1298,7 +1324,7 @@ function rendreListe(listeComplete) {
   container.innerHTML = "";
   document.getElementById("btn-toutes-annonces")?.remove();
 
-  let liste = listeComplete;
+  let liste = filtrerRecherche(listeComplete, container);
   const reduire = false; // tout voir toujours
   if (reduire) {
     const plusRecente = listeComplete.reduce((m, a) => timestampAnnonce(a) > timestampAnnonce(m) ? a : m, listeComplete[0]);
@@ -1352,11 +1378,11 @@ function rendreListe(listeComplete) {
     carte.className = `carte-annonce ${paletteTier}${dansLeRayon ? " carte-proche" : ""}`;
     carte.id = `carte-${a.id}`;
     carte.dataset.famille = idFamille(g.nom);
-    if (famillesPliees.has(idFamille(g.nom))) carte.style.display = "none";
+    if (!motRecherche && famillesPliees.has(idFamille(g.nom))) carte.style.display = "none";
     if (estALaUne(a)) carte.style.boxShadow = "0 0 0 2px #FACC15";
     if (idxCarte > 0) {
       carte.classList.add("carte-autre");
-      if (!famillesAutresOuvertes.has(g.nom)) carte.classList.add("carte-autre-cachee");
+      if (!motRecherche && !famillesAutresOuvertes.has(g.nom)) carte.classList.add("carte-autre-cachee");
     }
     carte.style.setProperty("--couleur-type", paletteType);
     const photoReelle = a.photos && a.photos[0];
@@ -1421,10 +1447,10 @@ function rendreListe(listeComplete) {
       t.dataset.famille = carte.dataset.famille;
       t.textContent = "📍 " + q + " (" + tous.filter(x => quartierDe(x) === q).length + ")";
       t.style.cssText = "grid-column:1/-1;font-weight:800;font-size:14px;padding:6px 10px;margin-top:6px;border-left:4px solid #FACC15;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;";
-      if (famillesPliees.has(t.dataset.famille)) t.style.display = "none";
+      if (!motRecherche && famillesPliees.has(t.dataset.famille)) t.style.display = "none";
       if (idxCarte > 0) {
         t.classList.add("carte-autre");
-        if (!famillesAutresOuvertes.has(g.nom)) t.classList.add("carte-autre-cachee");
+        if (!motRecherche && !famillesAutresOuvertes.has(g.nom)) t.classList.add("carte-autre-cachee");
       }
       container.appendChild(t);
     }
