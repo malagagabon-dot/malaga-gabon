@@ -1362,32 +1362,12 @@ function correspond(a, saisie) {
 document.addEventListener("click", e => {
   if (e.target.closest?.("#btnRechercher")) setTimeout(() => {
     document.getElementById("mg-propositions")?.remove();
-    mgFleche();
+    document.getElementById("search-input").blur();
+    const grille = document.getElementById("liste-annonces-grille");
+    const cible = grille?.querySelector(".carte-annonce") || grille;
+    if (cible) { cible.style.scrollMarginTop = "90px"; cible.scrollIntoView({ behavior: "smooth", block: "start" }); }
   }, 300);
 });
-
-/* Flèche vers les résultats */
-function mgFleche() {
-  document.getElementById("mg-fleche")?.fermer();
-  const grille = document.getElementById("liste-annonces-grille");
-  if (!grille || !document.getElementById("search-input").value.trim()) return;
-  const cible = () => grille.querySelector(".carte-annonce") || grille;
-  const arrive = () => cible().getBoundingClientRect().top < window.innerHeight - 160;
-  if (arrive()) return;
-  if (!document.getElementById("mg-fleche-style")) document.head.insertAdjacentHTML("beforeend", '<style id="mg-fleche-style">@keyframes mgRebond{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,10px)}}@keyframes mgOnde{0%{box-shadow:0 0 0 0 rgba(18,183,106,.7)}100%{box-shadow:0 0 0 16px rgba(18,183,106,0)}}</style>');
-  const b = document.createElement("button");
-  b.id = "mg-fleche";
-  b.type = "button";
-  b.setAttribute("aria-label", "Voir les résultats");
-  b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6l5 5 5-5"/><path d="M7 13l5 5 5-5"/></svg>';
-  b.style.cssText = "position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;width:48px;height:48px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:linear-gradient(145deg,#12B76A,#0A7A45);animation:mgRebond 1.4s ease-in-out infinite,mgOnde 1.4s ease-out infinite;";
-  const verifier = () => { if (arrive()) b.fermer(); };
-  const minuteur = setTimeout(() => b.fermer(), 10000);
-  b.fermer = () => { clearTimeout(minuteur); document.removeEventListener("scroll", verifier, true); b.remove(); };
-  b.onclick = () => cible().scrollIntoView({ behavior: "smooth", block: "center" });
-  document.addEventListener("scroll", verifier, true);
-  document.body.appendChild(b);
-}
 
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
