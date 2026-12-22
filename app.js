@@ -1370,17 +1370,10 @@ document.addEventListener("click", e => {
     const trouvees = grille?.querySelectorAll(".carte-annonce") || [];
     if (document.getElementById("search-input").value.trim()) trouvees.forEach(c => c.classList.add("mg-fluo"));
     clearTimeout(window.mgFinFluo);
-    if (!window.mgEcouteFluo) {
-      window.mgEcouteFluo = true;
-      const eteindre = e => {
-        if (e.type === "input" || e.target.closest?.("button, a, input, select, .titre-famille, .carte-annonce"))
-          document.querySelectorAll(".mg-fluo").forEach(c => c.classList.remove("mg-fluo"));
-      };
-      document.addEventListener("click", eteindre, true);
-      document.addEventListener("input", eteindre, true);
-    }
   }, 300);
 });
+
+document.head.insertAdjacentHTML("beforeend", '<style id="mg-fluo-style">.mg-fluo{outline:3px solid #39FF14;outline-offset:2px;animation:mgFluo 1s ease-in-out infinite}@keyframes mgFluo{0%,100%{outline-color:#39FF14;box-shadow:0 0 8px #39FF14,0 0 22px #39FF14}50%{outline-color:transparent;box-shadow:none}}</style>');
 
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
@@ -1481,6 +1474,7 @@ function rendreListe(listeComplete) {
     carte.className = `carte-annonce ${paletteTier}${dansLeRayon ? " carte-proche" : ""}`;
     carte.id = `carte-${a.id}`;
     carte.dataset.famille = idFamille(g.nom);
+    if (motRecherche || filtres.texte) carte.classList.add("mg-fluo");
     if (!(motRecherche || filtres.texte) && famillesPliees.has(idFamille(g.nom))) carte.style.display = "none";
     if (estALaUne(a)) carte.style.boxShadow = "0 0 0 2px #FACC15";
     if (idxCarte > 0) {
