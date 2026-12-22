@@ -1366,6 +1366,11 @@ document.addEventListener("click", e => {
     const grille = document.getElementById("liste-annonces-grille");
     const cible = grille?.querySelector(".carte-annonce") || grille;
     if (cible) { cible.style.scrollMarginTop = "90px"; cible.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    if (!document.getElementById("mg-fluo-style")) document.head.insertAdjacentHTML("beforeend", '<style id="mg-fluo-style">.mg-fluo{outline:3px solid #39FF14;outline-offset:2px;animation:mgFluo 1s ease-in-out infinite}@keyframes mgFluo{0%,100%{outline-color:#39FF14;box-shadow:0 0 8px #39FF14,0 0 22px #39FF14}50%{outline-color:transparent;box-shadow:none}}</style>');
+    const trouvees = grille?.querySelectorAll(".carte-annonce") || [];
+    trouvees.forEach(c => c.classList.add("mg-fluo"));
+    clearTimeout(window.mgFinFluo);
+    window.mgFinFluo = setTimeout(() => document.querySelectorAll(".mg-fluo").forEach(c => c.classList.remove("mg-fluo")), 6000);
   }, 300);
 });
 
