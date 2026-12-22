@@ -48,7 +48,7 @@ const DATA = [["Radisson Blu Okoumé Palace","Hôtel","Libreville","Estuaire","B
 ["Auberge de la Gare","Auberge","Owendo","Estuaire","Face gare d’Owendo","+241 06 97 78 87"],
 ["Azzelia’s Guest House","Auberge","Libreville","Estuaire","Akébé Ville","+241 04 55 66 24"],
 ["Hôtel Belinga","Hôtel","Makokou","Ogooué-Ivindo","Makokou",""]];
-const CENTRES = {"Libreville":[0.3924,9.4536],"Akanda":[0.487,9.429],"Owendo":[0.287,9.501],"Pointe-Denis":[0.33,9.36],"Franceville":[-1.633,13.583],"Moanda":[-1.567,13.2],"Lambaréné":[-0.7,10.24],"Mouila":[-1.869,11.056],"Mayumba":[-3.432,10.655],"Makokou":[0.574,12.864],"Port-Gentil":[-0.719,8.781],"Omboué":[-1.575,9.263],"Oyem":[1.6,11.579]};
+const CENTRES = {"Libreville":[0.3924,9.4536],"Akanda":[0.487,9.429],"Owendo":[0.287,9.501],"Pointe-Denis":[0.33,9.36],"Franceville":[-1.633,13.583],"Moanda":[-1.567,13.2],"Lambaréné":[-0.7,10.24],"Mouila":[-1.869,11.056],"Mayumba":[-3.432,10.655],"Makokou":[0.574,12.864],"Port-Gentil":[-0.719,8.781],"Omboué":[-1.575,9.263],"Oyem":[1.6,11.579],"Ntoum":[0.39,9.761],"Tchibanga":[-2.933,10.983],"Koulamoutou":[-1.137,12.464],"Lastoursville":[-0.817,12.72],"Bitam":[2.076,11.491]};
 const AUTRES = ["Ntoum","Pointe-Denis","Franceville","Moanda","Lambaréné","Mouila","Tchibanga","Mayumba","Makokou","Koulamoutou","Lastoursville","Port-Gentil","Omboué","Oyem","Bitam"];
 const cle = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/— a completer/g, '').replace(/\b(hotel|motel|auberge|residence|hoteliere|libreville|gabon|le|la|les|l)\b/g, '').replace(/[^a-z0-9]/g, '');
