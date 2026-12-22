@@ -1837,10 +1837,10 @@ function republierAnnonce(id) {
 }
 
 function trierEtGrouperAnnonces(data) {
-  const ORDRE = ['Maison','Appartement','Studio','Villa','Chambre','Bureau','Local commercial','Box','Hôtel','Motel','Auberge'];
+  const ORDRE = ['Annonces Facebook','Maison','Appartement','Studio','Villa','Chambre','Bureau','Local commercial','Box','Hôtel','Motel','Auberge'];
   const ms = (a) => { const d = a.dateCreation; if (!d) return 0; if (d.toMillis) return d.toMillis(); if (d.seconds) return d.seconds * 1000; const t = new Date(d).getTime(); return isNaN(t) ? 0 : t; };
   const groupes = {};
-  data.forEach(a => { const t = String(texte(a, 'type') || '').trim() || 'Autres'; (groupes[t] = groupes[t] || []).push(a); });
+  data.forEach(a => { const t = String(texte(a, 'type') || '').trim() || (a.sourceFacebook ? 'Annonces Facebook' : 'Autres'); (groupes[t] = groupes[t] || []).push(a); });
   const noms = Object.keys(groupes).sort((x, y) => { const i = ORDRE.indexOf(x), j = ORDRE.indexOf(y); return ((i < 0 ? 99 : i) - (j < 0 ? 99 : j)) || x.localeCompare(y); });
   const out = [];
   noms.forEach(n => { groupes[n].sort((x, y) => ms(y) - ms(x)); out.push({ __groupe: n, __n: groupes[n].length }); groupes[n].forEach(a => out.push(a)); });

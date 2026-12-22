@@ -1,8 +1,11 @@
 /* MALAGA : publier une annonce avec le seul lien Facebook (admin) */
 import { auth, onAuthStateChanged, db } from "./firebase-config.js";
+import { TYPES_BIEN, TYPES_ETABLISSEMENT_HOTEL } from "./malaga-reference.js";
 import { doc, collection, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const RESOLVE = "https://malaga-fb-resolve.malagagabon.workers.dev";
-const TYPE_FB = (new URLSearchParams(location.search).get("type") || "").trim().slice(0, 40);
+const normType = (t) => String(t || "").toLowerCase().replace(/[\u2019`]/g, "'").trim();
+const TYPE_DEMANDE = normType(new URLSearchParams(location.search).get("type"));
+const TYPE_FB = [...TYPES_BIEN, ...TYPES_ETABLISSEMENT_HOTEL].find((t) => normType(t) === TYPE_DEMANDE) || "";
 const echapper = (t) => String(t).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 
 async function copierImage(source) {
