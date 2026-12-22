@@ -636,6 +636,7 @@
       annonces.forEach(a => {
         const ligne = document.createElement("div");
         ligne.className = "ligne-annonce";
+        ligne.dataset.id = a.id;
         ligne.style.setProperty("--c", window.MALAGA_CAT.couleur(a.type));
         ligne.setAttribute("data-cat", "1");
         const photo = a.photos && a.photos[0];
@@ -747,7 +748,7 @@
 <script src="malaga-notif-pro.js?v=1796556013" defer></script>
 <script src="malaga-notif-panel.js?v=1796556789" defer></script>
 <script type="module" src="engagement.js?v=1797266413"></script>
-<script type="module" src="monetisation.js?v=1797955675509"></script>
+<script type="module" src="monetisation.js?v=1797955856872"></script>
 <script src="guide-alaune.js?v=1797947580"></script>
 </body>
 </html>
