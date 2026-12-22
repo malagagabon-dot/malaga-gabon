@@ -9,53 +9,59 @@ function estAdmin() {
 function norm(s) {
   return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
-function nomCategorie(carte) {
-  const h = document.getElementById(carte.dataset.famille || "");
-  const n = h && h.querySelector(".nom-cat");
-  return (n && n.textContent.trim()) || "";
-}
 function bouton(texte, fond, couleur) {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = texte;
-  b.style.cssText = "display:block;width:100%;padding:12px;margin-top:8px;background:" + fond + ";color:" + couleur + ";border:none;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;";
+  b.style.cssText = "display:block;width:100%;min-height:48px;padding:12px;margin-top:8px;background:" + fond + ";color:" + couleur + ";border:none;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;";
   return b;
 }
+function ouvrir(url) {
+  return (e) => { e.stopPropagation(); e.preventDefault(); window.open(url, "_blank"); };
+}
+
+/* Boutons d'ajout : une seule fois, sous le titre de chaque catégorie */
+function ajouterSousTitres(grille) {
+  grille.querySelectorAll(".titre-famille").forEach(h => {
+    if (h.nextElementSibling?.classList.contains("admin-ajout-cat")) return;
+    const fb = h.id === "famille-annonces-facebook";
+    const nom = h.querySelector(".nom-cat")?.textContent.trim() || "";
+    const carte = grille.querySelector('.carte-annonce[data-famille="' + h.id + '"]');
+    const teinte = (carte && getComputedStyle(carte).getPropertyValue("--c").trim()) || "#FB923C";
+    const zone = document.createElement("div");
+    zone.className = "admin-ajout-cat";
+    zone.dataset.famille = h.id; /* suit le pliage de la catégorie */
+    zone.style.gridColumn = "1 / -1";
+    if (h.querySelector(".fleche-fam")?.textContent === "▶") zone.style.display = "none";
+    if (!fb) {
+      const bAjout = bouton("➕ Ajouter " + (GENRE[norm(nom)] || "nouveau") + " " + nom, teinte, "#0B1220");
+      bAjout.onclick = ouvrir("publier.html?type=" + encodeURIComponent(nom));
+      zone.appendChild(bAjout);
+    }
+    const bFb = bouton("➕ Ajouter lien Facebook" + (fb ? "" : " · " + nom), "#5B9DFF", "#0B1220");
+    bFb.onclick = ouvrir("publier.html?fb=1" + (fb ? "" : "&type=" + encodeURIComponent(nom)));
+    zone.appendChild(bFb);
+    h.after(zone);
+  });
+}
+
+/* Sur l'annonce en tête de catégorie : Modifier et Supprimer seulement */
 function ajouterBarres() {
   const grille = document.getElementById("liste-annonces-grille");
   if (!grille || !estAdmin()) return;
-  /* Nettoyage : jamais de boutons sur les cartes masquées derrière « Voir tout » */
+  ajouterSousTitres(grille);
   grille.querySelectorAll(".carte-autre .admin-3btn").forEach(x => x.remove());
-  /* Uniquement l'annonce unique visible en tête de chaque catégorie */
   grille.querySelectorAll('[id^="carte-"][data-famille]:not(.carte-autre)').forEach(carte => {
     if (carte.dataset.famille === "famille-annonces-facebook") return;
     if (carte.querySelector(".admin-3btn")) return;
     const id = carte.id.replace(/^carte-/, "");
-    const nom = nomCategorie(carte);
-    const genre = GENRE[norm(nom)] || "nouveau";
     const titre = (carte.querySelector("h3,h2,.carte-titre,.titre")?.textContent || "").trim() || "cette annonce";
-
     const barre = document.createElement("div");
     barre.className = "admin-3btn";
     barre.style.cssText = "padding:0 12px 12px;";
 
-    const bAjout = bouton("➕ Ajouter " + genre + (nom ? " " + nom : ""), "var(--c,#0A7A45)", "#0B1220");
-    bAjout.onclick = (e) => {
-      e.stopPropagation(); e.preventDefault();
-      window.open("publier.html" + (nom ? "?type=" + encodeURIComponent(nom) : ""), "_blank");
-    };
-
-    const bFb = bouton("➕ Ajouter lien Facebook" + (nom ? " · " + nom : ""), "#5B9DFF", "#0B1220");
-    bFb.onclick = (e) => {
-      e.stopPropagation(); e.preventDefault();
-      window.open("publier.html?fb=1" + (nom ? "&type=" + encodeURIComponent(nom) : ""), "_blank");
-    };
-
     const bModif = bouton("✏️ Modifier l'annonce", "#0A7A45", "#fff");
-    bModif.onclick = (e) => {
-      e.stopPropagation(); e.preventDefault();
-      window.open("admin.html?modifier=" + encodeURIComponent(id), "_blank");
-    };
+    bModif.onclick = ouvrir("admin.html?modifier=" + encodeURIComponent(id));
 
     const bSuppr = bouton("🗑️ Supprimer", "#EF4444", "#fff");
     bSuppr.onclick = async (e) => {
@@ -73,8 +79,6 @@ function ajouterBarres() {
       }
     };
 
-    barre.appendChild(bAjout);
-    barre.appendChild(bFb);
     barre.appendChild(bModif);
     barre.appendChild(bSuppr);
     carte.appendChild(barre);
@@ -84,23 +88,3 @@ const grille = document.getElementById("liste-annonces-grille");
 if (grille) new MutationObserver(ajouterBarres).observe(grille, { childList: true });
 onAuthStateChanged(auth, ajouterBarres);
 ajouterBarres();
-
-/* Catégorie Annonces Facebook : bouton « Ajouter lien Facebook » au-dessus de « Supprimer » */
-function ajouterBoutonFacebook() {
-  const g = document.getElementById("liste-annonces-grille");
-  if (!g || !estAdmin()) return;
-  g.querySelectorAll('[id^="carte-"][data-famille="famille-annonces-facebook"]:not(.carte-autre)').forEach(carte => {
-    if (carte.querySelector(".admin-fb-ajout")) return;
-    const barre = document.createElement("div");
-    barre.className = "admin-fb-ajout";
-    barre.style.cssText = "padding:0 12px;";
-    const b = bouton("➕ Ajouter lien Facebook", "var(--c,#5B9DFF)", "#0B1220");
-    b.onclick = (e) => { e.stopPropagation(); e.preventDefault(); window.open("publier.html?fb=1", "_blank"); };
-    barre.appendChild(b);
-    const suppr = carte.querySelector(".fb-suppr-admin");
-    if (suppr) carte.insertBefore(barre, suppr); else carte.appendChild(barre);
-  });
-}
-if (grille) new MutationObserver(ajouterBoutonFacebook).observe(grille, { childList: true });
-onAuthStateChanged(auth, ajouterBoutonFacebook);
-ajouterBoutonFacebook();
