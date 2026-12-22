@@ -2386,3 +2386,7 @@ function initProvince() {
     rendreTout();
   };
 }
+
+window.mgOuvrirFiche = afficherDetail;
+window.mgAnnonces = () => toutesLesAnnonces;
+window.mgEstALaUne = estALaUne;
