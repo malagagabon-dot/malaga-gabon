@@ -342,6 +342,7 @@ function fermerSuggestionsRecherche() {
 }
 
 function initAutocompleteRecherche() {
+  return; /* remplacé par les propositions de recherche */
   const input = document.getElementById("search-input");
   const liste = document.getElementById("search-suggestions");
   if (!input || !liste) return;
@@ -847,11 +848,8 @@ function appliquerFiltres(liste) {
     const okPrixExact = !filtres.prixExact || a.prix === parseInt(filtres.prixExact);
     const okDisponibles = !filtres.disponibles || !a.statut || a.statut.toLowerCase().includes("dispon");
     const okRecentes = !filtres.recentes || (a.dateCreation?.toMillis?.() > (Date.now() - 7 * 24 * 60 * 60 * 1000));
-    const okTexte = !filtres.texte ||
-      (a.titre || "").toLowerCase().includes(filtres.texte) ||
-      (a.quartier || "").toLowerCase().includes(filtres.texte) ||
-      (a.arrondissement || "").toLowerCase().includes(filtres.texte) ||
-      (a.commune || "").toLowerCase().includes(filtres.texte);
+    (window.mgToutes ||= new Map()).set(a.id, a);
+    const okTexte = !filtres.texte || correspond(a, filtres.texte);
     const okFavoris = !modeFavoris || estFavori(a.id);
     const okVendeur = !filtres.vendeur || getCategorieVendeur(a) === filtres.vendeur;
 
@@ -1303,7 +1301,7 @@ function texteComplet(a) {
   function proposer(champ) {
     fermer();
     const saisie = simplifier(champ.value).trim();
-    const liste = annoncesRecherche, trouves = new Map();
+    const liste = champ.id === "search-input" ? [...(window.mgToutes?.values() || [])] : annoncesRecherche, trouves = new Map();
     const ajouter = (icone, texte, a) => {
       if (!texte || (saisie && !simplifier(texte).includes(saisie))) return;
       if (!trouves.has(texte)) trouves.set(texte, { icone, texte, ids: new Set() });
@@ -1340,19 +1338,33 @@ function texteComplet(a) {
         champ.dispatchEvent(new Event("input", { bubbles: true }));
         fermer();
         champ.blur();
+        if (champ.id === "search-input") document.getElementById("btnRechercher").click();
       };
       panneau.appendChild(b);
     });
+    if (champ.id === "search-input") panneau.style.cssText += "position:absolute;left:0;right:0;z-index:1000;top:" + (champ.offsetTop + champ.offsetHeight) + "px;";
     champ.parentElement.appendChild(panneau);
     requestAnimationFrame(() => { panneau.style.opacity = "1"; });
     minuteur = setTimeout(fermer, 6000);
   }
-  const estChamp = e => e.target.matches?.("#mg-recherche input");
+  const estChamp = e => e.target.matches?.("#mg-recherche input, #search-input");
   document.addEventListener("input", e => { if (estChamp(e)) proposer(e.target); });
   document.addEventListener("focusin", e => { if (estChamp(e)) proposer(e.target); });
   document.addEventListener("keydown", e => { if (estChamp(e) && (e.key === "Enter" || e.key === "Escape")) { fermer(); e.target.blur(); } });
-  document.addEventListener("click", e => { if (!e.target.closest?.("#mg-recherche")) fermer(); }, true);
+  document.addEventListener("click", e => { if (!e.target.closest?.("#mg-recherche, .search-bar")) fermer(); }, true);
 })();
+
+function correspond(a, saisie) {
+  const mots = simplifier(saisie).replace(/(\d)[ .](?=\d{3}\b)/g, "$1").match(/\d+ (chambre|salon|douche|toilette|piece)s?\b|\S+/g) || [];
+  const texte = texteComplet(a);
+  return mots.every(m => /^\d+ /.test(m) ? new RegExp("(^|\\D)" + m.replace(/s$/, "")).test(texte) : texte.includes(m));
+}
+document.addEventListener("click", e => {
+  if (e.target.closest?.("#btnRechercher")) setTimeout(() => {
+    document.getElementById("mg-propositions")?.remove();
+    document.getElementById("liste-annonces-grille")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 300);
+});
 
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
@@ -1453,11 +1465,11 @@ function rendreListe(listeComplete) {
     carte.className = `carte-annonce ${paletteTier}${dansLeRayon ? " carte-proche" : ""}`;
     carte.id = `carte-${a.id}`;
     carte.dataset.famille = idFamille(g.nom);
-    if (!motRecherche && famillesPliees.has(idFamille(g.nom))) carte.style.display = "none";
+    if (!(motRecherche || filtres.texte) && famillesPliees.has(idFamille(g.nom))) carte.style.display = "none";
     if (estALaUne(a)) carte.style.boxShadow = "0 0 0 2px #FACC15";
     if (idxCarte > 0) {
       carte.classList.add("carte-autre");
-      if (!motRecherche && !famillesAutresOuvertes.has(g.nom)) carte.classList.add("carte-autre-cachee");
+      if (!(motRecherche || filtres.texte) && !famillesAutresOuvertes.has(g.nom)) carte.classList.add("carte-autre-cachee");
     }
     carte.style.setProperty("--couleur-type", paletteType);
     const photoReelle = a.photos && a.photos[0];
@@ -1522,10 +1534,10 @@ function rendreListe(listeComplete) {
       t.dataset.famille = carte.dataset.famille;
       t.textContent = "📍 " + q + " (" + tous.filter(x => quartierDe(x) === q).length + ")";
       t.style.cssText = "grid-column:1/-1;font-weight:800;font-size:14px;padding:6px 10px;margin-top:6px;border-left:4px solid #FACC15;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;";
-      if (!motRecherche && famillesPliees.has(t.dataset.famille)) t.style.display = "none";
+      if (!(motRecherche || filtres.texte) && famillesPliees.has(t.dataset.famille)) t.style.display = "none";
       if (idxCarte > 0) {
         t.classList.add("carte-autre");
-        if (!motRecherche && !famillesAutresOuvertes.has(g.nom)) t.classList.add("carte-autre-cachee");
+        if (!(motRecherche || filtres.texte) && !famillesAutresOuvertes.has(g.nom)) t.classList.add("carte-autre-cachee");
       }
       container.appendChild(t);
     }
