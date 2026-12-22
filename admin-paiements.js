@@ -1,6 +1,7 @@
 (function () {
   const TARIFS = { 1: ["24 h", 1000], 7: ["7 jours", 5000], 30: ["30 jours", 50000] };
   const tarif = d => TARIFS[d][0] + " : " + TARIFS[d][1].toLocaleString("fr-FR") + " FCFA";
+  const prixDe = d => d.montant ? TARIFS[d.duree || 7][0] + " : " + d.montant.toLocaleString("fr-FR") + " FCFA" : tarif(d.duree || 7);
   const LIBELLES = { demandee: "Demandée", acceptee: "Acceptée, attente du paiement", paiement_declare: "Paiement déclaré" };
   const JOUR = 86400000;
   let demandes = [], occupants = [], boite = null, minuterie = null, chaine = Promise.resolve();
@@ -62,7 +63,7 @@
   async function activer(d) {
     if (demandes.some(x => x.id !== d.id && norm(x.transactionId) === norm(d.transactionId) && ["active", "annulee"].includes(x.statut)))
       return alert("Cet ID de transaction a déjà servi.");
-    if (!confirm("Avez-vous vérifié la réception dans VOTRE SMS ou solde ?\n" + tarif(d.duree || 7) + "\nID : " + d.transactionId)) return;
+    if (!confirm("Avez-vous vérifié la réception dans VOTRE SMS ou solde ?\n" + prixDe(d) + "\nID : " + d.transactionId)) return;
     const refA = bdd().collection("annonces").doc(d.annonceId);
     const refD = bdd().collection("demandesPaiement").doc(d.id);
     const autres = await lireOccupants();
@@ -145,7 +146,7 @@
     else if (n.length === 8) n = "241" + n;
     const t = {
       demandee: "nous avons bien reçu votre demande.",
-      acceptee: "votre demande est acceptée. Montant : " + tarif(d.duree || 7) + ". Payez sous 2 h au numéro : ........ puis saisissez l'ID de transaction dans Mes annonces.",
+      acceptee: "votre demande est acceptée. Montant : " + prixDe(d) + ". Payez sous 2 h au numéro : ........ puis saisissez l'ID de transaction dans Mes annonces.",
       paiement_declare: "votre paiement est en cours de vérification.",
       active: "votre annonce est validée à la une, du " + quand(ms(d.dateDebut)) + " au " + quand(ms(d.dateFin)) + ".",
       refusee: "votre demande a été refusée." + (d.motifRefus ? " Motif : " + d.motifRefus : " Contactez-nous pour en savoir plus.")
@@ -160,7 +161,7 @@
     titreSection("Demandes à traiter (" + aTraiter.length + ")");
     aTraiter.forEach(d => {
       const expiree = d.statut === "acceptee" && ms(d.dateAccord) && maintenant - ms(d.dateAccord) > JOUR;
-      const c = carte(el("b", d.id.slice(0, 6) + " · " + (expiree ? "Accord expiré" : LIBELLES[d.statut])), titreDe(d.annonceId), el("div", tarif(d.duree || 7)));
+      const c = carte(el("b", d.id.slice(0, 6) + " · " + (expiree ? "Accord expiré" : LIBELLES[d.statut])), titreDe(d.annonceId), el("div", prixDe(d)));
       const qui = el("div", "Demandeur : …");
       c.insertBefore(qui, c.children[1]);
       bdd().collection("users").doc(d.userId).get().then(s => {
@@ -210,7 +211,7 @@
     const orphelines = demandes.filter(d => d.statut === "active" && ms(d.dateFin) > maintenant && !presentes.has(d.annonceId));
     if (orphelines.length) {
       titreSection("⚠️ Payées sans place (annonce supprimée ou retirée)");
-      orphelines.forEach(d => carte(el("b", d.id.slice(0, 6) + " · " + tarif(d.duree || 7)), titreDe(d.annonceId))
+      orphelines.forEach(d => carte(el("b", d.id.slice(0, 6) + " · " + prixDe(d)), titreDe(d.annonceId))
         .append(bouton("Clore (remboursé ou avoir)", () => enSerie(() => annulerReservation(d)))));
     }
 
@@ -218,7 +219,7 @@
       .sort((x, y) => ms(y.dateCreation) - ms(x.dateCreation)).slice(0, 10);
     if (passe.length) {
       titreSection("Historique (10 derniers)");
-      passe.forEach(d => carte(el("div", d.id.slice(0, 6) + " · " + (d.statut === "active" ? "Terminée" : d.statut === "annulee" ? "Annulée" : "Refusée") + " · " + tarif(d.duree || 7)), titreDe(d.annonceId)));
+      passe.forEach(d => carte(el("div", d.id.slice(0, 6) + " · " + (d.statut === "active" ? "Terminée" : d.statut === "annulee" ? "Annulée" : "Refusée") + " · " + prixDe(d)), titreDe(d.annonceId)));
     }
   }
 

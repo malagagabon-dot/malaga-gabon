@@ -78,6 +78,21 @@ function lienWA(id, demandeId, duree, date) {
   ].filter((l, i, t) => l || t[i - 1]).join("\n");
   return `https://wa.me/${WA}?text=${encodeURIComponent(texte)}`;
 }
+function lienPaiement(d, tx, operateur) {
+  const montant = d.montant || TARIFS[d.duree || 7][1];
+  const texte = [
+    "💰 Paiement déclaré « À la une »",
+    "Réf. demande : " + d.id.slice(0, 6),
+    "Annonce : " + (annonces[d.annonceId]?.titre || d.annonceId),
+    "Montant : " + montant.toLocaleString("fr-FR") + " FCFA",
+    "Opérateur : " + (operateur === "moov" ? "Moov Money" : "Airtel Money"),
+    "ID de transaction : " + tx,
+    "",
+    "👉 Vérifier et activer (admin) :",
+    new URL("admin.html?demande=" + encodeURIComponent(d.id), location.href).href
+  ].join("\n");
+  return `https://wa.me/${WA}?text=${encodeURIComponent(texte)}`;
+}
 const annuler = d => bouton("Annuler ma demande", async () => {
   if (confirm("Annuler cette demande ?")) await updateDoc(doc(db, "demandesPaiement", d.id), { statut: "annulee" });
 }, "#E5E7EB");
@@ -112,15 +127,20 @@ function remplir(bloc, id) {
     const tx = el("input", "", "width:100%;box-sizing:border-box;margin-top:8px;padding:8px;");
     tx.placeholder = "ID de transaction"; tx.maxLength = 60; tx.value = s.tx;
     tx.oninput = () => { s.tx = tx.value; };
-    return bloc.append(el("div", "Montant : " + tarif(duree)), el("b", "✅ Demande acceptée : payez au numéro indiqué sur WhatsApp, puis saisissez l'ID."), op, tx,
+    return bloc.append(el("div", "Montant : " + (d.montant ? d.montant.toLocaleString("fr-FR") + " FCFA" : tarif(duree))), el("b", "✅ Demande acceptée : payez au numéro indiqué sur WhatsApp, puis saisissez l'ID."), op, tx,
       bouton("Envoyer l'ID de transaction", async () => {
         const v = tx.value.trim();
         if (!v) return alert("Saisissez l'ID de transaction.");
         await updateDoc(doc(db, "demandesPaiement", d.id), { statut: "paiement_declare", transactionId: v, operateur: op.value });
         delete saisies[id];
+        location.href = lienPaiement(d, v, op.value);
       }), annuler(d));
   }
-  if (d?.statut === "paiement_declare") return bloc.append(el("div", "🔎 Paiement déclaré, vérification en cours. Votre place dans la file sera fixée à la validation."));
+  if (d?.statut === "paiement_declare") {
+    const l = el("a", "💬 Prévenir MALAGA sur WhatsApp", "display:block;margin-top:6px;font-weight:700;");
+    l.href = lienPaiement(d, d.transactionId, d.operateur);
+    return bloc.append(el("div", "🔎 Paiement déclaré, vérification en cours. Votre place dans la file sera fixée à la validation."), l);
+  }
   if (expiree) bloc.append(el("div", "⌛ Accord expiré (24 h sans paiement). Vous pouvez refaire une demande."));
   if (d?.statut === "refusee") bloc.append(el("div", "🚫 Dernière demande refusée." + (d.motifRefus ? " Motif : " + d.motifRefus : "")));
   if ((a.statut && a.statut !== "disponible") || a.masquee) return bloc.append(el("div", "Option indisponible : annonce non disponible."));
@@ -148,7 +168,7 @@ function remplir(bloc, id) {
   bloc.append(sel, apercu, el("div", AVERTISSEMENT + (libre ? "\n• File d'attente : l'ordre est celui des paiements vérifiés. Les dates sont confirmées à la validation." : ""), "white-space:pre-line;font-size:13px;line-height:1.5;"),
     bouton(libre ? "Réserver" : "Activer", async () => {
       const ref = await addDoc(collection(db, "demandesPaiement"), {
-        userId: uid, annonceId: id, option: "alaune", duree: Number(sel.value), statut: "demandee", dateCreation: serverTimestamp()
+        userId: uid, annonceId: id, option: "alaune", duree: Number(sel.value), montant: TARIFS[sel.value][1], statut: "demandee", dateCreation: serverTimestamp()
       });
       ouverts.delete(id);
       location.href = lienWA(id, ref.id, sel.value);

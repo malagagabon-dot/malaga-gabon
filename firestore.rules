@@ -222,7 +222,11 @@ service cloud.firestore {
     match /demandesPaiement/{id} {
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(["userId", "annonceId", "option", "statut", "dateCreation", "duree"])
+        && request.resource.data.keys().hasOnly(["userId", "annonceId", "option", "statut", "dateCreation", "duree", "montant"])
+        && (!("montant" in request.resource.data)
+          || (request.resource.data.duree == 1 && request.resource.data.montant == 1000)
+          || (request.resource.data.duree == 7 && request.resource.data.montant == 5000)
+          || (request.resource.data.duree == 30 && request.resource.data.montant == 50000))
         && request.resource.data.duree in [1, 7, 30]
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.option in ["alaune", "remontee", "badge"]
