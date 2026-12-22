@@ -16,6 +16,7 @@ const AVERTISSEMENT = `⚠️ AVANT DE PAYER
 
 Aide : WhatsApp +241 60 14 19 24 ou malagagabon@gmail.com`;
 
+let profil = {};
 let uid = null, demandes = [], annonces = {}, occ = [null, null], stops = [];
 const ouverts = new Set(), choix = {}, saisies = {};
 const liste = document.getElementById("listeDashboard");
@@ -54,8 +55,27 @@ function bouton(texte, action, fond = "#FACC15") {
   };
   return b;
 }
-function lienWA(id, ref, duree) {
-  const texte = `Bonjour MALAGA, je demande l'option « À la une » (${tarif(duree)}).\nRéférence : ${ref}\nAnnonce : ${annonces[id]?.titre || id}\nhttps://malaga-partage.malagagabon.workers.dev/a/${encodeURIComponent(id)}`;
+function lienWA(id, demandeId, duree, date) {
+  const a = annonces[id] || {};
+  const nom = [profil.prenom, profil.nomFamille || profil.nom].filter(Boolean).join(" ") || profil.nomEntreprise || profil.displayName || auth.currentUser?.displayName || "Non renseigné";
+  const tel = profil.whatsapp || profil.telephone || profil.tel || profil.phone || "Non renseigné";
+  const texte = [
+    "⭐ Demande « À la une »",
+    "Réf. demande : " + demandeId.slice(0, 6),
+    "Date : " + quand(date || Date.now()),
+    "Durée et tarif : " + tarif(duree),
+    "",
+    "Demandeur : " + nom,
+    "Téléphone : " + tel,
+    "Email : " + (auth.currentUser?.email || "Non renseigné"),
+    "",
+    "Annonce : " + (a.titre || id),
+    a.prix ? "Prix : " + Number(a.prix).toLocaleString("fr-FR") + " FCFA" : "",
+    a.quartier || a.ville ? "Lieu : " + [a.quartier, a.ville].filter(Boolean).join(", ") : "",
+    "",
+    "👉 Traiter la demande (admin) :",
+    new URL("admin.html?demande=" + encodeURIComponent(demandeId), location.href).href
+  ].filter((l, i, t) => l || t[i - 1]).join("\n");
   return `https://wa.me/${WA}?text=${encodeURIComponent(texte)}`;
 }
 const annuler = d => bouton("Annuler ma demande", async () => {
@@ -80,7 +100,7 @@ function remplir(bloc, id) {
   const duree = d?.duree || 7;
   if (d?.statut === "demandee") {
     const l = el("a", "💬 Envoyer la demande sur WhatsApp", "display:block;margin-top:6px;font-weight:700;");
-    l.href = lienWA(id, d.id.slice(0, 6), duree);
+    l.href = lienWA(id, d.id, duree, ms(d.dateCreation));
     return bloc.append(el("div", "⏳ Demande enregistrée. Ne payez pas avant notre accord."), l, annuler(d));
   }
   const expiree = d?.statut === "acceptee" && ms(d.dateAccord) && Date.now() - ms(d.dateAccord) > JOUR;
@@ -102,7 +122,7 @@ function remplir(bloc, id) {
   }
   if (d?.statut === "paiement_declare") return bloc.append(el("div", "🔎 Paiement déclaré, vérification en cours. Votre place dans la file sera fixée à la validation."));
   if (expiree) bloc.append(el("div", "⌛ Accord expiré (24 h sans paiement). Vous pouvez refaire une demande."));
-  if (d?.statut === "refusee") bloc.append(el("div", "🚫 Dernière demande refusée."));
+  if (d?.statut === "refusee") bloc.append(el("div", "🚫 Dernière demande refusée." + (d.motifRefus ? " Motif : " + d.motifRefus : "")));
   if ((a.statut && a.statut !== "disponible") || a.masquee) return bloc.append(el("div", "Option indisponible : annonce non disponible."));
 
   const libre = Math.max(0, ...file.map(c => c.fin));
@@ -131,7 +151,7 @@ function remplir(bloc, id) {
         userId: uid, annonceId: id, option: "alaune", duree: Number(sel.value), statut: "demandee", dateCreation: serverTimestamp()
       });
       ouverts.delete(id);
-      location.href = lienWA(id, ref.id.slice(0, 6), sel.value);
+      location.href = lienWA(id, ref.id, sel.value);
     }),
     bouton("Fermer", () => { ouverts.delete(id); remplir(bloc, id); }, "#E5E7EB"));
 }
@@ -159,7 +179,9 @@ onAuthStateChanged(auth, user => {
   stops.forEach(s => s()); stops = [];
   uid = user ? user.uid : null;
   occ = [null, null];
+  profil = {};
   if (!uid) return;
+  stops.push(onSnapshot(doc(db, "users", uid), s => { profil = s.data() || {}; afficher(true); }, e => console.error(e)));
   const erreur = e => { console.error("À la une :", e); panne = e.code || e.message; afficher(true); };
   stops.push(onSnapshot(query(collection(db, "demandesPaiement"), where("userId", "==", uid)), s => {
     demandes = s.docs.map(x => ({ id: x.id, ...x.data() }));

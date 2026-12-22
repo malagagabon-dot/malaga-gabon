@@ -4,6 +4,8 @@
   const LIBELLES = { demandee: "Demandée", acceptee: "Acceptée, attente du paiement", paiement_declare: "Paiement déclaré" };
   const JOUR = 86400000;
   let demandes = [], occupants = [], boite = null, minuterie = null, chaine = Promise.resolve();
+  const cible = new URLSearchParams(location.search).get("demande");
+  let cibleVue = false;
   const norm = v => String(v || "").replace(/\s/g, "").toUpperCase();
   const ms = t => !t ? 0 : typeof t === "number" ? t : t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000;
   const quand = t => new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -146,7 +148,7 @@
       acceptee: "votre demande est acceptée. Montant : " + tarif(d.duree || 7) + ". Payez sous 2 h au numéro : ........ puis saisissez l'ID de transaction dans Mes annonces.",
       paiement_declare: "votre paiement est en cours de vérification.",
       active: "votre annonce est validée à la une, du " + quand(ms(d.dateDebut)) + " au " + quand(ms(d.dateFin)) + ".",
-      refusee: "votre demande a été refusée. Contactez-nous pour en savoir plus."
+      refusee: "votre demande a été refusée." + (d.motifRefus ? " Motif : " + d.motifRefus : " Contactez-nous pour en savoir plus.")
     };
     location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent("Bonjour, MALAGA « À la une » (réf. " + d.id.slice(0, 6) + ") : " + t[etat]);
   }
@@ -159,11 +161,27 @@
     aTraiter.forEach(d => {
       const expiree = d.statut === "acceptee" && ms(d.dateAccord) && maintenant - ms(d.dateAccord) > JOUR;
       const c = carte(el("b", d.id.slice(0, 6) + " · " + (expiree ? "Accord expiré" : LIBELLES[d.statut])), titreDe(d.annonceId), el("div", tarif(d.duree || 7)));
+      const qui = el("div", "Demandeur : …");
+      c.insertBefore(qui, c.children[1]);
+      bdd().collection("users").doc(d.userId).get().then(s => {
+        const u = s.data() || {};
+        qui.textContent = "Demandeur : " + ([u.prenom, u.nomFamille || u.nom].filter(Boolean).join(" ") || u.nomEntreprise || u.displayName || "?") + " · " + (u.whatsapp || u.telephone || u.tel || u.phone || "sans numéro");
+      });
+      if (d.id === cible) {
+        c.style.border = "3px solid #FACC15";
+        if (!cibleVue) { cibleVue = true; setTimeout(() => c.scrollIntoView({ behavior: "smooth", block: "center" }), 400); }
+      }
       if (d.statut === "demandee") c.append(bouton("Accepter", async () => { await ref(d.id).update({ statut: "acceptee", dateAccord: FV().serverTimestamp() }); await prevenir(d, "acceptee"); }));
       if (d.statut === "paiement_declare")
         c.append(el("div", (d.operateur === "moov" ? "Moov" : "Airtel") + " · ID : " + d.transactionId), bouton("Activer", () => enSerie(() => activer(d))));
-      c.append(bouton("💬 WhatsApp", () => prevenir(d, d.statut)), bouton("Refuser", async () => { if (confirm("Refuser cette demande ?")) { await ref(d.id).update({ statut: "refusee" }); await prevenir(d, "refusee"); } }));
+      c.append(bouton("💬 WhatsApp", () => prevenir(d, d.statut)), bouton("Refuser", async () => { const motif = prompt("Motif du refus :"); if (motif === null) return; await ref(d.id).update({ statut: "refusee", motifRefus: motif.trim() }); await prevenir(Object.assign({}, d, { motifRefus: motif.trim() }), "refusee"); }));
     });
+
+    if (cible && !cibleVue && demandes.length) {
+      cibleVue = true;
+      const x = demandes.find(d => d.id === cible);
+      alert(x ? "Cette demande n'est plus à traiter (statut : " + x.statut + ")." : "Demande introuvable.");
+    }
 
     const lignes = [];
     occupants.forEach(a => {
@@ -214,7 +232,8 @@
 
   function demarrer() {
     const page = document.getElementById("page-alune");
-    if (!page || !window.dbAdmin || !window.firebase || !firebase.auth().currentUser) return setTimeout(demarrer, 800);
+    if (!page || !window.dbAdmin || !window.firebase || firebase.auth().currentUser?.email !== "malagagabon@gmail.com") return setTimeout(demarrer, 800);
+    if (cible) showPage("alune");
     boite = document.createElement("div");
     page.insertBefore(boite, page.children[2] || null);
     const erreur = e => { boite.textContent = "Données illisibles : " + e.code; };
