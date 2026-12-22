@@ -136,33 +136,33 @@ function remplir(bloc, id) {
     bouton("Fermer", () => { ouverts.delete(id); remplir(bloc, id); }, "#E5E7EB"));
 }
 
-function afficher(forcer) {
-  if (!uid) return;
-  liste.querySelectorAll(".partage-annonce").forEach(partage => {
-    const lien = partage.querySelector(".partage-lien");
-    if (!lien) return;
-    const id = decodeURIComponent(lien.textContent.split("/a/")[1] || "");
-    if (!id) return;
-    let bloc = partage.querySelector(".bloc-alaune");
-    if (bloc && !forcer) return;
-    if (!bloc) {
-      bloc = el("div", "", "margin-top:10px;padding:10px;border:2px solid #FACC15;border-radius:10px;");
-      bloc.className = "bloc-alaune";
-      partage.append(bloc);
-    }
-    remplir(bloc, id);
+let panne = "";
+const panneau = el("div", "", "margin:16px;");
+if (liste) liste.before(panneau); else (document.querySelector("main") || document.body).prepend(panneau);
+
+function afficher() {
+  if (!uid) return panneau.replaceChildren();
+  panneau.replaceChildren(el("h3", "⭐ Mettre à la une"));
+  if (panne) panneau.append(el("div", "Erreur : " + panne));
+  const ids = Object.keys(annonces);
+  if (!ids.length) panneau.append(el("div", "Aucune annonce trouvée pour ce compte (ou chargement en cours)."));
+  ids.forEach(id => {
+    const carte = el("div", "", "margin-top:10px;padding:10px;border:2px solid #FACC15;border-radius:10px;");
+    const contenu = el("div");
+    carte.append(el("b", annonces[id].titre || id), contenu);
+    panneau.append(carte);
+    remplir(contenu, id);
   });
 }
 
-new MutationObserver(() => afficher(false)).observe(liste, { childList: true, subtree: true });
-setInterval(() => { if (!liste.contains(document.activeElement)) afficher(true); }, 60000);
+setInterval(() => { if (!panneau.contains(document.activeElement)) afficher(); }, 60000);
 
 onAuthStateChanged(auth, user => {
   stops.forEach(s => s()); stops = [];
   uid = user ? user.uid : null;
   occ = [null, null];
   if (!uid) return;
-  const erreur = e => console.error("À la une :", e);
+  const erreur = e => { console.error("À la une :", e); panne = e.code || e.message; afficher(); };
   stops.push(onSnapshot(query(collection(db, "demandesPaiement"), where("userId", "==", uid)), s => {
     demandes = s.docs.map(x => ({ id: x.id, ...x.data() }));
     afficher(true);
