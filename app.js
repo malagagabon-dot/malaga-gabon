@@ -1249,7 +1249,7 @@ function quartierDe(a) {
 function trierParQuartier(items) {
   const m = new Map();
   items.forEach(a => { const q = quartierDe(a); if (!m.has(q)) m.set(q, []); m.get(q).push(a); });
-  return [...m.keys()].sort((x, y) => (x === SANS_QUARTIER) - (y === SANS_QUARTIER)).flatMap(q => m.get(q));
+  return [...m.keys()].sort((x, y) => (x === SANS_QUARTIER) - (y === SANS_QUARTIER) || x.localeCompare(y, "fr")).flatMap(q => m.get(q));
 }
 document.head.insertAdjacentHTML("beforeend", "<style>.titre-quartier.carte-autre-cachee{display:none!important}</style>");
 
