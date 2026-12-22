@@ -1612,7 +1612,8 @@ function rendreMarqueurs(liste) {
     // Marge réduite + zoom max relevé : resserre la vue sur le nuage de
     // points réel (au lieu de laisser une large bande de mer/forêt vide
     // autour), sans toucher à la taille du cadre de la carte (gérée en CSS).
-    map.flyToBounds(bounds, { padding: [10, 10], maxZoom: 16, duration: 0.6 });
+    const zone = filtres.commune ? bounds : liste.filter(a => ["Libreville","Akanda","Owendo"].includes(a.commune) ? a.lat : false).map(a => [a.lat, a.lng]);
+    map.flyToBounds(zone.length ? zone : bounds, { padding: [10, 10], maxZoom: 16, duration: 0.6 });
   } else {
     recentrerSurZoneFiltre();
   }
