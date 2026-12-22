@@ -1857,7 +1857,7 @@ function loadAnnonces(liste) {
   }
 
   tbody.innerHTML = trierEtGrouperAnnonces(data).map(a => {
-    if (a.__groupe) return `<tr><td colspan="8" style="${window.MALAGA_CAT.styleGroupe(a.__groupe)}">${escapeHTML(a.__groupe)} (${a.__n})</td></tr>`;
+    if (a.__groupe) return `<tr><td colspan="8" style="${window.MALAGA_CAT.styleGroupe(a.__groupe)}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>${escapeHTML(a.__groupe)} (${a.__n})</span><a href="publier.html?fb=1${(a.__groupe === 'Autres' || a.__groupe === 'Annonces Facebook') ? '' : '&type=' + encodeURIComponent(a.__groupe)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="background:#5B9DFF;color:#0B1220;font-weight:800;font-size:12px;padding:6px 12px;border-radius:8px;text-decoration:none;white-space:nowrap;">➕ Ajouter lien Facebook</a></div></td></tr>`;
     const titre = texte(a, 'titre', 'title');
     return `
       <tr style="${a.masquee ? 'opacity:.55;' : ''}">

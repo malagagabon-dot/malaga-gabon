@@ -2,6 +2,8 @@
 import { auth, onAuthStateChanged, db } from "./firebase-config.js";
 import { doc, collection, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const RESOLVE = "https://malaga-fb-resolve.malagagabon.workers.dev";
+const TYPE_FB = (new URLSearchParams(location.search).get("type") || "").trim().slice(0, 40);
+const echapper = (t) => String(t).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 
 async function copierImage(source) {
   const fd = new FormData();
@@ -34,10 +36,10 @@ async function publier() {
       proprietaireCompteType: "particulier", sourceFacebook: true,
       lienFacebook: u.href, lienFacebookIntegre: d.url || u.href,
       titre: (d.title || texte.split("\n")[0] || "Annonce Facebook").slice(0, 100),
-      description: texte, type: "", prix: 0, commune: "Libreville", arrondissement: "", quartier: "",
+      description: texte, type: TYPE_FB, prix: 0, commune: "Libreville", arrondissement: "", quartier: "",
       whatsapp: "", photos, equipements: [], statut: "disponible", dateCreation: serverTimestamp()
     });
-    champ.value = ""; etat.textContent = "✅ Annonce publiée." + note;
+    champ.value = ""; etat.textContent = "✅ Annonce publiée" + (TYPE_FB ? " dans la catégorie " + TYPE_FB : "") + "." + note;
     if (photos[0]) { const img = new Image(); img.src = photos[0]; img.style.cssText = "display:block;width:100%;margin-top:8px;border-radius:10px"; etat.appendChild(img); }
   } catch (e) { etat.textContent = "✗ " + e.message; }
   btn.disabled = false;
@@ -47,7 +49,7 @@ function creer() {
   const box = document.createElement("div");
   box.id = "fbLienBox";
   box.style.cssText = "margin:0 0 14px;padding:14px;border:1px solid rgba(24,119,242,.45);border-radius:14px";
-  box.innerHTML = '<b>🔗 Publier un lien Facebook</b><input type="url" id="fbLienSeul" placeholder="Collez le lien ici" style="width:100%;box-sizing:border-box;padding:11px;margin:10px 0;border-radius:10px;border:1px solid #ccc"><button type="button" id="fbPublier" style="width:100%;padding:12px;border:0;border-radius:12px;background:#1877f2;color:#fff;font-weight:700">Publier le lien</button><div id="fbEtat" style="margin-top:8px;font-size:13px"></div>';
+  box.innerHTML = '<b>🔗 Publier un lien Facebook' + (TYPE_FB ? ' — catégorie : ' + echapper(TYPE_FB) : '') + '</b><input type="url" id="fbLienSeul" placeholder="Collez le lien ici" style="width:100%;box-sizing:border-box;padding:11px;margin:10px 0;border-radius:10px;border:1px solid #ccc"><button type="button" id="fbPublier" style="width:100%;padding:12px;border:0;border-radius:12px;background:#1877f2;color:#fff;font-weight:700">Publier le lien</button><div id="fbEtat" style="margin-top:8px;font-size:13px"></div>';
   box.querySelector("#fbPublier").onclick = publier;
   return box;
 }

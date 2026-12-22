@@ -1205,7 +1205,7 @@ function basculerFamille(fid) {
 }
 const ORDRE_FAMILLES = ["Maison","Villa","Appartement","Studio","Chambre","Hôtel","Motel","Résidence hôtelière","Auberge","Chambre d'hôtel","Chambre de motel","Chambre d'auberge","Bureau","Local commercial","Box"];
 function nomFamille(a) {
-  if (a.sourceFacebook) return "Annonces Facebook";
+  if (a.sourceFacebook && !String(a.type || "").trim()) return "Annonces Facebook";
   return String(a.type || "").trim() || "Autres";
 }
 function idFamille(nom) {

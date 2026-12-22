@@ -45,6 +45,12 @@ function ajouterBarres() {
       window.open("publier.html" + (nom ? "?type=" + encodeURIComponent(nom) : ""), "_blank");
     };
 
+    const bFb = bouton("➕ Ajouter lien Facebook" + (nom ? " · " + nom : ""), "#5B9DFF", "#0B1220");
+    bFb.onclick = (e) => {
+      e.stopPropagation(); e.preventDefault();
+      window.open("publier.html?fb=1" + (nom ? "&type=" + encodeURIComponent(nom) : ""), "_blank");
+    };
+
     const bModif = bouton("✏️ Modifier l'annonce", "#0A7A45", "#fff");
     bModif.onclick = (e) => {
       e.stopPropagation(); e.preventDefault();
@@ -68,6 +74,7 @@ function ajouterBarres() {
     };
 
     barre.appendChild(bAjout);
+    barre.appendChild(bFb);
     barre.appendChild(bModif);
     barre.appendChild(bSuppr);
     carte.appendChild(barre);
