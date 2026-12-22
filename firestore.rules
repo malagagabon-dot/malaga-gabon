@@ -1,0 +1,248 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function estAdmin() {
+      return request.auth != null &&
+        request.auth.token.email == "malagagabon@gmail.com";
+    }
+
+    // ADMIN : accès total
+    match /{document=**} {
+      allow read, write: if estAdmin();
+    }
+
+    // Profils utilisateurs
+    match /users/{userId} {
+      allow read: if (request.auth != null && request.auth.uid == userId)
+        || resource.data.compteType in ["entreprise", "hotel"];
+      allow create: if request.auth != null && request.auth.uid == userId
+        && !request.resource.data.keys().hasAny(["qrPremiumActif", "qrPremiumActiveLe"]);
+      allow update: if request.auth != null && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(["qrPremiumActif", "qrPremiumActiveLe"]);
+      allow delete: if false;
+    }
+
+    // Photos par défaut par type
+    match /parametres/photosDefaut {
+      allow read: if true;
+    }
+
+    // Annonces
+    match /annonces/{annonceId} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.proprietaireId == request.auth.uid
+        && request.resource.data.titre is string
+        && request.resource.data.prix is number
+        && request.resource.data.statut == "disponible"
+        && !("miseEnAvantJusqua" in request.resource.data)
+        && !request.resource.data.keys().hasAny(["uneCreneaux", "uneFin"])
+        && (!("dateCreation" in request.resource.data)
+          || request.resource.data.dateCreation == request.time);
+      allow update: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid
+        && request.resource.data.proprietaireId == resource.data.proprietaireId
+        && request.resource.data.titre is string
+        && request.resource.data.prix is number
+        && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(["miseEnAvantJusqua", "dateCreation", "uneCreneaux", "uneFin"]);
+      allow update: if
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nbLikes"])
+        && (request.resource.data.nbLikes == resource.data.get('nbLikes', 0) + 1
+          || request.resource.data.nbLikes == resource.data.get('nbLikes', 0) - 1);
+      allow delete: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid;
+    }
+
+    // Résidences
+    match /residences/{residenceId} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.proprietaireId == request.auth.uid
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0
+        && request.resource.data.nom.size() <= 120
+        && request.resource.data.quartier is string
+        && request.resource.data.modeles is list
+        && request.resource.data.modeles.size() <= 30
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("compteType", "") in ["entreprise", "hotel"];
+      allow update: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid
+        && request.resource.data.proprietaireId == resource.data.proprietaireId
+        && request.resource.data.nom is string
+        && request.resource.data.nom.size() > 0
+        && request.resource.data.nom.size() <= 120
+        && request.resource.data.modeles is list
+        && request.resource.data.modeles.size() <= 30;
+      allow delete: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid;
+    }
+
+    // Demandes de visite
+    match /demandesVisite/{demandeId} {
+      allow read: if request.auth != null &&
+        (resource.data.chercheurId == request.auth.uid ||
+          resource.data.proprietaireId == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.chercheurId == request.auth.uid
+        && request.resource.data.statut == "en_attente"
+        && request.resource.data.annonceId is string
+        && request.resource.data.proprietaireId is string
+        && request.resource.data.dateSouhaitee is string
+        && request.resource.data.heureSouhaitee is string;
+      allow update: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid
+        && resource.data.statut == "en_attente"
+        && request.resource.data.statut in ["confirmee", "refusee"]
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut"]);
+      allow delete: if false;
+    }
+
+    // Code QR premium
+    match /demandesQR/{demandeId} {
+      allow read: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.proprietaireId == request.auth.uid
+        && request.resource.data.statut == "en_attente"
+        && request.resource.data.numeroMalaga is string;
+      allow update, delete: if false;
+    }
+
+    // Revendications d'établissement
+    match /demandesRevendication/{demandeId} {
+      allow read: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.proprietaireId == request.auth.uid
+        && request.resource.data.statut == "en_attente"
+        && request.resource.data.etablissementId is string
+        && request.resource.data.telephone is string
+        && request.resource.data.positionGPS is map;
+      allow update: if false;
+      allow delete: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid
+        && resource.data.statut == "en_attente";
+    }
+
+    // Messages de contact
+    match /messages/{messageId} {
+      allow read: if false;
+      allow create: if request.resource.data.nom is string
+        && request.resource.data.tel is string
+        && request.resource.data.msg is string
+        && request.resource.data.lu == false;
+      allow update, delete: if false;
+    }
+
+    // Signalements
+    match /signalements/{signalementId} {
+      allow read: if false;
+      allow create: if request.resource.data.type is string
+        && request.resource.data.desc is string
+        && request.resource.data.traite == false;
+      allow update, delete: if false;
+    }
+
+    // Likes
+    match /likes/{likeId} {
+      allow read: if true;
+      allow create: if request.resource.data.annonceId is string
+        && request.resource.data.nomAffiche is string
+        && (request.auth == null
+          ? request.resource.data.utilisateurId == null
+          : request.resource.data.utilisateurId == request.auth.uid);
+      allow delete: if (request.auth != null
+          && resource.data.utilisateurId == request.auth.uid)
+        || resource.data.utilisateurId == null;
+      allow update: if request.auth != null
+        && resource.data.proprietaireId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["vu", "dateVu"])
+        && request.resource.data.vu == true;
+    }
+
+    // Notifications globales
+    match /notificationsGlobales/{notifId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Vérification d'identité
+    match /verificationsIdentite/{uid} {
+      allow create: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow update, delete: if false;
+    }
+
+    match /identitePieceIndex/{hash} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /identiteTelIndex/{tel} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /identiteNomSuspect/{nom} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    // Alertes anti-fraude
+    match /alertesFraude/{alerteId} {
+      allow read: if false;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Visites et engagement
+    match /visites/{visiteId} {
+      allow read: if false;
+      allow create: if request.resource.data.type in ["page", "annonce", "qr", "engagement"]
+        && request.resource.data.cible is string;
+      allow update, delete: if false;
+    }
+
+    // Blocages
+    match /appareilsBloques/{id} {
+      allow get: if true;
+    }
+
+    match /comptesBloques/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Paiements mobile money
+    match /demandesPaiement/{id} {
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(["userId", "annonceId", "option", "statut", "dateCreation", "duree"])
+        && request.resource.data.duree in [1, 7, 30]
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.option in ["alaune", "remontee", "badge"]
+        && request.resource.data.statut == "demandee"
+        && request.resource.data.dateCreation == request.time
+        && get(/databases/$(database)/documents/annonces/$(request.resource.data.annonceId)).data.proprietaireId == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && resource.data.statut == "acceptee"
+        && request.resource.data.statut == "paiement_declare"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut", "transactionId", "operateur"])
+        && request.resource.data.transactionId is string
+        && request.resource.data.transactionId.size() <= 60
+        && request.resource.data.operateur in ["airtel", "moov"];
+      // annulation par le client, uniquement avant paiement
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && resource.data.statut in ["demandee", "acceptee"]
+        && request.resource.data.statut == "annulee"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["statut"]);
+    }
+  }
+}

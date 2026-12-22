@@ -1302,8 +1302,8 @@ function alUnePage(id) {
   if (!a) return;
   const ref = window.dbAdmin.collection('annonces').doc(id);
   if (estALaUneAdmin(a)) {
-    ref.update({ miseEnAvantJusqua: firebase.firestore.FieldValue.delete() })
-      .then(() => { delete a.miseEnAvantJusqua; toast('⭐ Retirée de la une'); rendreAlUne(); })
+    window.retirerUne(id)
+      .then(() => { delete a.miseEnAvantJusqua; a.uneCreneaux = (a.uneCreneaux || []).filter(c => c.debut > Date.now()); toast('⭐ Retirée de la une'); rendreAlUne(); })
       .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
     return;
   }
@@ -1791,12 +1791,11 @@ if (!window.__menuAnnonceInit) {
   window.addEventListener('resize', fermerMenuAnnonce);
 }
 function msALaUneAdmin(a) {
+  const n = Date.now();
+  const c = ((a && a.uneCreneaux) || []).find(x => x.debut <= n && x.fin > n);
   const t = a && a.miseEnAvantJusqua;
-  if (!t) return 0;
-  if (typeof t.toMillis === 'function') return t.toMillis();
-  if (typeof t.seconds === 'number') return t.seconds * 1000;
-  const n = typeof t === 'number' ? t : new Date(t).getTime();
-  return isNaN(n) ? 0 : n;
+  let m = !t ? 0 : typeof t.toMillis === 'function' ? t.toMillis() : typeof t.seconds === 'number' ? t.seconds * 1000 : new Date(t).getTime() || 0;
+  return Math.max(m, c ? c.fin : 0);
 }
 function estALaUneAdmin(a) { return msALaUneAdmin(a) > Date.now(); }
 function alUneAnnonce(id) {
@@ -1804,7 +1803,7 @@ function alUneAnnonce(id) {
   if (!a) return;
   const ref = window.dbAdmin.collection('annonces').doc(id);
   if (estALaUneAdmin(a)) {
-    ref.update({ miseEnAvantJusqua: firebase.firestore.FieldValue.delete() })
+    window.retirerUne(id)
       .then(() => toast('⭐ Retirée de la une'))
       .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
     return;

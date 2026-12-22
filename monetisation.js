@@ -2,8 +2,8 @@ import { auth, db, onAuthStateChanged, collection, query, where, onSnapshot, doc
 
 const TARIFS = { 1: ["24 h", 1000], 7: ["7 jours", 5000], 30: ["30 jours", 50000] };
 const tarif = d => TARIFS[d][0] + " : " + TARIFS[d][1].toLocaleString("fr-FR") + " FCFA";
-const choix = {};
 const WA = "24160141924";
+const JOUR = 86400000;
 const AVERTISSEMENT = `⚠️ AVANT DE PAYER
 • Ne payez rien avant notre accord.
 • Réponse immédiate si nous sommes en ligne, sinon sous 2 h, de 8 h à 22 h.
@@ -16,10 +16,26 @@ const AVERTISSEMENT = `⚠️ AVANT DE PAYER
 
 Aide : WhatsApp +241 60 14 19 24 ou malagagabon@gmail.com`;
 
-let uid = null, demandes = [], annonces = {}, stops = [];
-const ouverts = new Set();
+let uid = null, demandes = [], annonces = {}, occ = [null, null], stops = [];
+const ouverts = new Set(), choix = {}, saisies = {};
 const liste = document.getElementById("listeDashboard");
-const ms = t => t && t.toMillis ? t.toMillis() : 0;
+const ms = t => !t ? 0 : typeof t === "number" ? t : t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000;
+const quand = t => new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const reste = t => {
+  const m = Math.max(1, Math.ceil((t - Date.now()) / 60000)), j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return j ? `${j} j ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`;
+};
+const categorie = a => (a.sourceFacebook && !String(a.type || "").trim()) ? "Annonces Facebook" : String(a.type || "").trim() || "Autres";
+function creneaux(a) {
+  const l = (a.uneCreneaux || []).filter(c => c.fin > Date.now());
+  const manuel = ms(a.miseEnAvantJusqua);
+  if (manuel > Date.now()) l.push({ debut: 0, fin: manuel });
+  return l;
+}
+function fileDe(cat) {
+  const tout = new Map([...(occ[0] || []), ...(occ[1] || [])]);
+  return [...tout.values()].filter(a => categorie(a) === cat).flatMap(creneaux).sort((a, b) => a.debut - b.debut);
+}
 
 function el(tag, texte, style) {
   const e = document.createElement(tag);
@@ -27,8 +43,8 @@ function el(tag, texte, style) {
   if (style) e.style.cssText = style;
   return e;
 }
-function bouton(texte, action) {
-  const b = el("button", texte, "display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:8px;background:#FACC15;color:#1A2332;font-weight:700;");
+function bouton(texte, action, fond = "#FACC15") {
+  const b = el("button", texte, `display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:8px;background:${fond};color:#1A2332;font-weight:700;`);
   b.type = "button";
   b.onclick = async () => {
     b.disabled = true;
@@ -42,57 +58,82 @@ function lienWA(id, ref, duree) {
   const texte = `Bonjour MALAGA, je demande l'option « À la une » (${tarif(duree)}).\nRéférence : ${ref}\nAnnonce : ${annonces[id]?.titre || id}\nhttps://malaga-partage.malagagabon.workers.dev/a/${encodeURIComponent(id)}`;
   return `https://wa.me/${WA}?text=${encodeURIComponent(texte)}`;
 }
+const annuler = d => bouton("Annuler ma demande", async () => {
+  if (confirm("Annuler cette demande ?")) await updateDoc(doc(db, "demandesPaiement", d.id), { statut: "annulee" });
+}, "#E5E7EB");
 
 function remplir(bloc, id) {
   bloc.replaceChildren();
-  const fin = ms(annonces[id]?.miseEnAvantJusqua);
-  if (fin > Date.now()) {
-    bloc.append(el("b", "⭐ À la une jusqu'au " + new Date(fin).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })));
-    return;
+  const a = annonces[id];
+  if (!a) return;
+  if (!occ[0] || !occ[1]) return bloc.append(el("div", "Vérification de la disponibilité…"));
+  const cat = categorie(a), file = fileDe(cat), miens = creneaux(a);
+  const enCours = miens.find(c => c.debut <= Date.now());
+  const prevu = miens.find(c => c.debut > Date.now());
+  if (enCours) bloc.append(el("b", "⭐ À la une jusqu'au " + quand(enCours.fin)));
+  if (prevu) {
+    const rang = file.filter(c => c.debut > Date.now() && c.debut < prevu.debut).length + 1;
+    return bloc.append(el("div", `🗓️ Réservé (n° ${rang} dans la file) : du ${quand(prevu.debut)} au ${quand(prevu.fin)}`));
   }
   const d = demandes.filter(x => x.annonceId === id && x.option === "alaune")
-    .sort((a, b) => ms(b.dateCreation) - ms(a.dateCreation))[0];
-  if (d && d.statut === "demandee") {
-    const a = el("a", "💬 Envoyer la demande sur WhatsApp", "display:block;margin-top:6px;font-weight:700;");
-    a.href = lienWA(id, d.id.slice(0, 6), d.duree || 7);
-    bloc.append(el("b", "⏳ Demande enregistrée. Ne payez pas avant notre accord."), a);
-    return;
+    .sort((x, y) => ms(y.dateCreation) - ms(x.dateCreation))[0];
+  const duree = d?.duree || 7;
+  if (d?.statut === "demandee") {
+    const l = el("a", "💬 Envoyer la demande sur WhatsApp", "display:block;margin-top:6px;font-weight:700;");
+    l.href = lienWA(id, d.id.slice(0, 6), duree);
+    return bloc.append(el("div", "⏳ Demande enregistrée. Ne payez pas avant notre accord."), l, annuler(d));
   }
-  if (d && d.statut === "acceptee") {
+  const expiree = d?.statut === "acceptee" && ms(d.dateAccord) && Date.now() - ms(d.dateAccord) > JOUR;
+  if (d?.statut === "acceptee" && !expiree) {
+    const s = saisies[id] = saisies[id] || { tx: "", op: "airtel" };
     const op = el("select", "", "width:100%;margin-top:8px;padding:8px;");
     op.append(new Option("Airtel Money", "airtel"), new Option("Moov Money", "moov"));
+    op.value = s.op; op.onchange = () => { s.op = op.value; };
     const tx = el("input", "", "width:100%;box-sizing:border-box;margin-top:8px;padding:8px;");
-    tx.placeholder = "ID de transaction";
-    tx.maxLength = 60;
-    bloc.append(el("div", "Montant : " + tarif(d.duree || 7)), el("b", "✅ Demande acceptée : payez au numéro indiqué sur WhatsApp, puis saisissez l'ID."), op, tx,
+    tx.placeholder = "ID de transaction"; tx.maxLength = 60; tx.value = s.tx;
+    tx.oninput = () => { s.tx = tx.value; };
+    return bloc.append(el("div", "Montant : " + tarif(duree)), el("b", "✅ Demande acceptée : payez au numéro indiqué sur WhatsApp, puis saisissez l'ID."), op, tx,
       bouton("Envoyer l'ID de transaction", async () => {
         const v = tx.value.trim();
         if (!v) return alert("Saisissez l'ID de transaction.");
         await updateDoc(doc(db, "demandesPaiement", d.id), { statut: "paiement_declare", transactionId: v, operateur: op.value });
-      }));
-    return;
+        delete saisies[id];
+      }), annuler(d));
   }
-  if (d && d.statut === "paiement_declare") {
-    bloc.append(el("b", "🔎 Paiement déclaré, vérification en cours."));
-    return;
-  }
-  if (d && d.statut === "refusee") bloc.append(el("div", "🚫 Dernière demande refusée."));
-  if (!ouverts.has(id)) {
-    bloc.append(bouton("⭐ Mettre à la une (dès 1 000 FCFA)", () => { ouverts.add(id); remplir(bloc, id); }));
-    return;
-  }
-  const duree = el("select", "", "width:100%;margin-bottom:8px;padding:8px;");
-  Object.keys(TARIFS).forEach(k => duree.append(new Option(tarif(k), k)));
-  duree.value = choix[id] || "7";
-  duree.onchange = () => { choix[id] = duree.value; };
-  bloc.append(duree, el("div", AVERTISSEMENT, "white-space:pre-line;font-size:13px;line-height:1.5;"),
-    bouton("Activer", async () => {
+  if (d?.statut === "paiement_declare") return bloc.append(el("div", "🔎 Paiement déclaré, vérification en cours. Votre place dans la file sera fixée à la validation."));
+  if (expiree) bloc.append(el("div", "⌛ Accord expiré (24 h sans paiement). Vous pouvez refaire une demande."));
+  if (d?.statut === "refusee") bloc.append(el("div", "🚫 Dernière demande refusée."));
+  if ((a.statut && a.statut !== "disponible") || a.masquee) return bloc.append(el("div", "Option indisponible : annonce non disponible."));
+
+  const libre = Math.max(0, ...file.map(c => c.fin));
+  const attente = file.filter(c => c.debut > Date.now()).length;
+  bloc.append(el("div", libre
+    ? `⏳ La une « ${cat} » est occupée encore ${reste(libre)} (jusqu'au ${quand(libre)}). Réservations en attente : ${attente}.`
+    : `✅ La une « ${cat} » est libre.`, "margin-top:6px;"));
+  const titre = enCours ? "⭐ Prolonger" : libre ? "🗓️ Réserver la prochaine place" : "⭐ Mettre à la une";
+  if (!ouverts.has(id)) return bloc.append(bouton(titre, () => { ouverts.add(id); remplir(bloc, id); }));
+
+  const sel = el("select", "", "width:100%;margin-top:8px;padding:8px;");
+  Object.keys(TARIFS).forEach(k => sel.append(new Option(tarif(k), k)));
+  sel.value = choix[id] || "7";
+  const apercu = el("div", "", "margin:8px 0;font-weight:700;");
+  const maj = () => {
+    choix[id] = sel.value;
+    const debut = libre || Date.now();
+    apercu.textContent = libre
+      ? `Votre tour (estimation) : du ${quand(debut)} au ${quand(debut + sel.value * JOUR)}`
+      : `Durée : ${TARIFS[sel.value][0]} à partir de l'activation`;
+  };
+  sel.onchange = maj; maj();
+  bloc.append(sel, apercu, el("div", AVERTISSEMENT + (libre ? "\n• File d'attente : l'ordre est celui des paiements vérifiés. Les dates sont confirmées à la validation." : ""), "white-space:pre-line;font-size:13px;line-height:1.5;"),
+    bouton(libre ? "Réserver" : "Activer", async () => {
       const ref = await addDoc(collection(db, "demandesPaiement"), {
-        userId: uid, annonceId: id, option: "alaune", duree: Number(duree.value), statut: "demandee", dateCreation: serverTimestamp()
+        userId: uid, annonceId: id, option: "alaune", duree: Number(sel.value), statut: "demandee", dateCreation: serverTimestamp()
       });
       ouverts.delete(id);
-      location.href = lienWA(id, ref.id.slice(0, 6), duree.value);
-    }));
+      location.href = lienWA(id, ref.id.slice(0, 6), sel.value);
+    }),
+    bouton("Fermer", () => { ouverts.delete(id); remplir(bloc, id); }, "#E5E7EB"));
 }
 
 function afficher(forcer) {
@@ -114,10 +155,12 @@ function afficher(forcer) {
 }
 
 new MutationObserver(() => afficher(false)).observe(liste, { childList: true, subtree: true });
+setInterval(() => { if (!liste.contains(document.activeElement)) afficher(true); }, 60000);
 
 onAuthStateChanged(auth, user => {
   stops.forEach(s => s()); stops = [];
   uid = user ? user.uid : null;
+  occ = [null, null];
   if (!uid) return;
   const erreur = e => console.error("À la une :", e);
   stops.push(onSnapshot(query(collection(db, "demandesPaiement"), where("userId", "==", uid)), s => {
@@ -128,4 +171,10 @@ onAuthStateChanged(auth, user => {
     annonces = Object.fromEntries(s.docs.map(x => [x.id, x.data()]));
     afficher(true);
   }, erreur));
+  ["uneFin", "miseEnAvantJusqua"].forEach((champ, i) => {
+    stops.push(onSnapshot(query(collection(db, "annonces"), where(champ, ">", new Date())), s => {
+      occ[i] = s.docs.map(x => [x.id, x.data()]);
+      afficher(true);
+    }, erreur));
+  });
 });

@@ -1,4 +1,4 @@
-import { annoncesVisibles } from "./expiration.js?v=1797361859";
+import { annoncesVisibles } from "./expiration.js?v=1797946489";
 /* ═══════════════════════════════════════════
    MALAGA — app.js (page publique)
    Liste + carte Leaflet synchronisées en temps réel avec Firestore
@@ -1134,12 +1134,11 @@ function timestampAnnonce(a) {
 }
 
 function msALaUne(a) {
+  const n = Date.now();
+  const c = ((a && a.uneCreneaux) || []).find(x => x.debut <= n && x.fin > n);
   const t = a && a.miseEnAvantJusqua;
-  if (!t) return 0;
-  if (typeof t.toMillis === "function") return t.toMillis();
-  if (typeof t.seconds === "number") return t.seconds * 1000;
-  const n = typeof t === "number" ? t : new Date(t).getTime();
-  return isNaN(n) ? 0 : n;
+  let m = !t ? 0 : typeof t.toMillis === "function" ? t.toMillis() : typeof t.seconds === "number" ? t.seconds * 1000 : new Date(t).getTime() || 0;
+  return Math.max(m, c ? c.fin : 0);
 }
 function estALaUne(a) { return msALaUne(a) > Date.now(); }
 function nbLikesAnnonce(a) {

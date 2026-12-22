@@ -1,20 +1,110 @@
 (function () {
-  const LIBELLES = { demandee: "Demandée", acceptee: "Acceptée, attente du paiement", paiement_declare: "Paiement déclaré" };
   const TARIFS = { 1: ["24 h", 1000], 7: ["7 jours", 5000], 30: ["30 jours", 50000] };
   const tarif = d => TARIFS[d][0] + " : " + TARIFS[d][1].toLocaleString("fr-FR") + " FCFA";
-  let demandes = [];
+  const LIBELLES = { demandee: "Demandée", acceptee: "Acceptée, attente du paiement", paiement_declare: "Paiement déclaré" };
+  const JOUR = 86400000;
+  let demandes = [], occupants = [], boite = null, minuterie = null, chaine = Promise.resolve();
   const norm = v => String(v || "").replace(/\s/g, "").toUpperCase();
+  const ms = t => !t ? 0 : typeof t === "number" ? t : t.toMillis ? t.toMillis() : (t.seconds || 0) * 1000;
+  const quand = t => new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const categorie = a => (a.sourceFacebook && !String(a.type || "").trim()) ? "Annonces Facebook" : String(a.type || "").trim() || "Autres";
+  const enSerie = f => (chaine = chaine.then(f, f));
+  const bdd = () => window.dbAdmin;
+  const horo = t => firebase.firestore.Timestamp.fromMillis(t);
+  const FV = () => firebase.firestore.FieldValue;
+  const vivants = a => (a.uneCreneaux || []).filter(c => c.fin > Date.now());
+  const champs = l => l.length
+    ? { uneCreneaux: l, uneFin: horo(Math.max(...l.map(c => c.fin))) }
+    : { uneCreneaux: FV().delete(), uneFin: FV().delete() };
 
-  function demarrer() {
-    const page = document.getElementById("page-alune");
-    if (!page || !window.dbAdmin || !window.firebase || !firebase.auth().currentUser) return setTimeout(demarrer, 800);
-    const boite = document.createElement("div");
-    page.insertBefore(boite, page.children[2] || null);
-    window.dbAdmin.collection("demandesPaiement").onSnapshot(s => {
-      demandes = s.docs.map(d => Object.assign({ id: d.id }, d.data()));
-      afficher(boite);
-    }, e => { boite.textContent = "Demandes illisibles : " + e.code; });
+  async function lireOccupants() {
+    const col = bdd().collection("annonces"), maintenant = new Date();
+    const res = await Promise.all(["uneFin", "miseEnAvantJusqua"].map(c => col.where(c, ">", maintenant).get()));
+    const tout = new Map();
+    res.forEach(s => s.docs.forEach(d => tout.set(d.id, Object.assign({ id: d.id }, d.data()))));
+    return [...tout.values()];
   }
+
+  // Resserre la file de chaque catégorie : ce qui a commencé ne bouge pas,
+  // les réservations suivantes s'enchaînent sans trou ni chevauchement.
+  async function recalculer() {
+    const liste = await lireOccupants(), maintenant = Date.now(), cats = {};
+    liste.forEach(a => (cats[categorie(a)] = cats[categorie(a)] || []).push(a));
+    const lot = bdd().batch(), modifiees = new Map();
+    Object.values(cats).forEach(groupe => {
+      let curseur = maintenant;
+      const attente = [];
+      groupe.forEach(a => {
+        curseur = Math.max(curseur, ms(a.miseEnAvantJusqua));
+        vivants(a).forEach(c => {
+          if (c.debut <= maintenant) curseur = Math.max(curseur, c.fin);
+          else attente.push({ a, c });
+        });
+      });
+      attente.sort((x, y) => x.c.debut - y.c.debut).forEach(({ a, c }) => {
+        const duree = c.fin - c.debut;
+        if (Math.abs(c.debut - curseur) > 60000) {
+          c.debut = curseur; c.fin = curseur + duree;
+          modifiees.set(a.id, a);
+          if (demandes.some(d => d.id === c.id))
+            lot.update(bdd().collection("demandesPaiement").doc(c.id), { dateDebut: horo(c.debut), dateFin: horo(c.fin) });
+        }
+        curseur = c.fin;
+      });
+    });
+    if (!modifiees.size) return;
+    modifiees.forEach(a => lot.update(bdd().collection("annonces").doc(a.id), champs(vivants(a))));
+    await lot.commit();
+  }
+
+  async function activer(d) {
+    if (demandes.some(x => x.id !== d.id && norm(x.transactionId) === norm(d.transactionId) && ["active", "annulee"].includes(x.statut)))
+      return alert("Cet ID de transaction a déjà servi.");
+    if (!confirm("Avez-vous vérifié la réception dans VOTRE SMS ou solde ?\n" + tarif(d.duree || 7) + "\nID : " + d.transactionId)) return;
+    const refA = bdd().collection("annonces").doc(d.annonceId);
+    const refD = bdd().collection("demandesPaiement").doc(d.id);
+    const autres = await lireOccupants();
+    let message = "";
+    await bdd().runTransaction(async t => {
+      const a = await t.get(refA), dem = await t.get(refD);
+      if (!a.exists) throw new Error("Annonce introuvable");
+      if (dem.data().statut !== "paiement_declare") throw new Error("Demande déjà traitée");
+      const cat = categorie(a.data());
+      let debut = Date.now();
+      autres.filter(x => categorie(x) === cat).forEach(x => {
+        debut = Math.max(debut, ms(x.miseEnAvantJusqua), ...vivants(x).map(c => c.fin));
+      });
+      const fin = debut + (d.duree || 7) * JOUR;
+      t.update(refA, champs(vivants(a.data()).concat({ id: d.id, debut, fin })));
+      t.update(refD, { statut: "active", categorie: cat, dateActivation: FV().serverTimestamp(), dateDebut: horo(debut), dateFin: horo(fin) });
+      message = debut > Date.now() + 60000
+        ? "🗓️ Placée en file (" + cat + ") : du " + quand(debut) + " au " + quand(fin)
+        : "⭐ À la une (" + cat + ") jusqu'au " + quand(fin);
+    });
+    alert(message + "\nPrévenez le client sur WhatsApp.");
+  }
+
+  async function annulerReservation(d) {
+    if (!confirm("Retirer cette réservation ? Pensez au remboursement ou à l'avoir.")) return;
+    const refA = bdd().collection("annonces").doc(d.annonceId);
+    const a = await refA.get();
+    if (a.exists) await refA.update(champs(vivants(a.data()).filter(c => c.id !== d.id)));
+    await bdd().collection("demandesPaiement").doc(d.id).update({ statut: "annulee", dateAnnulation: FV().serverTimestamp() });
+    await recalculer();
+  }
+
+  // Utilisé aussi par le bouton « Retirer de la une » d'admin.js :
+  // retire le passage en cours, conserve les réservations futures.
+  window.retirerUne = id => enSerie(async () => {
+    const refA = bdd().collection("annonces").doc(id);
+    const a = await refA.get();
+    if (!a.exists) return;
+    const tous = vivants(a.data()), futurs = tous.filter(c => c.debut > Date.now());
+    await refA.update(Object.assign({ miseEnAvantJusqua: FV().delete() }, champs(futurs)));
+    for (const c of tous.filter(x => x.debut <= Date.now() && demandes.some(d => d.id === x.id)))
+      await bdd().collection("demandesPaiement").doc(c.id).update({ statut: "annulee", dateAnnulation: FV().serverTimestamp() });
+    await recalculer();
+  });
 
   function el(tag, texte, style) {
     const e = document.createElement(tag);
@@ -32,45 +122,93 @@
     };
     return b;
   }
-
-  async function activer(d) {
-    const db = window.dbAdmin;
-    if (demandes.some(x => x.id !== d.id && norm(x.transactionId) === norm(d.transactionId) && x.statut === "active"))
-      return alert("Cet ID de transaction a déjà servi.");
-    if (!confirm("Avez-vous vérifié la réception dans VOTRE SMS ou solde ?\nID : " + d.transactionId)) return;
-    const refA = db.collection("annonces").doc(d.annonceId);
-    const refD = db.collection("demandesPaiement").doc(d.id);
-    await db.runTransaction(async t => {
-      const a = await t.get(refA), dem = await t.get(refD);
-      if (!a.exists) throw new Error("Annonce introuvable");
-      if (dem.data().statut !== "paiement_declare") throw new Error("Demande déjà traitée");
-      const actuelle = a.data().miseEnAvantJusqua;
-      const base = Math.max(Date.now(), actuelle ? actuelle.toMillis() : 0);
-      const fin = firebase.firestore.Timestamp.fromMillis(base + (d.duree || 7) * 86400000);
-      t.update(refA, { miseEnAvantJusqua: fin });
-      t.update(refD, { statut: "active", dateActivation: firebase.firestore.FieldValue.serverTimestamp(), dateFin: fin });
-    });
-    alert("⭐ Annonce à la une : " + TARIFS[d.duree || 7][0]);
+  function carte(...contenu) {
+    const c = el("div", "", "border:1px solid #999;border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px;");
+    c.append(...contenu);
+    boite.append(c);
+    return c;
+  }
+  const titreSection = t => boite.append(el("h3", t, "margin:16px 0 8px;"));
+  function titreDe(id) {
+    const e = el("div", "Annonce " + id);
+    bdd().collection("annonces").doc(id).get()
+      .then(a => { e.textContent = a.exists ? a.data().titre : "⚠️ Annonce supprimée (" + id + ")"; });
+    return e;
   }
 
-  function afficher(boite) {
-    const enCours = demandes.filter(d => d.option === "alaune" && LIBELLES[d.statut]);
-    boite.replaceChildren(el("h3", "Demandes payantes (" + enCours.length + ")", "margin:16px 0 8px;"));
-    enCours.forEach(d => {
-      const c = el("div", "", "border:1px solid #999;border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px;");
-      const titre = el("div", "Annonce " + d.annonceId);
-      window.dbAdmin.collection("annonces").doc(d.annonceId).get()
-        .then(a => { if (a.exists) titre.textContent = a.data().titre; });
-      c.append(el("b", d.id.slice(0, 6) + " · " + LIBELLES[d.statut]), titre, el("div", tarif(d.duree || 7)));
-      const statut = s => window.dbAdmin.collection("demandesPaiement").doc(d.id).update({ statut: s });
-      if (d.statut === "demandee") c.append(bouton("Accepter", () => statut("acceptee")));
-      if (d.statut === "paiement_declare") {
-        c.append(el("div", (d.operateur === "moov" ? "Moov" : "Airtel") + " · ID : " + d.transactionId),
-          bouton("Activer", () => activer(d)));
-      }
-      c.append(bouton("Refuser", async () => { if (confirm("Refuser cette demande ?")) await statut("refusee"); }));
-      boite.append(c);
+  function afficher() {
+    const maintenant = Date.now(), ref = id => bdd().collection("demandesPaiement").doc(id);
+    boite.replaceChildren();
+    const aTraiter = demandes.filter(d => d.option === "alaune" && LIBELLES[d.statut]);
+    titreSection("Demandes à traiter (" + aTraiter.length + ")");
+    aTraiter.forEach(d => {
+      const expiree = d.statut === "acceptee" && ms(d.dateAccord) && maintenant - ms(d.dateAccord) > JOUR;
+      const c = carte(el("b", d.id.slice(0, 6) + " · " + (expiree ? "Accord expiré" : LIBELLES[d.statut])), titreDe(d.annonceId), el("div", tarif(d.duree || 7)));
+      if (d.statut === "demandee") c.append(bouton("Accepter", () => ref(d.id).update({ statut: "acceptee", dateAccord: FV().serverTimestamp() })));
+      if (d.statut === "paiement_declare")
+        c.append(el("div", (d.operateur === "moov" ? "Moov" : "Airtel") + " · ID : " + d.transactionId), bouton("Activer", () => enSerie(() => activer(d))));
+      c.append(bouton("Refuser", async () => { if (confirm("Refuser cette demande ?")) await ref(d.id).update({ statut: "refusee" }); }));
     });
+
+    const lignes = [];
+    occupants.forEach(a => {
+      if (ms(a.miseEnAvantJusqua) > maintenant) lignes.push({ a, c: { debut: 0, fin: ms(a.miseEnAvantJusqua) } });
+      vivants(a).forEach(c => lignes.push({ a, c }));
+    });
+    titreSection("Places et file d'attente");
+    if (!lignes.length) boite.append(el("div", "Toutes les places sont libres."));
+    const cats = [...new Set(lignes.map(l => categorie(l.a)))].sort();
+    cats.forEach(cat => {
+      boite.append(el("b", cat, "display:block;margin:8px 0 4px;"));
+      let rang = 0;
+      lignes.filter(l => categorie(l.a) === cat).sort((x, y) => x.c.debut - y.c.debut).forEach(({ a, c }) => {
+        const encours = c.debut <= maintenant;
+        const indispo = (a.statut && a.statut !== "disponible") || a.masquee;
+        const k = carte(el("b", (encours ? "⭐ En cours" : "⏳ N° " + (++rang)) + (c.id ? "" : " · manuel")),
+          el("div", a.titre + (indispo ? " ⚠️ indisponible" : "")),
+          el("div", (encours ? "" : "du " + quand(c.debut) + " ") + "jusqu'au " + quand(c.fin)));
+        const d = demandes.find(x => x.id === c.id);
+        if (d) k.append(bouton("Retirer", () => enSerie(() => annulerReservation(d))));
+        else if (encours) k.append(bouton("Retirer", async () => { if (confirm("Retirer de la une ?")) await window.retirerUne(a.id); }));
+      });
+    });
+
+    const presentes = new Set(occupants.map(a => a.id));
+    const orphelines = demandes.filter(d => d.statut === "active" && ms(d.dateFin) > maintenant && !presentes.has(d.annonceId));
+    if (orphelines.length) {
+      titreSection("⚠️ Payées sans place (annonce supprimée ou retirée)");
+      orphelines.forEach(d => carte(el("b", d.id.slice(0, 6) + " · " + tarif(d.duree || 7)), titreDe(d.annonceId))
+        .append(bouton("Clore (remboursé ou avoir)", () => enSerie(() => annulerReservation(d)))));
+    }
+
+    const passe = demandes.filter(d => ["refusee", "annulee"].includes(d.statut) || (d.statut === "active" && ms(d.dateFin) <= maintenant))
+      .sort((x, y) => ms(y.dateCreation) - ms(x.dateCreation)).slice(0, 10);
+    if (passe.length) {
+      titreSection("Historique (10 derniers)");
+      passe.forEach(d => carte(el("div", d.id.slice(0, 6) + " · " + (d.statut === "active" ? "Terminée" : d.statut === "annulee" ? "Annulée" : "Refusée") + " · " + tarif(d.duree || 7)), titreDe(d.annonceId)));
+    }
+  }
+
+  function rafraichir() {
+    clearTimeout(minuterie);
+    minuterie = setTimeout(() => enSerie(async () => {
+      try { await recalculer(); occupants = await lireOccupants(); afficher(); }
+      catch (e) { console.error(e); boite.textContent = "File illisible : " + (e.code || e.message); }
+    }), 500);
+  }
+
+  function demarrer() {
+    const page = document.getElementById("page-alune");
+    if (!page || !window.dbAdmin || !window.firebase || !firebase.auth().currentUser) return setTimeout(demarrer, 800);
+    boite = document.createElement("div");
+    page.insertBefore(boite, page.children[2] || null);
+    const erreur = e => { boite.textContent = "Données illisibles : " + e.code; };
+    bdd().collection("demandesPaiement").onSnapshot(s => {
+      demandes = s.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      rafraichir();
+    }, erreur);
+    ["uneFin", "miseEnAvantJusqua"].forEach(c => bdd().collection("annonces").where(c, ">", new Date()).onSnapshot(rafraichir, erreur));
+    setInterval(rafraichir, 60000);
   }
   demarrer();
 })();
