@@ -149,6 +149,7 @@
       acceptee: "votre demande est acceptée. Montant : " + prixDe(d) + ". Ouvrez Mes annonces, payez sous 24 h avec le bouton Airtel Money ou Moov Money, puis saisissez l'ID de transaction.",
       paiement_declare: "votre paiement est en cours de vérification.",
       active: "votre annonce est validée à la une, du " + quand(ms(d.dateDebut)) + " au " + quand(ms(d.dateFin)) + ".",
+      reportee: "l'option n'est pas disponible pour le moment." + (d.motifRefus ? " " + d.motifRefus : "") + " Vous pourrez renvoyer votre demande depuis Mes annonces. Ne payez rien.",
       refusee: "votre demande a été refusée." + (d.motifRefus ? " Motif : " + d.motifRefus : " Contactez-nous pour en savoir plus.")
     };
     location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent("Bonjour, MALAGA « À la une » (réf. " + d.id.slice(0, 6) + ") : " + t[etat]);
@@ -175,6 +176,7 @@
       if (d.statut === "demandee") c.append(bouton("Accepter", async () => { await ref(d.id).update({ statut: "acceptee", dateAccord: FV().serverTimestamp() }); await prevenir(d, "acceptee"); }));
       if (d.statut === "paiement_declare")
         c.append(el("div", (d.operateur === "moov" ? "Moov" : "Airtel") + " · ID : " + d.transactionId), bouton("Activer", () => enSerie(() => activer(d))));
+      if (d.statut === "demandee") c.append(bouton("Pas disponible", async () => { const motif = prompt("Pourquoi ? Quand renvoyer la demande ?"); if (motif === null) return; await ref(d.id).update({ statut: "reportee", motifRefus: motif.trim() }); await prevenir(Object.assign({}, d, { motifRefus: motif.trim() }), "reportee"); }));
       c.append(bouton("💬 WhatsApp", () => prevenir(d, d.statut)), bouton("Refuser", async () => { const motif = prompt("Motif du refus :"); if (motif === null) return; await ref(d.id).update({ statut: "refusee", motifRefus: motif.trim() }); await prevenir(Object.assign({}, d, { motifRefus: motif.trim() }), "refusee"); }));
     });
 
@@ -215,11 +217,11 @@
         .append(bouton("Clore (remboursé ou avoir)", () => enSerie(() => annulerReservation(d)))));
     }
 
-    const passe = demandes.filter(d => ["refusee", "annulee"].includes(d.statut) || (d.statut === "active" && ms(d.dateFin) <= maintenant))
+    const passe = demandes.filter(d => ["refusee", "annulee", "reportee"].includes(d.statut) || (d.statut === "active" && ms(d.dateFin) <= maintenant))
       .sort((x, y) => ms(y.dateCreation) - ms(x.dateCreation)).slice(0, 10);
     if (passe.length) {
       titreSection("Historique (10 derniers)");
-      passe.forEach(d => carte(el("div", d.id.slice(0, 6) + " · " + (d.statut === "active" ? "Terminée" : d.statut === "annulee" ? "Annulée" : "Refusée") + " · " + prixDe(d)), titreDe(d.annonceId)));
+      passe.forEach(d => carte(el("div", d.id.slice(0, 6) + " · " + (d.statut === "active" ? "Terminée" : d.statut === "annulee" ? "Annulée" : d.statut === "reportee" ? "Pas disponible" : "Refusée") + " · " + prixDe(d)), titreDe(d.annonceId)));
     }
   }
 

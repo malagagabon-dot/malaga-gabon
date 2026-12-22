@@ -145,6 +145,7 @@ function remplir(bloc, id) {
     return bloc.append(el("div", "🔎 Paiement déclaré, vérification en cours. Votre place dans la file sera fixée à la validation."), l);
   }
   if (expiree) bloc.append(el("div", "⌛ Accord expiré (24 h sans paiement). Vous pouvez refaire une demande."));
+  if (d?.statut === "reportee") bloc.append(el("div", "🕒 Pas disponible pour le moment." + (d.motifRefus ? " " + d.motifRefus : "") + " Vous pouvez renvoyer une demande plus tard."));
   if (d?.statut === "refusee") bloc.append(el("div", "🚫 Dernière demande refusée." + (d.motifRefus ? " Motif : " + d.motifRefus : "")));
   if ((a.statut && a.statut !== "disponible") || a.masquee) return bloc.append(el("div", "Option indisponible : annonce non disponible."));
 
