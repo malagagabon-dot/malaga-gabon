@@ -367,3 +367,34 @@ export function escapeHTML(valeur) {
   div.textContent = valeur === undefined || valeur === null ? "" : String(valeur);
   return div.innerHTML;
 }
+
+/* ══ EXTENSION NATIONALE : les 9 provinces ══ */
+export const PROVINCES = {
+  "Estuaire": ["Libreville", "Akanda", "Owendo", "Pointe-Denis"],
+  "Haut-Ogooué": ["Franceville", "Moanda"],
+  "Moyen-Ogooué": ["Lambaréné"],
+  "Ngounié": ["Mouila"],
+  "Nyanga": ["Tchibanga", "Mayumba"],
+  "Ogooué-Ivindo": ["Makokou"],
+  "Ogooué-Lolo": ["Koulamoutou", "Lastoursville"],
+  "Ogooué-Maritime": ["Port-Gentil", "Omboué"],
+  "Woleu-Ntem": ["Oyem", "Bitam"]
+};
+export function getProvince(commune) {
+  return Object.keys(PROVINCES).find(p => PROVINCES[p].includes(commune)) || "";
+}
+const VILLES = {
+  "Pointe-Denis": [0.33, 9.36], "Franceville": [-1.633, 13.583],
+  "Moanda": [-1.567, 13.2], "Lambaréné": [-0.7, 10.24],
+  "Mouila": [-1.869, 11.056], "Tchibanga": [-2.933, 10.983],
+  "Mayumba": [-3.432, 10.655], "Makokou": [0.574, 12.864],
+  "Koulamoutou": [-1.137, 12.464], "Lastoursville": [-0.817, 12.72],
+  "Port-Gentil": [-0.719, 8.781], "Omboué": [-1.575, 9.263],
+  "Oyem": [1.6, 11.579], "Bitam": [2.076, 11.491]
+};
+for (const [ville, [lat, lng]] of Object.entries(VILLES)) {
+  COMMUNES.push(ville);
+  ARRONDISSEMENTS[ville] = ["Toute la commune"];
+  QUARTIERS[`${ville}|Toute la commune`] = ["Centre-ville", "Autre quartier"];
+  CENTRES[ville] = { lat, lng, zoom: 13 };
+}
