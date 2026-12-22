@@ -222,7 +222,7 @@ service cloud.firestore {
     match /demandesPaiement/{id} {
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(["userId", "annonceId", "option", "statut", "dateCreation", "duree", "montant"])
+        && request.resource.data.keys().hasOnly(["userId", "annonceId", "option", "statut", "dateCreation", "duree", "montant", "conditions"])
         && (!("montant" in request.resource.data)
           || (request.resource.data.duree == 1 && request.resource.data.montant == 1000)
           || (request.resource.data.duree == 7 && request.resource.data.montant == 5000)
@@ -231,6 +231,7 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.option in ["alaune", "remontee", "badge"]
         && request.resource.data.statut == "demandee"
+        && request.resource.data.conditions == "v1"
         && request.resource.data.dateCreation == request.time
         && get(/databases/$(database)/documents/annonces/$(request.resource.data.annonceId)).data.proprietaireId == request.auth.uid;
       allow update: if request.auth != null

@@ -67,6 +67,9 @@
     const refA = bdd().collection("annonces").doc(d.annonceId);
     const refD = bdd().collection("demandesPaiement").doc(d.id);
     const autres = await lireOccupants();
+    const u = (await bdd().collection("users").doc(d.userId).get()).data() || {};
+    const an = (await refA.get()).data() || {};
+    const recu = { nom: [u.prenom, u.nomFamille || u.nom].filter(Boolean).join(" ") || u.nomEntreprise || u.displayName || "", tel: u.whatsapp || u.telephone || u.tel || u.phone || "", email: u.email || "", titre: an.titre || "" };
     let message = "";
     await bdd().runTransaction(async t => {
       const a = await t.get(refA), dem = await t.get(refD);
@@ -79,7 +82,7 @@
       });
       const fin = debut + (d.duree || 7) * JOUR;
       t.update(refA, champs(vivants(a.data()).concat({ id: d.id, debut, fin })));
-      t.update(refD, { statut: "active", categorie: cat, dateActivation: FV().serverTimestamp(), dateDebut: horo(debut), dateFin: horo(fin) });
+      t.update(refD, { recu, statut: "active", categorie: cat, dateActivation: FV().serverTimestamp(), dateDebut: horo(debut), dateFin: horo(fin) });
       message = debut > Date.now() + 60000
         ? "🗓️ Placée en file (" + cat + ") : du " + quand(debut) + " au " + quand(fin)
         : "⭐ À la une (" + cat + ") jusqu'au " + quand(fin);
@@ -159,6 +162,7 @@
     const maintenant = Date.now(), ref = id => bdd().collection("demandesPaiement").doc(id);
     boite.replaceChildren();
     const aTraiter = demandes.filter(d => d.option === "alaune" && LIBELLES[d.statut]);
+    boite.append(bouton("📁 Archive et reçus", async () => (await import("./recus.js")).ouvrirRegistre(demandes)));
     titreSection("Demandes à traiter (" + aTraiter.length + ")");
     aTraiter.forEach(d => {
       const expiree = d.statut === "acceptee" && ms(d.dateAccord) && maintenant - ms(d.dateAccord) > JOUR;

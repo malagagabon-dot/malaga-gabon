@@ -2,20 +2,12 @@ import { auth, db, onAuthStateChanged, collection, query, where, onSnapshot, doc
 
 import { afficherPaiement } from "./paiement-mobile.js";
 
+import { VERSION, estAccepte, avertir, blocConditions, ouvrirRecu, numero } from "./recus.js";
+
 const TARIFS = { 1: ["24 h", 1000], 7: ["7 jours", 5000], 30: ["30 jours", 50000] };
 const tarif = d => TARIFS[d][0] + " : " + TARIFS[d][1].toLocaleString("fr-FR") + " FCFA";
 const WA = "24160141924";
 const JOUR = 86400000;
-const AVERTISSEMENT = `⚠️ AVANT DE PAYER
-• Ne payez rien avant notre accord.
-• Réponse en quelques minutes ou quelques heures, 24 h maximum.
-• Après accord, vous avez 24 h pour payer par Airtel Money ou Moov Money, puis envoyez l’ID de transaction.
-• Validation et activation sous 24 h maximum après votre paiement.
-• La durée de l’option commence à l’activation.
-• Si nous ne pouvons pas activer, remboursement sous 24 h.
-• Ne communiquez jamais votre code PIN.
-
-Aide : WhatsApp +241 60 14 19 24 ou malagagabon@gmail.com`;
 
 let profil = {};
 let uid = null, demandes = [], annonces = {}, occ = [null, null], stops = [];
@@ -102,6 +94,7 @@ function remplir(bloc, id) {
   bloc.replaceChildren();
   const a = annonces[id];
   if (!a) return;
+  demandes.filter(x => x.annonceId === id && x.dateActivation).forEach(x => bloc.append(bouton("🧾 Mon reçu " + numero(x), () => ouvrirRecu(x, { titre: a.titre }), "#E5E7EB")));
   if (!occ[0] || !occ[1]) return bloc.append(el("div", "Vérification de la disponibilité…"));
   const cat = categorie(a), file = fileDe(cat), miens = creneaux(a);
   const enCours = miens.find(c => c.debut <= Date.now());
@@ -130,7 +123,7 @@ function remplir(bloc, id) {
     tx.oninput = () => { s.tx = tx.value; };
     const zone = el("div");
     afficherPaiement(zone, d.montant || TARIFS[duree][1], v => { s.op = v; op.value = v; });
-    return bloc.append(el("b", "✅ Demande acceptée : payez avec un des boutons, puis saisissez l'ID."), zone, op, tx,
+    return bloc.append(el("b", "✅ Demande acceptée : payez avec un des boutons, puis saisissez l'ID."), avertir(), zone, op, tx,
       bouton("Envoyer l'ID de transaction", async () => {
         const v = tx.value.trim();
         if (!v) return alert("Saisissez l'ID de transaction.");
@@ -169,10 +162,11 @@ function remplir(bloc, id) {
       : `Durée : ${TARIFS[sel.value][0]} à partir de l'activation`;
   };
   sel.onchange = maj; maj();
-  bloc.append(sel, apercu, el("div", AVERTISSEMENT + (libre ? "\n• File d'attente : l'ordre est celui des paiements vérifiés. Les dates sont confirmées à la validation." : ""), "white-space:pre-line;font-size:13px;line-height:1.5;"),
+  bloc.append(sel, apercu, blocConditions(id),
     bouton(libre ? "Réserver" : "Activer", async () => {
+      if (!estAccepte(id)) return alert("Cochez d'abord les conditions.");
       const ref = await addDoc(collection(db, "demandesPaiement"), {
-        userId: uid, annonceId: id, option: "alaune", duree: Number(sel.value), montant: TARIFS[sel.value][1], statut: "demandee", dateCreation: serverTimestamp()
+        userId: uid, annonceId: id, option: "alaune", duree: Number(sel.value), montant: TARIFS[sel.value][1], statut: "demandee", conditions: VERSION, dateCreation: serverTimestamp()
       });
       ouverts.delete(id);
       location.href = lienWA(id, ref.id, sel.value);
