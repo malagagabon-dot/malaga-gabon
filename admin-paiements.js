@@ -136,6 +136,21 @@
     return e;
   }
 
+  async function prevenir(d, etat) {
+    const u = (await bdd().collection("users").doc(d.userId).get()).data() || {};
+    let n = String(u.whatsapp || u.telephone || u.tel || u.phone || "").replace(/\D/g, "");
+    if (n.length === 9 && n[0] === "0") n = "241" + n.slice(1);
+    else if (n.length === 8) n = "241" + n;
+    const t = {
+      demandee: "nous avons bien reçu votre demande.",
+      acceptee: "votre demande est acceptée. Montant : " + tarif(d.duree || 7) + ". Payez sous 2 h au numéro : ........ puis saisissez l'ID de transaction dans Mes annonces.",
+      paiement_declare: "votre paiement est en cours de vérification.",
+      active: "votre annonce est validée à la une, du " + quand(ms(d.dateDebut)) + " au " + quand(ms(d.dateFin)) + ".",
+      refusee: "votre demande a été refusée. Contactez-nous pour en savoir plus."
+    };
+    location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent("Bonjour, MALAGA « À la une » (réf. " + d.id.slice(0, 6) + ") : " + t[etat]);
+  }
+
   function afficher() {
     const maintenant = Date.now(), ref = id => bdd().collection("demandesPaiement").doc(id);
     boite.replaceChildren();
@@ -144,10 +159,10 @@
     aTraiter.forEach(d => {
       const expiree = d.statut === "acceptee" && ms(d.dateAccord) && maintenant - ms(d.dateAccord) > JOUR;
       const c = carte(el("b", d.id.slice(0, 6) + " · " + (expiree ? "Accord expiré" : LIBELLES[d.statut])), titreDe(d.annonceId), el("div", tarif(d.duree || 7)));
-      if (d.statut === "demandee") c.append(bouton("Accepter", () => ref(d.id).update({ statut: "acceptee", dateAccord: FV().serverTimestamp() })));
+      if (d.statut === "demandee") c.append(bouton("Accepter", async () => { await ref(d.id).update({ statut: "acceptee", dateAccord: FV().serverTimestamp() }); await prevenir(d, "acceptee"); }));
       if (d.statut === "paiement_declare")
         c.append(el("div", (d.operateur === "moov" ? "Moov" : "Airtel") + " · ID : " + d.transactionId), bouton("Activer", () => enSerie(() => activer(d))));
-      c.append(bouton("Refuser", async () => { if (confirm("Refuser cette demande ?")) await ref(d.id).update({ statut: "refusee" }); }));
+      c.append(bouton("💬 WhatsApp", () => prevenir(d, d.statut)), bouton("Refuser", async () => { if (confirm("Refuser cette demande ?")) { await ref(d.id).update({ statut: "refusee" }); await prevenir(d, "refusee"); } }));
     });
 
     const lignes = [];
@@ -168,7 +183,7 @@
           el("div", a.titre + (indispo ? " ⚠️ indisponible" : "")),
           el("div", (encours ? "" : "du " + quand(c.debut) + " ") + "jusqu'au " + quand(c.fin)));
         const d = demandes.find(x => x.id === c.id);
-        if (d) k.append(bouton("Retirer", () => enSerie(() => annulerReservation(d))));
+        if (d) k.append(bouton("💬 Prévenir", () => prevenir(d, "active")), bouton("Retirer", () => enSerie(() => annulerReservation(d))));
         else if (encours) k.append(bouton("Retirer", async () => { if (confirm("Retirer de la une ?")) await window.retirerUne(a.id); }));
       });
     });
