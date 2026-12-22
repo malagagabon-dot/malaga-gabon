@@ -1231,6 +1231,28 @@ function grouperParFamille(liste) {
     .sort((x, y) => (rang(x) - rang(y)) || x.localeCompare(y))
     .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); /* toutes les catégories restent dépliées */ } return { nom: n, items: ordonnerFamille(m[n]) }; });
 }
+/* Regroupement par quartier */
+const MOTS_QUARTIERS = [
+  ["Nzeng-Ayong","nzeng ?ayong"],["Okala","okala|mikolongo"],["Angondjé","angondje"],
+  ["Delta","delta"],["Avorbam","avorbam"],["Charbonnages","charbonnages?"],
+  ["Sablière","sabliere"],["Glass","glass"],["Louis","quartier louis|a louis"],
+  ["Akébé","akebe"],["PK8","pk ?8"],["Akanda","akanda"],["Owendo","owendo"]
+];
+const SANS_QUARTIER = "Quartier non précisé";
+function quartierDe(a) {
+  const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/-/g, " ").trim();
+  const chercher = t => MOTS_QUARTIERS.find(([, m]) => new RegExp("\\b(" + m + ")\\b").test(norm(t)));
+  const champ = String(a.quartier || "").trim();
+  if (champ && !["libreville", "gabon"].includes(norm(champ))) return chercher(champ)?.[0] || champ;
+  return chercher((a.titre || "") + " " + (a.description || ""))?.[0] || SANS_QUARTIER;
+}
+function trierParQuartier(items) {
+  const m = new Map();
+  items.forEach(a => { const q = quartierDe(a); if (!m.has(q)) m.set(q, []); m.get(q).push(a); });
+  return [...m.keys()].sort((x, y) => (x === SANS_QUARTIER) - (y === SANS_QUARTIER)).flatMap(q => m.get(q));
+}
+document.head.insertAdjacentHTML("beforeend", "<style>.titre-quartier.carte-autre-cachee{display:none!important}</style>");
+
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
   if (!bouton) return;
@@ -1322,7 +1344,7 @@ function rendreListe(listeComplete) {
       }
       container.appendChild(h);
     }
-    g.items.forEach((a, idxCarte) => {
+    trierParQuartier(g.items).forEach((a, idxCarte, tous) => {
     const carte = document.createElement("div");
     const paletteType = couleurTypeBien(a.type);
     const paletteTier = palierPrix(a.prix);
@@ -1392,6 +1414,20 @@ function rendreListe(listeComplete) {
       }, { once: true });
     }
 
+    const q = quartierDe(a);
+    if (idxCarte === 0 || quartierDe(tous[idxCarte - 1]) !== q) {
+      const t = document.createElement("div");
+      t.className = "titre-quartier";
+      t.dataset.famille = carte.dataset.famille;
+      t.textContent = "📍 " + q + " (" + tous.filter(x => quartierDe(x) === q).length + ")";
+      t.style.cssText = "grid-column:1/-1;font-weight:800;font-size:14px;padding:6px 10px;margin-top:6px;border-left:4px solid #FACC15;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;";
+      if (famillesPliees.has(t.dataset.famille)) t.style.display = "none";
+      if (idxCarte > 0) {
+        t.classList.add("carte-autre");
+        if (!famillesAutresOuvertes.has(g.nom)) t.classList.add("carte-autre-cachee");
+      }
+      container.appendChild(t);
+    }
     container.appendChild(carte);
   });
   });
