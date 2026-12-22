@@ -1175,7 +1175,7 @@ chargerPhotosDefautAccueil();
 function photoDefautType(a) {
   try {
     const u = window.MALAGA_PHOTOS_DEFAUT && window.MALAGA_PHOTOS_DEFAUT.obtenir(a && a.type);
-    return (typeof u === "string" && u) ? u : "";
+    return (typeof u === "string" && u) ? u : (k => { const f = ["studio","chambre","villa","appartement","maison","local"].find(n => k.includes(n)) || (/bureau|boutique|commerc|magasin/.test(k) ? "local" : ""); return f ? "img/cat/malaga-" + f + ".jpg" : ""; })(slugPhotoDefautAccueil(a && a.type));
   } catch (e) { return ""; }
 }
 const famillesAutresOuvertes = new Set();
