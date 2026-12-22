@@ -28,7 +28,6 @@
     set('badgeClassement', nb || likes.length);
     if (!connDone) {
       connDone = true;
-      try { call('loadConnexions'); } catch (e) {}
     }
     var r = document.getElementById('connexionsResume'), m2 = r && /(\d+)\s+connexion/.exec(r.textContent || '');
     if (m2) set('badgeConnexions', +m2[1]);
