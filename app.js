@@ -522,6 +522,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (e.key === "Enter" && suggestionActiveIndex === -1) document.getElementById("btnRechercher").click();
   });
   initAutocompleteRecherche();
+  document.getElementById("search-input").addEventListener("input", e => chercher(e.target.value));
 
   // Bascule vers l'affichage "Mes favoris uniquement" depuis le header ou la barre basse
   const basculerFavoris = (e) => {
@@ -807,6 +808,7 @@ function initFiltres() {
   selectCommune.innerHTML += COMMUNES.map(c => `<option>${c}</option>`).join("");
   selectType.innerHTML += TYPES_BIEN.map(t => `<option>${t}</option>`).join("");
   initProvince();
+  choisirParDefaut();
 
   if (selectVendeur) {
     selectVendeur.onchange = () => {
@@ -1040,7 +1042,7 @@ function initFiltresAvances() {
     if ($("filterHebergement")) $("filterHebergement").value = "tous";
 
     // Barre de recherche du héros
-    if ($("search-input")) $("search-input").value = "";
+    document.querySelectorAll("#search-input, #mg-recherche input").forEach(c => c.value = "");
 
     // Bouton "Près de chez moi" (géolocalisation + rayon)
     if (presDeMoiActif) togglePresDeMoi();
@@ -1256,6 +1258,12 @@ document.head.insertAdjacentHTML("beforeend", "<style>.titre-quartier.carte-autr
 /* Recherche au-dessus de la liste */
 var motRecherche = "", annoncesRecherche = [];
 const simplifier = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-’']/g, " ");
+function chercher(valeur) {
+  document.querySelectorAll("#search-input, #mg-recherche input").forEach(c => { if (c.value !== valeur) c.value = valeur; });
+  motRecherche = "";
+  filtres.texte = valeur.trim().toLowerCase();
+  rendreTout();
+}
 function filtrerRecherche(liste, container) {
   annoncesRecherche = liste;
   if (!document.getElementById("mg-recherche")) {
@@ -1265,8 +1273,7 @@ function filtrerRecherche(liste, container) {
     cadre.innerHTML = '<input type="search" placeholder="🔎 Quartier, type, prix, mot-clé…" aria-label="Rechercher une annonce" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border:0;border-radius:10px;background:#fff;color:#1A2332;"><datalist id="mg-suggestions"></datalist>';
     container.parentElement.insertBefore(cadre, container);
     cadre.querySelector("input").addEventListener("input", e => {
-      motRecherche = simplifier(e.target.value).trim();
-      rendreListe(annoncesRecherche);
+      chercher(e.target.value);
     });
   }
   const choix = [...new Set(liste.flatMap(a => [quartierDe(a), a.type]).filter(v => v && v !== SANS_QUARTIER))].sort((x, y) => x.localeCompare(y, "fr"));
@@ -1303,7 +1310,7 @@ function texteComplet(a) {
   function proposer(champ) {
     fermer();
     const saisie = simplifier(champ.value).trim();
-    const liste = champ.id === "search-input" ? [...(window.mgToutes?.values() || [])] : annoncesRecherche, trouves = new Map();
+    const liste = [...(window.mgToutes?.values() || [])], trouves = new Map();
     const ajouter = (icone, texte, a) => {
       if (!texte || (saisie && !simplifier(texte).includes(saisie))) return;
       if (!trouves.has(texte)) trouves.set(texte, { icone, texte, ids: new Set() });
@@ -1340,7 +1347,7 @@ function texteComplet(a) {
         champ.dispatchEvent(new Event("input", { bubbles: true }));
         fermer();
         champ.blur();
-        if (champ.id === "search-input") document.getElementById("btnRechercher").click();
+        document.getElementById("btnRechercher").click();
       };
       panneau.appendChild(b);
     });
@@ -1352,7 +1359,7 @@ function texteComplet(a) {
   const estChamp = e => e.target.matches?.("#mg-recherche input, #search-input");
   document.addEventListener("input", e => { if (estChamp(e)) proposer(e.target); });
   document.addEventListener("focusin", e => { if (estChamp(e)) proposer(e.target); });
-  document.addEventListener("keydown", e => { if (estChamp(e) && (e.key === "Enter" || e.key === "Escape")) { fermer(); e.target.blur(); } });
+  document.addEventListener("keydown", e => { if (estChamp(e) && (e.key === "Enter" || e.key === "Escape")) { fermer(); e.target.blur(); if (e.key === "Enter" && e.target.id !== "search-input") document.getElementById("btnRechercher").click(); } });
   document.addEventListener("click", e => { if (!e.target.closest?.("#mg-recherche, .search-bar")) fermer(); }, true);
 })();
 
@@ -1367,7 +1374,8 @@ document.addEventListener("click", e => {
     document.getElementById("search-input").blur();
     const grille = document.getElementById("liste-annonces-grille");
     const cible = grille?.querySelector(".carte-annonce") || grille;
-    if (cible) { cible.style.scrollMarginTop = "90px"; cible.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    grille?.scrollIntoView();
+    cible?.scrollIntoView({ behavior: "smooth", block: "center" });
     if (!document.getElementById("mg-fluo-style")) document.head.insertAdjacentHTML("beforeend", '<style id="mg-fluo-style">.mg-fluo{outline:3px solid #39FF14;outline-offset:2px;animation:mgFluo 1s ease-in-out infinite}@keyframes mgFluo{0%,100%{outline-color:#39FF14;box-shadow:0 0 8px #39FF14,0 0 22px #39FF14}50%{outline-color:transparent;box-shadow:none}}</style>');
     const trouvees = grille?.querySelectorAll(".carte-annonce") || [];
     if (document.getElementById("search-input").value.trim()) trouvees.forEach(c => c.classList.add("mg-fluo"));
@@ -2351,6 +2359,16 @@ function remplirCommunes(province) {
   const premier = s.options[0].outerHTML;
   s.innerHTML = premier + (province ? PROVINCES[province] : COMMUNES).map(c => `<option>${c}</option>`).join("");
 }
+function choisirParDefaut() {
+  filtres.province = "Estuaire";
+  filtres.commune = "Libreville";
+  document.getElementById("filterProvince").value = "Estuaire";
+  remplirCommunes("Estuaire");
+  document.getElementById("filterCommune").value = "Libreville";
+  document.getElementById("filterArrondissement").innerHTML = '<option value="">Tous les arrondissements</option>' +
+    (ARRONDISSEMENTS["Libreville"] || []).map(a => "<option>" + a + "</option>").join("");
+}
+
 function initProvince() {
   const commune = document.getElementById("filterCommune");
   if (document.getElementById("filterProvince")) return;
