@@ -146,7 +146,7 @@
     else if (n.length === 8) n = "241" + n;
     const t = {
       demandee: "nous avons bien reçu votre demande.",
-      acceptee: "votre demande est acceptée. Montant : " + prixDe(d) + ". Payez sous 2 h au numéro : ........ puis saisissez l'ID de transaction dans Mes annonces.",
+      acceptee: "votre demande est acceptée. Montant : " + prixDe(d) + ". Ouvrez Mes annonces, payez sous 24 h avec le bouton Airtel Money ou Moov Money, puis saisissez l'ID de transaction.",
       paiement_declare: "votre paiement est en cours de vérification.",
       active: "votre annonce est validée à la une, du " + quand(ms(d.dateDebut)) + " au " + quand(ms(d.dateFin)) + ".",
       refusee: "votre demande a été refusée." + (d.motifRefus ? " Motif : " + d.motifRefus : " Contactez-nous pour en savoir plus.")

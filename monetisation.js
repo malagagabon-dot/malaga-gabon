@@ -1,15 +1,16 @@
 import { auth, db, onAuthStateChanged, collection, query, where, onSnapshot, doc, addDoc, updateDoc, serverTimestamp } from "./firebase-config.js";
 
+import { afficherPaiement } from "./paiement-mobile.js";
+
 const TARIFS = { 1: ["24 h", 1000], 7: ["7 jours", 5000], 30: ["30 jours", 50000] };
 const tarif = d => TARIFS[d][0] + " : " + TARIFS[d][1].toLocaleString("fr-FR") + " FCFA";
 const WA = "24160141924";
 const JOUR = 86400000;
 const AVERTISSEMENT = `⚠️ AVANT DE PAYER
 • Ne payez rien avant notre accord.
-• Réponse immédiate si nous sommes en ligne, sinon sous 2 h, de 8 h à 22 h.
-• Demande envoyée après 22 h : réponse le lendemain avant 10 h.
-• Après accord, payez sous 2 h par Airtel Money ou Moov Money, puis envoyez l’ID de transaction.
-• Activation sous 1 h après vérification du paiement, de 8 h à 22 h (paiement vérifié après 22 h : le lendemain avant 10 h).
+• Réponse en quelques minutes ou quelques heures, 24 h maximum.
+• Après accord, vous avez 24 h pour payer par Airtel Money ou Moov Money, puis envoyez l’ID de transaction.
+• Validation et activation sous 24 h maximum après votre paiement.
 • La durée de l’option commence à l’activation.
 • Si nous ne pouvons pas activer, remboursement sous 24 h.
 • Ne communiquez jamais votre code PIN.
@@ -127,7 +128,9 @@ function remplir(bloc, id) {
     const tx = el("input", "", "width:100%;box-sizing:border-box;margin-top:8px;padding:8px;");
     tx.placeholder = "ID de transaction"; tx.maxLength = 60; tx.value = s.tx;
     tx.oninput = () => { s.tx = tx.value; };
-    return bloc.append(el("div", "Montant : " + (d.montant ? d.montant.toLocaleString("fr-FR") + " FCFA" : tarif(duree))), el("b", "✅ Demande acceptée : payez au numéro indiqué sur WhatsApp, puis saisissez l'ID."), op, tx,
+    const zone = el("div");
+    afficherPaiement(zone, d.montant || TARIFS[duree][1], v => { s.op = v; op.value = v; });
+    return bloc.append(el("b", "✅ Demande acceptée : payez avec un des boutons, puis saisissez l'ID."), zone, op, tx,
       bouton("Envoyer l'ID de transaction", async () => {
         const v = tx.value.trim();
         if (!v) return alert("Saisissez l'ID de transaction.");
