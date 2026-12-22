@@ -1993,7 +1993,7 @@ function initReservationVisite() {
 
 /* ══════════ STATISTIQUES ══════════ */
 function mettreAJourStats() {
-  const zones = new Set(toutesLesAnnonces.map(a => `${a.commune}|${a.arrondissement}`).filter(Boolean)).size;
+  const zones = new Set(toutesLesAnnonces.filter(a => !a.sourceFacebook).map(a => `${a.commune}|${a.arrondissement}`).filter(Boolean)).size;
   const uneSemaine = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const recentes = toutesLesAnnonces.filter(a => a.dateCreation?.toMillis?.() > uneSemaine).length;
 
