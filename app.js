@@ -1262,7 +1262,7 @@ function filtrerRecherche(liste, container) {
     const cadre = document.createElement("div");
     cadre.id = "mg-recherche";
     cadre.style.cssText = "grid-column:1/-1;margin:8px 0;padding:10px;border:2px solid #FACC15;border-radius:14px;background:#0A7A45;";
-    cadre.innerHTML = '<input type="search" list="mg-suggestions" placeholder="🔎 Quartier, type, prix, mot-clé…" aria-label="Rechercher une annonce" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border:0;border-radius:10px;background:#fff;color:#1A2332;"><datalist id="mg-suggestions"></datalist>';
+    cadre.innerHTML = '<input type="search" placeholder="🔎 Quartier, type, prix, mot-clé…" aria-label="Rechercher une annonce" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border:0;border-radius:10px;background:#fff;color:#1A2332;"><datalist id="mg-suggestions"></datalist>';
     container.parentElement.insertBefore(cadre, container);
     cadre.querySelector("input").addEventListener("input", e => {
       motRecherche = simplifier(e.target.value).trim();
@@ -1295,6 +1295,64 @@ function texteComplet(a) {
   Object.entries(a).forEach(([k, v]) => lire(v, k));
   return simplifier(morceaux.join(" | ")).replace(/(\d)[\s.](?=\d{3}\b)/g, "$1");
 }
+
+/* Propositions de recherche */
+(function () {
+  let minuteur;
+  const fermer = () => { clearTimeout(minuteur); document.getElementById("mg-propositions")?.remove(); };
+  function proposer(champ) {
+    fermer();
+    const saisie = simplifier(champ.value).trim();
+    const liste = annoncesRecherche, trouves = new Map();
+    const ajouter = (icone, texte, a) => {
+      if (!texte || (saisie && !simplifier(texte).includes(saisie))) return;
+      if (!trouves.has(texte)) trouves.set(texte, { icone, texte, ids: new Set() });
+      trouves.get(texte).ids.add(a.id);
+    };
+    liste.forEach(a => {
+      const q = quartierDe(a);
+      if (q !== SANS_QUARTIER) ajouter("📍", q, a);
+      ajouter("🏠", a.type, a);
+      (texteComplet(a).match(/\b[1-9] chambres?\b/g) || []).forEach(c => ajouter("🛏️", parseInt(c) + (parseInt(c) > 1 ? " chambres" : " chambre"), a));
+    });
+    const rubriques = [...trouves.values()].sort((x, y) => y.ids.size - x.ids.size).slice(0, 5);
+    trouves.clear();
+    if (saisie) liste.forEach(a => ajouter("🔎", a.titre, a));
+    const choix = rubriques.concat([...trouves.values()].slice(0, 3));
+    if (!choix.length) return;
+    const panneau = document.createElement("div");
+    panneau.id = "mg-propositions";
+    panneau.style.cssText = "margin-top:8px;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transition:opacity .2s;";
+    choix.forEach(c => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.style.cssText = "display:flex;width:100%;gap:10px;align-items:center;padding:11px 12px;border:0;border-bottom:1px solid #E5E7EB;background:none;color:#1A2332;font-size:14px;text-align:left;";
+      [c.icone, c.texte, c.ids.size].forEach((t, i) => {
+        const e = document.createElement("span");
+        e.textContent = t;
+        if (i === 1) e.style.cssText = "flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;";
+        if (i === 2) e.style.cssText = "background:#E8F7EF;color:#0A7A45;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:800;";
+        b.appendChild(e);
+      });
+      b.onclick = ev => {
+        ev.stopPropagation();
+        champ.value = c.texte;
+        champ.dispatchEvent(new Event("input", { bubbles: true }));
+        fermer();
+        champ.blur();
+      };
+      panneau.appendChild(b);
+    });
+    champ.parentElement.appendChild(panneau);
+    requestAnimationFrame(() => { panneau.style.opacity = "1"; });
+    minuteur = setTimeout(fermer, 6000);
+  }
+  const estChamp = e => e.target.matches?.("#mg-recherche input");
+  document.addEventListener("input", e => { if (estChamp(e)) proposer(e.target); });
+  document.addEventListener("focusin", e => { if (estChamp(e)) proposer(e.target); });
+  document.addEventListener("keydown", e => { if (estChamp(e) && (e.key === "Enter" || e.key === "Escape")) { fermer(); e.target.blur(); } });
+  document.addEventListener("click", e => { if (!e.target.closest?.("#mg-recherche")) fermer(); }, true);
+})();
 
 function majSousTitres(listeComplete) {
   const bouton = document.getElementById("count-annonces")?.parentElement;
