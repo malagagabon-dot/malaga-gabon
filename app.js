@@ -1272,11 +1272,28 @@ function filtrerRecherche(liste, container) {
   const choix = [...new Set(liste.flatMap(a => [quartierDe(a), a.type]).filter(v => v && v !== SANS_QUARTIER))].sort((x, y) => x.localeCompare(y, "fr"));
   document.getElementById("mg-suggestions").innerHTML = choix.map(v => '<option value="' + escapeHTML(v) + '"></option>').join("");
   if (!motRecherche) return liste;
-  const mots = motRecherche.split(/\s+/);
+  const mots = motRecherche.replace(/(\d)[ .](?=\d{3}\b)/g, "$1").match(/\d+ (chambre|salon|douche|toilette|piece)s?\b|\S+/g) || [];
   return liste.filter(a => {
-    const texte = simplifier([a.titre, a.description, a.type, quartierDe(a), a.quartier, a.arrondissement, a.commune, a.prix].join(" "));
-    return mots.every(m => texte.includes(m));
+    const texte = texteComplet(a);
+    return mots.every(m => /^\d+ /.test(m) ? new RegExp("(^|\\D)" + m.replace(/s$/, "")).test(texte) : texte.includes(m));
   });
+}
+function texteComplet(a) {
+  const morceaux = [quartierDe(a), numeroAnnonce(a.id)];
+  const lire = (v, cle) => {
+    if (/^(id|uid|userId|photos?|images?|lien|url|date|lat|lng|lon|timestamp|_)|password|token/i.test(cle)) return;
+    const nom = cle.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^(nombre|nb)( de)? /i, "");
+    if (v === true || /^oui$/i.test(v)) morceaux.push(nom);
+    else if (typeof v === "number") morceaux.push(v + " " + nom);
+    else if (typeof v === "string") {
+      if (/^(https?:|data:)|^non\b/i.test(v)) return;
+      morceaux.push(/^\d+$/.test(v) ? v + " " + nom : v);
+    }
+    else if (Array.isArray(v)) v.forEach(x => lire(x, cle));
+    else if (v && typeof v === "object") Object.entries(v).forEach(([k, x]) => lire(x, k));
+  };
+  Object.entries(a).forEach(([k, v]) => lire(v, k));
+  return simplifier(morceaux.join(" | ")).replace(/(\d)[\s.](?=\d{3}\b)/g, "$1");
 }
 
 function majSousTitres(listeComplete) {
