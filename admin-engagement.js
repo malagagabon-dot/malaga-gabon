@@ -24,7 +24,7 @@
     if (!window.dbAdmin) { box.textContent = 'Base non prête, rouvrez l\'onglet.'; return; }
     box.textContent = 'Chargement…';
     var since = new Date(Date.now() - 30 * 864e5);
-    window.dbAdmin.collection('visites').where('dateCreation', '>=', since).orderBy('dateCreation', 'desc').limit(5000).get().then(function (snap) {
+    window.dbAdmin.collection('visites').where('dateCreation', '>=', since).orderBy('dateCreation', 'desc').limit(1000).get().then(function (snap) {
       var docs = [];
       snap.forEach(function (d) {
         var v = d.data();

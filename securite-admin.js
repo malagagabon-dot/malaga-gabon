@@ -221,7 +221,7 @@
     demarre = true;
     try { ADMIN_UID = firebase.auth().currentUser.uid; } catch (e) { ADMIN_UID = null; }
     var depuis = new Date(Date.now() - 7 * 864e5);
-    d.collection('visites').where('dateCreation', '>=', depuis).orderBy('dateCreation', 'desc').limit(3000).onSnapshot(function (snap) {
+    d.collection('visites').where('dateCreation', '>=', depuis).orderBy('dateCreation', 'desc').limit(500).onSnapshot(function (snap) {
       VIS = [];
       snap.forEach(function (x) {
         var v = x.data(); if (!v.dateCreation || (v.type !== 'page' && v.type !== 'engagement')) return;

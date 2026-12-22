@@ -1404,7 +1404,7 @@ function demarrerEcouteVisites() {
   ecouteVisitesDemarree = true;
   if (!window.dbAdmin) return;
 
-  window.dbAdmin.collection('visites').orderBy('dateCreation', 'desc').limit(1500).onSnapshot((snap) => {
+  window.dbAdmin.collection('visites').orderBy('dateCreation', 'desc').limit(300).onSnapshot((snap) => {
     visitesData = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(v => v.type !== 'engagement');
     rendreStatsVisites();
   }, (err) => {
@@ -4808,7 +4808,7 @@ function demarrerEcouteConnexionsNotif() {
   if (connEcouteOK || !window.dbAdmin) return;
   connEcouteOK = true;
   var depuis = new Date(Date.now() - 2 * 864e5);
-  window.dbAdmin.collection('visites').where('dateCreation', '>=', depuis).orderBy('dateCreation', 'desc').limit(1500).onSnapshot(function (snap) {
+  window.dbAdmin.collection('visites').where('dateCreation', '>=', depuis).orderBy('dateCreation', 'desc').limit(300).onSnapshot(function (snap) {
     var S = {};
     snap.forEach(function (d) {
       var v = d.data(); if (!v.dateCreation) return;
