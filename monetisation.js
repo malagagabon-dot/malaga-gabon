@@ -1,6 +1,8 @@
 import { auth, db, onAuthStateChanged, collection, query, where, onSnapshot, doc, addDoc, updateDoc, serverTimestamp } from "./firebase-config.js";
 
-const PRIX_ALAUNE = 0; // FCFA ; 0 = prix confirmé sur WhatsApp
+const TARIFS = { 1: ["24 h", 1000], 7: ["7 jours", 5000], 30: ["30 jours", 50000] };
+const tarif = d => TARIFS[d][0] + " : " + TARIFS[d][1].toLocaleString("fr-FR") + " FCFA";
+const choix = {};
 const WA = "24160141924";
 const AVERTISSEMENT = `⚠️ AVANT DE PAYER
 • Ne payez rien avant notre accord.
@@ -17,7 +19,6 @@ Aide : WhatsApp +241 60 14 19 24 ou malagagabon@gmail.com`;
 let uid = null, demandes = [], annonces = {}, stops = [];
 const ouverts = new Set();
 const liste = document.getElementById("listeDashboard");
-const prix = PRIX_ALAUNE ? PRIX_ALAUNE.toLocaleString("fr-FR") + " FCFA" : "prix confirmé sur WhatsApp";
 const ms = t => t && t.toMillis ? t.toMillis() : 0;
 
 function el(tag, texte, style) {
@@ -37,8 +38,8 @@ function bouton(texte, action) {
   };
   return b;
 }
-function lienWA(id, ref) {
-  const texte = `Bonjour MALAGA, je demande l'option « À la une » (7 jours).\nRéférence : ${ref}\nAnnonce : ${annonces[id]?.titre || id}\nhttps://malaga-partage.malagagabon.workers.dev/a/${encodeURIComponent(id)}`;
+function lienWA(id, ref, duree) {
+  const texte = `Bonjour MALAGA, je demande l'option « À la une » (${tarif(duree)}).\nRéférence : ${ref}\nAnnonce : ${annonces[id]?.titre || id}\nhttps://malaga-partage.malagagabon.workers.dev/a/${encodeURIComponent(id)}`;
   return `https://wa.me/${WA}?text=${encodeURIComponent(texte)}`;
 }
 
@@ -46,14 +47,14 @@ function remplir(bloc, id) {
   bloc.replaceChildren();
   const fin = ms(annonces[id]?.miseEnAvantJusqua);
   if (fin > Date.now()) {
-    bloc.append(el("b", "⭐ À la une jusqu'au " + new Date(fin).toLocaleDateString("fr-FR")));
+    bloc.append(el("b", "⭐ À la une jusqu'au " + new Date(fin).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })));
     return;
   }
   const d = demandes.filter(x => x.annonceId === id && x.option === "alaune")
     .sort((a, b) => ms(b.dateCreation) - ms(a.dateCreation))[0];
   if (d && d.statut === "demandee") {
     const a = el("a", "💬 Envoyer la demande sur WhatsApp", "display:block;margin-top:6px;font-weight:700;");
-    a.href = lienWA(id, d.id.slice(0, 6));
+    a.href = lienWA(id, d.id.slice(0, 6), d.duree || 7);
     bloc.append(el("b", "⏳ Demande enregistrée. Ne payez pas avant notre accord."), a);
     return;
   }
@@ -63,7 +64,7 @@ function remplir(bloc, id) {
     const tx = el("input", "", "width:100%;box-sizing:border-box;margin-top:8px;padding:8px;");
     tx.placeholder = "ID de transaction";
     tx.maxLength = 60;
-    bloc.append(el("b", "✅ Demande acceptée : payez au numéro indiqué sur WhatsApp, puis saisissez l'ID."), op, tx,
+    bloc.append(el("div", "Montant : " + tarif(d.duree || 7)), el("b", "✅ Demande acceptée : payez au numéro indiqué sur WhatsApp, puis saisissez l'ID."), op, tx,
       bouton("Envoyer l'ID de transaction", async () => {
         const v = tx.value.trim();
         if (!v) return alert("Saisissez l'ID de transaction.");
@@ -77,16 +78,20 @@ function remplir(bloc, id) {
   }
   if (d && d.statut === "refusee") bloc.append(el("div", "🚫 Dernière demande refusée."));
   if (!ouverts.has(id)) {
-    bloc.append(bouton(`⭐ Mettre à la une (7 jours, ${prix})`, () => { ouverts.add(id); remplir(bloc, id); }));
+    bloc.append(bouton("⭐ Mettre à la une (dès 1 000 FCFA)", () => { ouverts.add(id); remplir(bloc, id); }));
     return;
   }
-  bloc.append(el("div", AVERTISSEMENT, "white-space:pre-line;font-size:13px;line-height:1.5;"),
+  const duree = el("select", "", "width:100%;margin-bottom:8px;padding:8px;");
+  Object.keys(TARIFS).forEach(k => duree.append(new Option(tarif(k), k)));
+  duree.value = choix[id] || "7";
+  duree.onchange = () => { choix[id] = duree.value; };
+  bloc.append(duree, el("div", AVERTISSEMENT, "white-space:pre-line;font-size:13px;line-height:1.5;"),
     bouton("Activer", async () => {
       const ref = await addDoc(collection(db, "demandesPaiement"), {
-        userId: uid, annonceId: id, option: "alaune", statut: "demandee", dateCreation: serverTimestamp()
+        userId: uid, annonceId: id, option: "alaune", duree: Number(duree.value), statut: "demandee", dateCreation: serverTimestamp()
       });
       ouverts.delete(id);
-      location.href = lienWA(id, ref.id.slice(0, 6));
+      location.href = lienWA(id, ref.id.slice(0, 6), duree.value);
     }));
 }
 

@@ -1,5 +1,7 @@
 (function () {
   const LIBELLES = { demandee: "Demandée", acceptee: "Acceptée, attente du paiement", paiement_declare: "Paiement déclaré" };
+  const TARIFS = { 1: ["24 h", 1000], 7: ["7 jours", 5000], 30: ["30 jours", 50000] };
+  const tarif = d => TARIFS[d][0] + " : " + TARIFS[d][1].toLocaleString("fr-FR") + " FCFA";
   let demandes = [];
   const norm = v => String(v || "").replace(/\s/g, "").toUpperCase();
 
@@ -44,11 +46,11 @@
       if (dem.data().statut !== "paiement_declare") throw new Error("Demande déjà traitée");
       const actuelle = a.data().miseEnAvantJusqua;
       const base = Math.max(Date.now(), actuelle ? actuelle.toMillis() : 0);
-      const fin = firebase.firestore.Timestamp.fromMillis(base + 7 * 86400000);
+      const fin = firebase.firestore.Timestamp.fromMillis(base + (d.duree || 7) * 86400000);
       t.update(refA, { miseEnAvantJusqua: fin });
       t.update(refD, { statut: "active", dateActivation: firebase.firestore.FieldValue.serverTimestamp(), dateFin: fin });
     });
-    alert("⭐ Annonce à la une pendant 7 jours");
+    alert("⭐ Annonce à la une : " + TARIFS[d.duree || 7][0]);
   }
 
   function afficher(boite) {
@@ -59,7 +61,7 @@
       const titre = el("div", "Annonce " + d.annonceId);
       window.dbAdmin.collection("annonces").doc(d.annonceId).get()
         .then(a => { if (a.exists) titre.textContent = a.data().titre; });
-      c.append(el("b", d.id.slice(0, 6) + " · " + LIBELLES[d.statut]), titre);
+      c.append(el("b", d.id.slice(0, 6) + " · " + LIBELLES[d.statut]), titre, el("div", tarif(d.duree || 7)));
       const statut = s => window.dbAdmin.collection("demandesPaiement").doc(d.id).update({ statut: s });
       if (d.statut === "demandee") c.append(bouton("Accepter", () => statut("acceptee")));
       if (d.statut === "paiement_declare") {
