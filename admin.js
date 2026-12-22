@@ -4733,14 +4733,18 @@ function toast(msg) {
 
 /* ══════════ HISTORIQUE DES CONNEXIONS (depuis "visites") ══════════ */
 function escConn(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-async function loadConnexions(){
+async function loadConnexions(force){
   var body=document.getElementById('connexionsBody'); if(!body||!window.dbAdmin) return;
   body.innerHTML='<tr><td colspan="6">Chargement…</td></tr>';
   try{
-    var res=await Promise.all([
-      window.dbAdmin.collection('visites').orderBy('dateCreation','desc').limit(6000).get(),
-      window.dbAdmin.collection('users').get()
-    ]);
+    var c=window._connCache;
+    if(!c || force===true || Date.now()-c.t>600000){
+      c=window._connCache={t:Date.now(), res:await Promise.all([
+        window.dbAdmin.collection('visites').orderBy('dateCreation','desc').limit(1000).get(),
+        window.dbAdmin.collection('users').get()
+      ])};
+    }
+    var res=c.res;
     var noms={};
     res[1].forEach(function(d){var u=d.data();
       noms[d.id]=u.nom||u.displayName||u.pseudo||[u.prenom,u.nomFamille].filter(Boolean).join(' ')||u.email||'Membre';});
