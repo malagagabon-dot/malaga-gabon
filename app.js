@@ -1370,7 +1370,15 @@ document.addEventListener("click", e => {
     const trouvees = grille?.querySelectorAll(".carte-annonce") || [];
     if (document.getElementById("search-input").value.trim()) trouvees.forEach(c => c.classList.add("mg-fluo"));
     clearTimeout(window.mgFinFluo);
-    window.mgFinFluo = setTimeout(() => document.querySelectorAll(".mg-fluo").forEach(c => c.classList.remove("mg-fluo")), 6000);
+    if (!window.mgEcouteFluo) {
+      window.mgEcouteFluo = true;
+      const eteindre = e => {
+        if (e.type === "input" || e.target.closest?.("button, a, input, select, .titre-famille, .carte-annonce"))
+          document.querySelectorAll(".mg-fluo").forEach(c => c.classList.remove("mg-fluo"));
+      };
+      document.addEventListener("click", eteindre, true);
+      document.addEventListener("input", eteindre, true);
+    }
   }, 300);
 });
 
