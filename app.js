@@ -11,7 +11,7 @@ import {
 } from "./firebase-config.js";
 import { getProfil } from "./auth.js";
 import {
-  COMMUNES, getProvince, ARRONDISSEMENTS, TYPES_BIEN, LIBREVILLE_CENTER, CENTRES, getIconeType, formatPrix,
+  COMMUNES, PROVINCES, getProvince, ARRONDISSEMENTS, TYPES_BIEN, LIBREVILLE_CENTER, CENTRES, getIconeType, formatPrix,
   ZONES_CARACTERE, MATERIAUX, CUISINE_TYPES, DOUCHE_TYPES, COULEURS_MURALES,
   EQUIPEMENTS, PALIERS_PIECES, escapeHTML, getBadgeVendeur, formatPrixAnnonce, getCategorieVendeur,
   estHebergementHotel, formatPrixNuit, abregeType, couleurTypeBien
@@ -666,6 +666,7 @@ function initCarte() {
    toujours la zone qu'il a sélectionnée plutôt qu'une carte figée sur l'ancienne vue. */
 function recentrerSurZoneFiltre() {
   let cible = LIBREVILLE_CENTER, zoom = 13;
+  if (filtres.province && !filtres.commune) { const c = CENTRES[PROVINCES[filtres.province][0]]; map.flyTo([c.lat, c.lng], 12); return; }
   if (filtres.commune && CENTRES[filtres.commune]) {
     cible = CENTRES[filtres.commune];
     zoom = filtres.arrondissement ? Math.min(cible.zoom + 2, 16) : cible.zoom;
@@ -805,6 +806,7 @@ function initFiltres() {
 
   selectCommune.innerHTML += COMMUNES.map(c => `<option>${c}</option>`).join("");
   selectType.innerHTML += TYPES_BIEN.map(t => `<option>${t}</option>`).join("");
+  initProvince();
 
   if (selectVendeur) {
     selectVendeur.onchange = () => {
@@ -842,7 +844,7 @@ function initFiltres() {
 function appliquerFiltres(liste) {
   const resultat = liste.filter(a => {
     const okCommune = !filtres.commune || a.commune === filtres.commune;
-    const okArr = !filtres.arrondissement || a.arrondissement === filtres.arrondissement;
+    const okArr = (!filtres.arrondissement || a.arrondissement === filtres.arrondissement) && (!filtres.province || getProvince(a.commune) === filtres.province);
     const okType = (!filtres.type || a.type === filtres.type) && (!filtres.photos || (() => { const p = a.photos && a.photos[0]; if (!p) return false; const illu = photosPartageesConnues.has(p); return filtres.photos === "illustratives" ? illu : !illu; })());
     const okPrix = !filtres.prixMax || a.prix <= parseInt(filtres.prixMax);
     const okPrixExact = !filtres.prixExact || a.prix === parseInt(filtres.prixExact);
@@ -1025,6 +1027,7 @@ function initFiltresAvances() {
     const selectCommune = $("filterCommune");
     const selectArrondissement = $("filterArrondissement");
     selectCommune.value = "";
+    if ($("filterProvince")) { $("filterProvince").value = ""; remplirCommunes(""); }
     selectArrondissement.innerHTML = '<option value="">Tous les arrondissements</option>';
     $("filterType").value = "";
     if ($("filterPhotos")) $("filterPhotos").value = "";
@@ -1612,7 +1615,7 @@ function rendreMarqueurs(liste) {
     // Marge réduite + zoom max relevé : resserre la vue sur le nuage de
     // points réel (au lieu de laisser une large bande de mer/forêt vide
     // autour), sans toucher à la taille du cadre de la carte (gérée en CSS).
-    const zone = filtres.commune ? bounds : liste.filter(a => ["Libreville","Akanda","Owendo"].includes(a.commune) ? a.lat : false).map(a => [a.lat, a.lng]);
+    const zone = (filtres.commune || filtres.province) ? bounds : liste.filter(a => ["Libreville","Akanda","Owendo","Ntoum"].includes(a.commune) ? a.lat : false).map(a => [a.lat, a.lng]);
     map.flyToBounds(zone.length ? zone : bounds, { padding: [10, 10], maxZoom: 16, duration: 0.6 });
   } else {
     recentrerSurZoneFiltre();
@@ -2342,3 +2345,26 @@ function normaliserTelGabon(t){let n=String(t||"").replace(/[^\d]/g,"");if(!n)re
   }, true);
   window.addEventListener('popstate', function () { if (ouvert) fermer(true); });
 })();
+
+function remplirCommunes(province) {
+  const s = document.getElementById("filterCommune");
+  const premier = s.options[0].outerHTML;
+  s.innerHTML = premier + (province ? PROVINCES[province] : COMMUNES).map(c => `<option>${c}</option>`).join("");
+}
+function initProvince() {
+  const commune = document.getElementById("filterCommune");
+  if (document.getElementById("filterProvince")) return;
+  const s = document.createElement("select");
+  s.id = "filterProvince";
+  s.className = commune.className;
+  s.innerHTML = '<option value="">Toutes les provinces</option>' + Object.keys(PROVINCES).map(p => `<option>${p}</option>`).join("");
+  commune.before(s);
+  s.onchange = () => {
+    filtres.province = s.value;
+    filtres.commune = "";
+    filtres.arrondissement = "";
+    remplirCommunes(s.value);
+    document.getElementById("filterArrondissement").innerHTML = '<option value="">Tous les arrondissements</option>';
+    rendreTout();
+  };
+}

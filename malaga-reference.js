@@ -398,3 +398,10 @@ for (const [ville, [lat, lng]] of Object.entries(VILLES)) {
   QUARTIERS[`${ville}|Toute la commune`] = ["Centre-ville", "Autre quartier"];
   CENTRES[ville] = { lat, lng, zoom: 13 };
 }
+
+/* Ntoum (Estuaire) */
+PROVINCES["Estuaire"].push("Ntoum");
+COMMUNES.push("Ntoum");
+ARRONDISSEMENTS["Ntoum"] = ["Toute la commune"];
+QUARTIERS["Ntoum|Toute la commune"] = ["Centre-ville", "Autre quartier"];
+CENTRES["Ntoum"] = { lat: 0.39, lng: 9.761, zoom: 13 };
