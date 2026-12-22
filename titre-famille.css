@@ -1,0 +1,6 @@
+/* MALAGA : titres de catégorie, zones d'appui agrandies */
+#liste-annonces-grille .titre-famille{flex-wrap:wrap !important;gap:10px 14px !important;padding:12px !important;}
+#liste-annonces-grille .titre-famille > span:first-child{flex:1 1 100% !important;justify-content:space-between;}
+#liste-annonces-grille .titre-famille > button{flex:1 1 0 !important;min-height:48px;margin:0 !important;padding:10px 16px !important;font-size:15px !important;border-radius:14px !important;position:relative;z-index:2;touch-action:manipulation;}
+#liste-annonces-grille .titre-famille > .fleche-fam{flex:0 0 64px !important;height:48px;margin-left:auto;display:flex;align-items:center;justify-content:center;border:2px solid currentColor;border-radius:14px;font-size:20px;touch-action:manipulation;}
+#liste-annonces-grille .titre-famille > button:active,#liste-annonces-grille .titre-famille > .fleche-fam:active{transform:scale(.95);}
