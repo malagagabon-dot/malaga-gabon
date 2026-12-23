@@ -74,146 +74,38 @@ function initTheme() {
 // pour éviter un flash de thème clair suivi d'un passage en sombre.
 appliquerTheme(themeCourantPreferere());
 
-/* ══════════ TRADUCTION FR / EN (Google Translate) ══════════
-   Bouton 🌐 dans le header et le drawer. Plutôt qu'une double version de
-   chaque texte du site (irréaliste sur un site multi-pages qui évolue vite),
-   on s'appuie sur le moteur de traduction de Google, piloté directement via
-   son sélecteur interne ("goog-te-combo") plutôt que par le cookie
-   "googtrans" + rechargement de page : un reload perdait l'état de la carte
-   (zoom/centrage), les filtres ouverts, le scroll, etc. En pilotant le
-   sélecteur en direct, la traduction s'applique au DOM en place, sans
-   navigation. Préférence mémorisée dans localStorage ("malaga_langue") pour
-   rester cohérente d'une page à l'autre (ré-appliquée automatiquement au
-   chargement de chaque nouvelle page, toujours sans reload). */
-const CLE_LANGUE = "malaga_langue";
+/* ══════════ TRADUCTION FR / EN (dictionnaire i18n.js) ══════════ */
+import { langue, changerLangue } from "./i18n.js";
 
-function langueMemorisee() {
-  try { return localStorage.getItem(CLE_LANGUE) === "en" ? "en" : "fr"; }
-  catch { return "fr"; }
-}
-
-function majIconeLangue(langue) {
-  document.querySelectorAll("#btnLangue").forEach(el => {
-    el.setAttribute("aria-label", langue === "en" ? "Revenir en français" : "Switch to English");
-    el.classList.toggle("langue-actif", langue === "en");
-  });
-  document.querySelectorAll("#drawerLangue").forEach(el => {
-    el.textContent = langue === "en" ? "🌐 Retour en français" : "🌐 English";
-  });
-}
-
-/* Le sélecteur `.goog-te-combo` n'existe qu'une fois le script Google chargé
-   et le widget initialisé (asynchrone) : on patiente par petites tentatives
-   plutôt que d'échouer silencieusement si l'utilisateur clique trop tôt. */
-function attendreComboTraduction(callback, tentatives = 0) {
-  const combo = document.querySelector(".goog-te-combo");
-  if (combo) { callback(combo); return; }
-  if (tentatives > 40) return; // ~10s, abandon silencieux (best-effort)
-  setTimeout(() => attendreComboTraduction(callback, tentatives + 1), 250);
-}
-
-function appliquerTraductionCombo(langue) {
-  attendreComboTraduction((combo) => {
-    if (combo.value === langue) return; // déjà dans la langue voulue
-    combo.value = langue;
-    combo.dispatchEvent(new Event("change"));
-  });
-}
-
-export function basculerLangue() {
-  const nouvelle = langueMemorisee() === "en" ? "fr" : "en";
-  try { localStorage.setItem(CLE_LANGUE, nouvelle); } catch { /* ignoré */ }
-  majIconeLangue(nouvelle);
-  appliquerTraductionCombo(nouvelle);
-  return nouvelle;
-}
-
-/* Injecte le widget Google Translate (invisible) une seule fois par page.
-   `autoDisplay:false` empêche l'affichage de la barre Google en haut de page ;
-   c'est le sélecteur "goog-te-combo" (ci-dessus) qui pilote la traduction. */
-function chargerGoogleTranslate() {
-  if (document.getElementById("scriptGoogleTranslate")) return;
-  if (!document.getElementById("google_translate_element")) {
-    const conteneur = document.createElement("div");
-    conteneur.id = "google_translate_element";
-    conteneur.style.cssText = "position:absolute;left:-9999px;top:-9999px;width:0;height:0;overflow:hidden;";
-    document.body.appendChild(conteneur);
-  }
-  window.googleTranslateElementInit = function () {
-    try {
-      // eslint-disable-next-line no-undef
-      new google.translate.TranslateElement(
-        { pageLanguage: "fr", includedLanguages: "fr,en", autoDisplay: false },
-        "google_translate_element"
-      );
-    } catch (err) { console.error("Initialisation Google Translate impossible :", err); }
-    // Si la personne avait choisi l'anglais sur une page précédente, on
-    // réapplique automatiquement dès que le widget est prêt (sans reload).
-    if (langueMemorisee() === "en") appliquerTraductionCombo("en");
-  };
-  const script = document.createElement("script");
-  script.id = "scriptGoogleTranslate";
-  script.async = true;
-  script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-  document.body.appendChild(script);
-}
-
-/* Bulle mobile "Texte d'origine / Évaluez cette traduction" que Google
-   Translate insère parfois au tap sur un mot traduit. Le CSS ciblant
-   ".goog-te-balloon-frame" ne suffit plus : Google fait évoluer régulièrement
-   le nom des classes/iframes de ce composant, ce qui rend un sélecteur fixe
-   fragile et laisse parfois la bulle visible par-dessus l'appli (elle bloque
-   alors l'écran tant qu'on ne la ferme pas manuellement). On surveille donc
-   en direct tout nouvel élément ajouté au document dont le contenu
-   correspond à cette bulle, et on le masque immédiatement, quel que soit son
-   nom de classe ou sa structure exacte. */
-function initMasquageBulleTraduction() {
-  if (window.__malagaObserverBulleTraduction) return;
-  window.__malagaObserverBulleTraduction = true;
-
-  const ressembleABulleTraduction = (el) => {
-    const texte = (el.innerText || el.textContent || "");
-    return /texte d.origine|évaluez cette traduction|original text|rate this translation/i.test(texte);
-  };
-
-  const masquerSiBulle = (node) => {
-    if (!(node instanceof HTMLElement)) return;
-    if (ressembleABulleTraduction(node)) {
-      node.style.setProperty("display", "none", "important");
-      return;
-    }
-    // La bulle est parfois injectée à l'intérieur d'un conteneur générique
-    // (pas forcément la racine du nœud ajouté) : on vérifie aussi un niveau
-    // de profondeur raisonnable sans scanner tout le sous-arbre à chaque fois.
-    node.querySelectorAll?.("div,span,iframe").forEach((enfant) => {
-      if (ressembleABulleTraduction(enfant)) {
-        enfant.style.setProperty("display", "none", "important");
-      }
-    });
-  };
-
-  const observateur = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      mutation.addedNodes.forEach(masquerSiBulle);
-    }
-  });
-  observateur.observe(document.body, { childList: true, subtree: true });
-}
+export function basculerLangue() { changerLangue(); }
 
 function initTraduction() {
-  chargerGoogleTranslate();
-  majIconeLangue(langueMemorisee());
-  initSansBloquer(initMasquageBulleTraduction, "initMasquageBulleTraduction");
-  // Même délégation que pour le thème : le clic est capté même si #btnLangue
-  // ou #drawerLangue sont recréés/remplacés après le chargement initial.
-  document.addEventListener("click", (e) => {
-    const cible = e.target.closest("#btnLangue, #drawerLangue");
-    if (!cible) return;
-    e.preventDefault();
-    basculerLangue();
+  let btn = document.getElementById("btnLangue2");
+  const zone = document.querySelector(".header-actions") || document.querySelector(".header-inner");
+  if (!btn && zone) {
+    btn = document.createElement("button");
+    btn.id = "btnLangue2";
+    btn.type = "button";
+    btn.setAttribute("translate", "no");
+    btn.style.cssText = "flex:none;min-height:36px;padding:2px 8px;border-radius:999px;border:2px solid #f28c28;background:#0b2545;color:#fff;font-weight:800;font-size:12px;white-space:nowrap;align-self:center;cursor:pointer;";
+    zone.prepend(btn);
+  }
+  if (btn) {
+    btn.textContent = langue === "fr" ? "🌐 EN" : "🌐 FR";
+    btn.setAttribute("aria-label", langue === "fr" ? "Switch to English" : "Passer en français");
+    btn.onclick = changerLangue;
+  }
+  document.querySelectorAll("#drawerLangue").forEach((el) => {
+    el.setAttribute("translate", "no");
+    el.textContent = langue === "en" ? "🌐 Retour en français" : "🌐 English";
+    el.onclick = (e) => { e.preventDefault(); changerLangue(); };
   });
+  // Retire l'ancien bouton de traduction (pas la cloche des alertes)
+  setTimeout(() => {
+    const ancien = document.getElementById("btnLangue");
+    if (ancien && /anglais|english|français/i.test(ancien.getAttribute("aria-label") || "")) ancien.remove();
+  }, 0);
 }
-
 
 /* ══════════ FAVORIS (stockage local) ══════════ */
 const CLE_FAVORIS = "malaga_favoris";
