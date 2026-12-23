@@ -971,3 +971,9 @@ input,select,textarea{font-size:max(16px,1em)}
 .header .slogan { font-size: 10px; line-height: 1.2; white-space: normal; }
 .header .header-actions { flex: none; display: flex; align-items: center; gap: 6px; }
 @media (max-width: 420px) { .header .icon-btn { width: 34px; height: 34px; min-width: 34px; } }
+
+/* Bouton de langue : même taille que les autres icônes */
+.header #btnLangue2 { box-sizing: border-box; width: 36px !important; height: 36px !important; min-height: 36px !important; padding: 0 !important; border-radius: 50% !important; font-size: 10px !important; line-height: 1.1; white-space: normal !important; text-align: center; }
+.header .header-actions .icon-btn { box-sizing: border-box; flex: none; width: 36px; height: 36px; min-width: 36px; margin: 0; }
+.header .header-actions { gap: 6px; }
+.header .logo-text { font-size: 16px; letter-spacing: 0; }
