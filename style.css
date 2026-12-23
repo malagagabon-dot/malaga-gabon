@@ -959,3 +959,15 @@ input,select,textarea{font-size:max(16px,1em)}
   #liste-annonces-grille:not(.vue-liste):not(.vue-compacte) > .carte-annonce:not(.carte-autre):not(:has(+ .carte-autre:not(.carte-autre-cachee))) > *{grid-column:2}
   #liste-annonces-grille:not(.vue-liste):not(.vue-compacte) > .carte-annonce:not(.carte-autre):not(:has(+ .carte-autre:not(.carte-autre-cachee))) > .visuel{grid-column:1;grid-row:1/span 8;height:100%;min-height:220px}
 }
+
+/* En-tête : sans l'icône clair/sombre, icônes resserrées */
+.header #btnTheme { display: none !important; }
+.header .header-inner { gap: 6px; padding-left: 8px; padding-right: 8px; }
+.header #btnMenu { flex: none; }
+.header .logo-link { flex: 1 1 auto; min-width: 0; gap: 6px; }
+.header .logo-img { flex: none; }
+.header .logo-text-wrap { min-width: 0; }
+.header .logo-text { font-size: 17px; letter-spacing: .5px; }
+.header .slogan { font-size: 10px; line-height: 1.2; white-space: normal; }
+.header .header-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+@media (max-width: 420px) { .header .icon-btn { width: 34px; height: 34px; min-width: 34px; } }
