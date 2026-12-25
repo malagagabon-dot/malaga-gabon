@@ -609,6 +609,7 @@
       const fb = document.createElement("a");
       fb.className = "p-fb"; fb.target = "_blank"; fb.rel = "noopener";
       fb.href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(lien) + "&quote=" + encodeURIComponent(texte);
+      /*desc-fb*/ fb.onclick = () => { const pl = (k, m) => Number(a[k]) ? a[k] + " " + m + (a[k] > 1 ? "s" : "") : ""; const tel = a.proprietaireTel || a.whatsapp; const txt = [a.titre, a.prix ? "💰 " + Number(a.prix).toLocaleString("fr-FR") + " FCFA" + (a.uniteTarif ? "/" + a.uniteTarif : "") : "", "📍 " + [a.quartier, a.commune].filter(Boolean).join(", "), [pl("chambres", "chambre"), pl("salons", "salon"), pl("sdb", "salle de bain")].filter(Boolean).join(", "), a.description, tel ? "📞 " + tel : "", lien].filter(Boolean).join("\n"); if (navigator.clipboard) { navigator.clipboard.writeText(txt).catch(() => {}); alert("Description copiée : colle-la dans « Quoi de neuf ? »"); } };
       fb.textContent = "📘 Facebook";
       boutons.appendChild(fb);
 
