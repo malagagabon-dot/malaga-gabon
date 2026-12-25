@@ -5,8 +5,6 @@
    avec le lien source, sans doublons.
    ============================================================ */
 
-import { QUARTIERS } from "./malaga-reference.js";
-
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
 const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const DEFAULT_PARUTION = 'https://www.zoomhebdo.com/parution/663';
@@ -46,43 +44,9 @@ function resolveEquip(tags, ref) {
   return out;
 }
 
-/* ---------- 1b. LOCALISATION (division administrative réelle du site : malaga-reference.js) ---------- */
-const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const COMMUNE_INDICES = [['alenakiri', 'Owendo'], ['owendo', 'Owendo'], ['angondje', 'Akanda'], ['akanda', 'Akanda']];
-
-/* Cherche le quartier de l'annonce dans la liste du site ; l'arrondissement n'est renseigné que s'il est certain
-   (un quartier présent dans plusieurs arrondissements, comme Nzeng-Ayong, reste sans arrondissement). */
-export function localiser(a) {
-  const txt = ' ' + norm((a.quartier || '') + ' ' + (a.titre || '')) + ' ';
-  const hits = [];
-  Object.entries(QUARTIERS || {}).forEach(([cle, liste]) => {
-    const [commune, arr] = cle.split('|');
-    (liste || []).forEach((q) => { const n = norm(q); if (n.length >= 4 && txt.includes(' ' + n + ' ')) hits.push({ commune, arr, q, n: n.length }); });
-  });
-  if (hits.length) {
-    const best = Math.max(...hits.map((h) => h.n));
-    const top = hits.filter((h) => h.n === best);
-    const cles = new Set(top.map((h) => h.commune + '|' + h.arr));
-    const communes = new Set(top.map((h) => h.commune));
-    return { commune: communes.size === 1 ? top[0].commune : 'Libreville', arrondissement: cles.size === 1 ? top[0].arr : '', quartier: top[0].q };
-  }
-  const ind = COMMUNE_INDICES.find(([k]) => txt.includes(' ' + k + ' '));
-  return { commune: ind ? ind[1] : 'Libreville', arrondissement: '', quartier: a.quartier || '' };
-}
-
-/* Répare un titre déjà enregistré (« Lala- L A à Droite », « A U PK11 »…) */
-export function reparerTitre(t) {
-  let x = String(t || '');
-  x = x.replace(/(?:^| )(?:[A-Za-z] )+[A-Za-z](?= |$)/g, (m) => m.replace(/(?<=\S) (?=\S)/g, ''));
-  x = x.replace(/(\p{L}{2,})-\s(\p{L}{2,})/gu, (_, p, q) => p + q.toLowerCase());
-  x = x.replace(/Nzeng Ay\s?Ong/g, 'Nzeng Ayong').replace(/\bAU (PK\d+)/g, 'au $1');
-  return x.replace(/\s+/g, ' ').trim();
-}
-
 /* Document Firestore : mêmes champs que publier.html */
 export function mapDoc(a, ctx) {
   const resid = a.type !== 'terrain' && a.type !== 'local';
-  const loc = localiser(a);
   const owner = ctx.owner || {};
   const note = `Annonce reprise du journal Zoom Hebdo n°${ctx.meta.numero || '?'}${ctx.meta.date ? ' du ' + ctx.meta.date : ''}.`;
   return {
@@ -99,9 +63,9 @@ export function mapDoc(a, ctx) {
     type: resolveType(a.type, ctx.ref),
     prix: a.prix,
     description: [a.description, a.conditions && !/Modalités/i.test(a.description) ? 'Modalités : ' + a.conditions : '', note].filter(Boolean).join('\n\n'),
-    commune: loc.commune,
-    arrondissement: loc.arrondissement,
-    quartier: loc.quartier,
+    commune: resolveCommune(a, ctx.ref),
+    arrondissement: '',
+    quartier: a.quartier || '',
     pointRepere: '',
     zoneCaractere: '',
     lat: null, lng: null,
@@ -164,20 +128,17 @@ function stripJunk(s) {
     .replace(/RAPPEL DES CONDITIONS GÉNÉRALES[\s\S]*?élémentaires requises\./g, ' ')
     .replace(/IMPORTANT EXIGEZ UN REÇU[\s\S]*?chez Zoom Hebdo\./g, ' ')
     .replace(/\bZOOM(?:\s+ZOOM)?\s+(?:Immo|Emploi|Véhicule)(?:\s+(?:Immo|Emploi|Véhicule))?/g, ' ')
-    .replace(/(?:CHAMBRE\/\s*STUDIO|APPARTEMENT|MAISON|TERRAIN|AUTRE BIEN IMMO|AUTO)\s+À\s+(?:LOUER|VENDRE)(?=\s|$)/g, ' ')
-    .replace(/^\s*À\s+(?:LOUER|VENDRE)\s+/, ' ');
+    .replace(/(?:CHAMBRE\/\s*STUDIO|APPARTEMENT|MAISON|TERRAIN|(?:AUTRE )?BIEN IMMO|AUTO)\s+À\s*(?:LOUER|VENDRE)(?=\s|$)/g, ' ')
+    .replace(/^\s*À\s*(?:LOUER|VENDRE)\s+/, ' ');
 }
 
 function fixText(s) {
-  // 0) lettres capitales isolées (« L A », « D O », « A U ») recollées : le PDF espace les mots courts des titres justifiés
-  s = s.replace(/(?:^|(?<= ))(?:[A-Z] ){1,}[A-Z](?= |$)/g, (m) => m.replace(/ /g, ''));
-  s = s.replace(/NZENG[ -]*AY\s*ONG/g, 'NZENG AYONG');
   const unit = new RegExp(`((?:[${UP}0-9'’.\\/+()-]+\\s+){1,6}?)\\1`, 'g');
   // 1) lignes imprimées deux fois (le PDF double chaque ligne de titre)
   s = s.replace(unit, '$1');
   s = s.replace(new RegExp(`((?:[${UP}]\\s){3,}[${UP}])\\s+\\1`, 'g'), '$1');
   // 2) lettres espacées « A L I B A N D E N G » → « ALIBANDENG » (et doublon éventuel)
-  s = s.replace(new RegExp(`(?:À\\s)?\\b(?:[${UP}]\\s){3,}[${UP}]\\b`, 'g'), (m) => {
+  s = s.replace(new RegExp(`(?:À\\s)?\\b(?:[${UP}]\\s){2,}[${UP}]\\b`, 'g'), (m) => {
     let pre = ''; let t = m;
     if (/^À\s/.test(t)) { pre = 'À '; t = t.slice(2); }
     t = t.replace(/\s/g, '');
@@ -244,10 +205,9 @@ function parseSegment(seg, code) {
   const all = titreRaw + ' ' + body;
   const pm = all.match(/(?:Prix|Loyer)\s*:?\s*(\d{1,3}(?:[.\s]\d{3})+|\d{4,})\s*F?\s*CFA/i)
     || all.match(/(\d{1,3}(?:[.\s]\d{3})+)\s*F\s*CFA/i);
-  let prix = pm ? parseInt(pm[1].replace(/[.\s]/g, ''), 10) : null;
+  const prix = pm ? parseInt(pm[1].replace(/[.\s]/g, ''), 10) : null;
   const vente = type === 'terrain' || /\bvend\b|à vendre/i.test(body)
     || (prix != null && prix >= 3000000 && !/loyer|caution/i.test(all));
-  if (!vente && prix != null && prix > 1500000) prix = null;   // loyer irréaliste : prix lu dans l'annonce voisine
 
   // quartier : après « À / AU » dans le titre, sinon premier lieu cité dans le texte
   let quartier = '';
@@ -295,7 +255,10 @@ function parseSegment(seg, code) {
 }
 
 export function parseZoomPages(pages) {
-  const full = pages.map((p) => p.replace(/\s+/g, ' ')).join(' ');
+  let full = pages.map((p) => p.replace(/\s+/g, ' ')).join(' ');
+  // pdf.js rend parfois les codes lettre par lettre : « G A 0 3 3 2 6 1 2 0 3 L 0 0 2 5 »
+  full = full.replace(/G\s?A\s?(\d)\s?(\d)\s?(\d)\s+(\d)\s?(\d)\s?(\d)\s?(\d)\s?(\d)\s?(\d)\s+([A-Z])\s?(\d)\s?(\d)\s?(\d)\s?(\d)/g,
+    (m, ...g) => `GA${g[0]}${g[1]}${g[2]} ${g.slice(3, 9).join('')} ${g[9]}${g.slice(10, 14).join('')}`);
   const nm = full.match(/N°\s*(\d{3,4})\s+du\s+(\d{2}-\d{2}-\d{4})/);
   const meta = { numero: nm ? nm[1] : '', date: nm ? nm[2] : '' };
   const ads = []; const idx = new Map();
@@ -324,96 +287,28 @@ function loadScript(src) {
   });
 }
 
-/* Le PDF de Zoom Hebdo imprime les colonnes justifiées lettre par lettre :
-   « G A 0 4 3 », « N z e n g - A y o n g », « 1 7 0 . 0 0 0 F C FA ».
-   On recolle toute suite de 3 caractères isolés ou plus ; sinon les codes
-   d'annonce (GA043 261203 L0001) ne sont plus reconnus et presque rien n'est trouvé. */
-function despace(s) {
-  if (!/ \S(?: |$)/.test(s)) return s;
-  const out = []; let run = [];
-  const flush = () => { if (run.length >= 3) out.push(run.join('')); else out.push(...run); run = []; };
-  for (const w of s.split(' ')) { if (w.length === 1) run.push(w); else { flush(); out.push(w); } }
-  flush();
-  return out.join(' ').replace(/FC FA/g, 'FCFA');
-}
-
-/* ---------- 3b. PHOTOS D'ORIGINE (annonces avec photo dans le PDF) ---------- */
-const CLOUD = { name: 'enpphgwu', preset: 'malaga_photos' };   // mêmes réglages que publier.html
-const photosByRef = new Map();                                  // code d'annonce → [Blob JPEG]
-const mulM = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3],
-  a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
-
-/* Position de chaque image de la page (repère PDF) */
-export function placeImages(ops, OPS) {
-  const out = []; let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
-  ops.fnArray.forEach((fn, i) => {
-    const ar = ops.argsArray[i];
-    if (fn === OPS.save) st.push(ctm);
-    else if (fn === OPS.restore) ctm = st.pop() || ctm;
-    else if (fn === OPS.transform) ctm = mulM(ctm, ar);
-    else if (fn === OPS.paintFormXObjectBegin) { st.push(ctm); if (ar && ar[0]) ctm = mulM(ctm, ar[0]); }
-    else if (fn === OPS.paintFormXObjectEnd) ctm = st.pop() || ctm;
-    else if (fn === OPS.paintImageXObject) {
-      out.push({ id: ar[0], iw: ar[1], ih: ar[2], w: Math.abs(ctm[0]), h: Math.abs(ctm[3]),
-        x: Math.min(ctm[4], ctm[4] + ctm[0]), y: Math.min(ctm[5], ctm[5] + ctm[3]) });
-    }
-  });
-  return out;
-}
-
-/* Rattache chaque photo à l'annonce dont le code se trouve juste en dessous, dans la même colonne */
-export function photosParCode(places, items, pageW) {
-  const res = new Map();
-  places.filter((p) => p.iw >= 150 && p.ih >= 100 && p.w < pageW * 0.45 && p.w / p.h > 0.7 && p.w / p.h < 2.5)
-    .forEach((p) => {
-      const below = items.filter((t) => t.str.trim() && t.transform[5] < p.y + 2
-        && t.transform[4] >= p.x - 20 && t.transform[4] <= p.x + p.w)
-        .sort((a, b) => b.transform[5] - a.transform[5]);
-      const txt = below.slice(0, 200).map((t) => despace(t.str)).join(' ').replace(/\s+/g, ' ');
-      const m = new RegExp(CODE_RE.source).exec(txt);
-      if (!m) return;
-      const ref = m[0].replace(/\s+/g, '-');
-      const arr = res.get(ref) || [];
-      if (!arr.some((q) => q.id === p.id) && arr.length < 3) arr.push(p);
-      res.set(ref, arr);
-    });
-  res.forEach((arr) => arr.sort((a, b) => a.x - b.x));
-  return res;
-}
-
-async function imageToBlob(page, id) {
-  const img = await new Promise((ok, ko) => {
-    const t = setTimeout(() => ko(new Error('image illisible')), 8000);
-    page.objs.get(id, (o) => { clearTimeout(t); ok(o); });
-  });
-  const tmp = document.createElement('canvas'); tmp.width = img.width; tmp.height = img.height;
-  const tc = tmp.getContext('2d');
-  if (img.bitmap) tc.drawImage(img.bitmap, 0, 0);
-  else {
-    const n = img.width * img.height; const d = new Uint8ClampedArray(n * 4);
-    if (img.kind === 3) d.set(img.data.subarray(0, n * 4));
-    else if (img.kind === 2) for (let i = 0, j = 0; i < n; i++, j += 3) { d[i * 4] = img.data[j]; d[i * 4 + 1] = img.data[j + 1]; d[i * 4 + 2] = img.data[j + 2]; d[i * 4 + 3] = 255; }
-    else return null;
-    tc.putImageData(new ImageData(d, img.width, img.height), 0, 0);
+/* Reconstruit le texte d'une page à partir des éléments pdf.js :
+   les lettres espacées d'un même mot (« M A Z D A ») sont recollées, les vrais
+   espaces entre mots sont gardés, et un changement de ligne devient un espace. */
+export function itemsToText(items) {
+  let out = '', lastY = null;
+  const vus = new Set();
+  for (const it of items) {
+    let t = it.str;
+    const y = it.transform ? it.transform[5] : it.y;
+    const x = it.transform ? it.transform[4] : it.x;
+    // le PDF imprime chaque titre deux fois au même endroit : on ignore la copie
+    const cle = t + '|' + Math.round(x) + '|' + Math.round(y);
+    if (t.trim() !== '' && vus.has(cle)) continue;
+    vus.add(cle);
+    if (t.trim() === '') { if (!out.endsWith(' ')) out += ' '; continue; }
+    if (lastY !== null && Math.abs(y - lastY) > 2 && !out.endsWith(' ')) out += ' ';
+    lastY = y;
+    if (/^(?:\S ){2,}\S$/.test(t) || new RegExp(`^[${UP}] [${UP}]$`).test(t)) t = t.replace(/ /g, '');
+    out += t;
+    if (it.hasEOL && !out.endsWith(' ')) out += ' ';
   }
-  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
-  const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(tmp, 0, 0);
-  return new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.92));
-}
-
-const PHOTO_GENERIQUE = 'https://placehold.co/800x600?text=Photo+%C3%A0+ajouter';
-async function photoParDefaut(type) {
-  try { if (window.chargerPhotosDefaut) await window.chargerPhotosDefaut(); } catch (e) { /* ignore */ }
-  return (window.MALAGA_PHOTOS_DEFAUT && window.MALAGA_PHOTOS_DEFAUT.obtenir(type)) || PHOTO_GENERIQUE;
-}
-
-async function uploadPhoto(blob) {
-  const fd = new FormData();
-  fd.append('file', new File([blob], 'zoomhebdo.jpg', { type: 'image/jpeg' }));
-  fd.append('upload_preset', CLOUD.preset);
-  const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD.name}/auto/upload`, { method: 'POST', body: fd });
-  if (!r.ok) throw new Error('Échec de l\'envoi vers Cloudinary');
-  return (await r.json()).secure_url;
+  return out;
 }
 
 async function pdfToPages(buf) {
@@ -421,20 +316,10 @@ async function pdfToPages(buf) {
   const lib = window.pdfjsLib;
   lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
   const pdf = await lib.getDocument({ data: buf }).promise;
-  photosByRef.clear();
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const c = await (await pdf.getPage(n)).getTextContent();
-    pages.push(c.items.map((it) => despace(it.str) + ' ').join(''));
-    try {                                   // photos d'origine des annonces de cette page
-      const pg = await pdf.getPage(n);
-      const found = photosParCode(placeImages(await pg.getOperatorList(), lib.OPS), c.items, pg.view[2]);
-      for (const [ref, arr] of found) {
-        const blobs = [];
-        for (const p of arr) { try { const b = await imageToBlob(pg, p.id); if (b) blobs.push(b); } catch (e) { console.warn('photo ignorée', e); } }
-        if (blobs.length) photosByRef.set(ref, blobs);
-      }
-    } catch (e) { console.warn('photos non lues', e); }
+    pages.push(itemsToText(c.items));
   }
   return pages;
 }
@@ -455,7 +340,65 @@ async function pdfFromParution(url, proxy) {
   return viaProxy(pdfUrl, proxy, 'buf');
 }
 
+/* ---------- 3 bis. MESSAGE WHATSAPP AUX MEMBRES ---------- */
+export const SITE_URL = 'https://malagagabon-dot.github.io/malaga-gabon/';
+const LAST_KEY = 'malagaZoomDernierImport';
+const PLURIEL = { studio: ['studio', 'studios'], chambre: ['chambre', 'chambres'], appartement: ['appartement', 'appartements'],
+  maison: ['maison', 'maisons'], villa: ['villa', 'villas'], local: ['local commercial', 'locaux commerciaux'], terrain: ['terrain', 'terrains'] };
+
+export function summarize(ads, meta) {
+  const types = {}; const quartiers = {}; const prix = [];
+  ads.forEach((a) => {
+    types[a.type] = (types[a.type] || 0) + 1;
+    if (a.quartier) quartiers[a.quartier] = (quartiers[a.quartier] || 0) + 1;
+    if (a.prix && a.mode !== 'vente') prix.push(a.prix);
+  });
+  return {
+    n: ads.length, types, meta: meta || {},
+    quartiers: Object.entries(quartiers).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([q]) => q),
+    min: prix.length ? Math.min(...prix) : null, max: prix.length ? Math.max(...prix) : null
+  };
+}
+function saveLast(sum) { try { localStorage.setItem(LAST_KEY, JSON.stringify(sum)); } catch (e) { /* ignoré */ } }
+function loadLast() { try { return JSON.parse(localStorage.getItem(LAST_KEY)) || null; } catch (e) { return null; } }
+
+const fcfa = (n) => Number(n).toLocaleString('fr-FR').replace(/\u202f/g, ' ') + ' FCFA';
+
+export function buildMessage(sum, n) {
+  const total = n || (sum && sum.n) || 0;
+  const s = total > 1 ? 's' : '';
+  const lignes = [];
+  lignes.push('🏠 *MALAGA — Nouvelles annonces disponibles !*', '', 'Bonjour {prenom},', '');
+  lignes.push(`*${total} nouvelle${s} annonce${s}* de logement ${total > 1 ? 'viennent' : 'vient'} d'être ajoutée${s} à la liste publique de MALAGA` +
+    (sum && sum.meta && sum.meta.numero ? ` (journal Zoom Hebdo n°${sum.meta.numero}${sum.meta.date ? ' du ' + sum.meta.date : ''}).` : '.'));
+  if (sum && sum.types && Object.keys(sum.types).length) {
+    lignes.push('', '📋 *Au programme :*');
+    Object.entries(sum.types).sort((x, y) => y[1] - x[1]).forEach(([t, c]) => {
+      const lab = PLURIEL[t] || [t, t + 's'];
+      lignes.push(`• ${c} ${c > 1 ? lab[1] : lab[0]}`);
+    });
+  }
+  if (sum && sum.min) lignes.push('', `💰 Loyers de ${fcfa(sum.min)}${sum.max && sum.max !== sum.min ? ' à ' + fcfa(sum.max) : ''}`);
+  if (sum && sum.quartiers && sum.quartiers.length) lignes.push(`📍 Quartiers : ${sum.quartiers.join(', ')}`);
+  lignes.push('', `👉 Voir les annonces : ${SITE_URL}`, '',
+    '💡 Filtrez par quartier, budget et nombre de chambres, puis contactez directement le propriétaire depuis la fiche.', '',
+    'Vous recevez ce message car vous êtes inscrit(e) sur MALAGA. Pour ne plus en recevoir, répondez STOP.', '',
+    '— L\'équipe MALAGA');
+  return lignes.join('\n');
+}
+
+/* Numéro gabonais → format international sans « + » pour wa.me */
+export function normPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('241')) return d.length === 11 ? d : '';
+  if (d.startsWith('0')) d = d.slice(1);
+  return d.length === 8 ? '241' + d : '';
+}
+
 /* ---------- 4. INTERFACE (bouton vert + fenêtre) ---------- */
+const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CSS = `
 .zi-btn{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:14px;border:0;border-radius:14px;
  background:linear-gradient(135deg,#009E60,#007a4a);color:#fff;font:700 18px/1.2 inherit;font-family:inherit;
@@ -467,10 +410,15 @@ const CSS = `
 .zi-box input[type=text],.zi-box input[type=file]{width:100%;box-sizing:border-box;padding:10px;margin:6px 0 10px;border:1px solid #9bc9b3;border-radius:10px;font:inherit;background:transparent;color:inherit}
 .zi-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(0,158,96,.2)}
 .zi-row small{opacity:.75;display:block}
+.zi-row .zi-t,.zi-row .zi-q{margin:0 0 6px;padding:8px;font-size:14px}
 .zi-go{display:block;width:100%;padding:13px;border:0;border-radius:12px;background:#009E60;color:#fff;font:700 16px inherit;font-family:inherit;margin-top:10px}
 .zi-go[disabled]{opacity:.5}
 .zi-sec{background:transparent;border:1px solid #009E60;color:#009E60}
 .zi-msg{margin:8px 0;font-size:14px}
+.zi-box textarea{width:100%;box-sizing:border-box;min-height:220px;padding:10px;border:1px solid #9bc9b3;border-radius:10px;font:14px/1.4 inherit;font-family:inherit;background:transparent;color:inherit}
+.zi-box input[type=number]{width:100%;box-sizing:border-box;padding:10px;margin:6px 0 10px;border:1px solid #9bc9b3;border-radius:10px;font:inherit;background:transparent;color:inherit}
+.zi-wa{display:inline-block;padding:8px 12px;border-radius:10px;background:#25D366;color:#fff;font-weight:700;text-decoration:none;font-size:14px;white-space:nowrap}
+.zi-wa.done{background:#9aa7a0}
 `;
 
 export function initZoomImport(opts) {
@@ -491,6 +439,87 @@ export function initZoomImport(opts) {
   else { btn.style.cssText += 'position:fixed;bottom:80px;left:16px;right:16px;width:auto;z-index:9999'; document.body.appendChild(btn); }
   btn.addEventListener('click', openModal);
 
+  /* ----- Bouton 2 : prévenir les membres par WhatsApp ----- */
+  const btnWa = document.createElement('button');
+  btnWa.className = 'zi-btn'; btnWa.type = 'button';
+  btnWa.style.cssText += ';background:#fff;color:#007a4a;border:2px solid #009E60;box-shadow:none';
+  btnWa.textContent = '📣 Prévenir les membres (WhatsApp)';
+  btn.parentNode.insertBefore(btnWa, btn.nextSibling);
+  btnWa.addEventListener('click', () => openWhatsApp());
+
+  async function openWhatsApp() {
+    const last = loadLast();
+    const ov = document.createElement('div'); ov.className = 'zi-ov';
+    ov.innerHTML = `<div class="zi-box">
+      <h3>📣 Prévenir les membres</h3>
+      <div class="zi-msg">Chaque membre inscrit avec un numéro reçoit le message sur WhatsApp. WhatsApp s'ouvre un membre à la fois : tu appuies sur « Envoyer » dans WhatsApp, puis tu reviens ici.</div>
+      <label class="zi-msg">Nombre d'annonces ajoutées</label>
+      <input type="number" id="waN" min="1" value="${last ? last.n : ''}" placeholder="ex. 18">
+      <label class="zi-msg">Message (modifiable — {prenom} est remplacé pour chaque membre)</label>
+      <textarea id="waMsg"></textarea>
+      <button class="zi-go zi-sec" id="waRegen">🔄 Regénérer le message</button>
+      <button class="zi-go zi-sec" id="waCopy">📋 Copier le message</button>
+      <div id="waList"><div class="zi-msg">⏳ Chargement des membres…</div></div>
+      <button class="zi-go zi-sec" id="waClose">Fermer</button></div>`;
+    document.body.appendChild(ov);
+    const $ = (id) => ov.querySelector('#' + id);
+    const msg = $('waMsg');
+    const regen = () => { msg.value = buildMessage(last, parseInt($('waN').value, 10) || (last && last.n) || 0); };
+    regen();
+    $('waRegen').onclick = regen;
+    $('waN').oninput = regen;
+    $('waCopy').onclick = async () => { try { await navigator.clipboard.writeText(msg.value.replace(/\{prenom\}/g, '')); $('waCopy').textContent = '✅ Copié'; } catch (e) { msg.select(); } };
+    $('waClose').onclick = () => ov.remove();
+
+    // lot d'envoi : permet de reprendre où on s'était arrêté
+    const lot = 'malagaWaEnvoyes:' + (last && last.meta && last.meta.numero ? last.meta.numero : 'manuel');
+    const dejaEnvoyes = () => { try { return new Set(JSON.parse(localStorage.getItem(lot)) || []); } catch (e) { return new Set(); } };
+    const marquer = (id) => { const s = dejaEnvoyes(); s.add(id); try { localStorage.setItem(lot, JSON.stringify([...s])); } catch (e) { /* ignoré */ } };
+
+    let membres = [];
+    try {
+      const snap = await window.dbAdmin.collection('users').get();
+      let sansNumero = 0;
+      snap.docs.forEach((d) => {
+        const u = d.data();
+        if (u.demo === true || u.role === 'admin' || u.isAdmin === true || u.optOutWhatsapp === true) return;
+        const num = normPhone(u.whatsapp) || normPhone(u.tel) || normPhone(u.telephone) || normPhone(u.phone);
+        if (!num) { sansNumero++; return; }
+        const nom = (u.prenom || (u.nom || '').split(' ')[0] || u.raisonSociale || '').trim();
+        membres.push({ id: d.id, nom, complet: u.nom || u.raisonSociale || nom, num });
+      });
+      membres = [...new Map(membres.slice().reverse().map((m) => [m.num, m])).values()].reverse();   // un seul envoi par numéro
+      ov.dataset.sansNumero = sansNumero;
+    } catch (e) {
+      console.error(e);
+      $('waList').innerHTML = '<div class="zi-msg">❌ Impossible de lire les membres : ' + esc(e.message) + '</div>';
+      return;
+    }
+
+    const rendre = () => {
+      const faits = dejaEnvoyes();
+      const reste = membres.filter((m) => !faits.has(m.id));
+      $('waList').innerHTML =
+        `<div class="zi-msg"><b>${membres.length}</b> membre(s) avec un numéro valide` +
+        (+ov.dataset.sansNumero ? ` · ${ov.dataset.sansNumero} sans numéro (ignorés)` : '') +
+        ` · ${faits.size} déjà contacté(s)</div>` +
+        (reste.length ? `<button class="zi-go" id="waNext">▶ Envoyer au suivant (${esc(reste[0].complet || reste[0].num)})</button>` : '<div class="zi-msg">✅ Tous les membres ont été contactés.</div>') +
+        membres.map((m) => `<div class="zi-row"><div style="flex:1"><b>${esc(m.complet || '—')}</b><small>+${m.num}</small></div>
+          <a class="zi-wa ${faits.has(m.id) ? 'done' : ''}" data-id="${esc(m.id)}" href="#">${faits.has(m.id) ? '✔ Renvoyer' : '💬 Envoyer'}</a></div>`).join('');
+      const ouvrir = (m) => {
+        const texte = msg.value.replace(/\{prenom\}/g, m.nom || '').replace(/Bonjour ,/, 'Bonjour,');
+        window.open('https://wa.me/' + m.num + '?text=' + encodeURIComponent(texte), '_blank');
+        marquer(m.id); setTimeout(rendre, 400);
+      };
+      ov.querySelectorAll('.zi-wa').forEach((a) => {
+        a.onclick = (ev) => { ev.preventDefault(); ouvrir(membres.find((m) => m.id === a.dataset.id)); };
+      });
+      const nx = ov.querySelector('#waNext');
+      if (nx) nx.onclick = () => ouvrir(reste[0]);
+    };
+    rendre();
+  }
+
   function openModal() {
     const ov = document.createElement('div'); ov.className = 'zi-ov';
     ov.innerHTML = `<div class="zi-box">
@@ -500,45 +529,12 @@ export function initZoomImport(opts) {
       <input type="text" id="ziUrl" value="${DEFAULT_PARUTION}" placeholder="Lien de la parution">
       <label class="zi-msg"><input type="checkbox" id="ziSales"> Inclure aussi les ventes (terrains, maisons à vendre)</label>
       <button class="zi-go" id="ziRun">Analyser</button>
-      <button class="zi-go zi-sec" id="ziFix">🔧 Corriger les annonces Zoom déjà publiées</button>
       <button class="zi-go zi-sec" id="ziClose">Fermer</button>
       <div id="ziOut"></div></div>`;
     document.body.appendChild(ov);
     const $ = (id) => ov.querySelector('#' + id);
     $('ziClose').onclick = () => ov.remove();
-    $('ziFix').onclick = () => corriger($);
     $('ziRun').onclick = () => analyse($, ov);
-  }
-
-
-  /* Remet à jour les annonces Zoom déjà publiées : titre, commune/arrondissement/quartier, photo générique du type */
-  async function corriger($) {
-    const out = $('ziOut'); const bt = $('ziFix');
-    bt.disabled = true; out.innerHTML = '<div class="zi-msg">⏳ Correction en cours…</div>';
-    try {
-      const snap = await window.dbAdmin.collection(collectionName).where('source', '==', 'zoomhebdo').get();
-      let n = 0, lot = window.dbAdmin.batch(), k = 0;
-      for (const d of snap.docs) {
-        const x = d.data(); const up = {};
-        const titre = reparerTitre(x.titre);
-        if (titre !== x.titre) up.titre = titre;
-        const quartierSrc = reparerTitre(x.quartier || '');
-        const l = localiser({ titre, quartier: quartierSrc });
-        if (l.commune !== x.commune) up.commune = l.commune;
-        if (l.arrondissement && l.arrondissement !== x.arrondissement) up.arrondissement = l.arrondissement;
-        const qFinal = l.quartier || quartierSrc;
-        if (qFinal && qFinal !== x.quartier) up.quartier = qFinal;
-        const vide = !Array.isArray(x.photos) || !x.photos.length || (x.photos.length === 1 && /placehold\.co/.test(x.photos[0] || ''));
-        if (vide) { const p = await photoParDefaut(x.type); if (p && p !== (x.photos || [])[0]) up.photos = [p]; }
-        if (!Object.keys(up).length) continue;
-        up.dateModification = firebase.firestore.FieldValue.serverTimestamp();
-        lot.update(d.ref, up); n++; k++;
-        if (k === 15) { await lot.commit(); lot = window.dbAdmin.batch(); k = 0; }
-      }
-      if (k) await lot.commit();
-      out.innerHTML = `<div class="zi-msg">✅ ${n} annonce(s) corrigée(s) sur ${snap.size}.</div>`;
-    } catch (e) { console.error(e); out.innerHTML = `<div class="zi-msg">❌ ${e.message}</div>`; }
-    bt.disabled = false;
   }
 
   async function analyse($) {
@@ -560,13 +556,15 @@ export function initZoomImport(opts) {
       }
       const { meta, ads } = parseZoomPages(await pdfToPages(buf));
       const withSales = $('ziSales').checked;
-      const list = ads.filter((a) => a.telephone && (withSales || a.mode === 'location'));
-      list.forEach((a) => { a.photoBlobs = photosByRef.get(a.ref) || []; });
+      const list = ads.filter((a) => withSales || a.mode === 'location');
       if (!list.length) { out.innerHTML = '<div class="zi-msg">Aucune annonce immobilière trouvée.</div>'; run.disabled = false; return; }
-      out.innerHTML = `<div class="zi-msg"><b>${list.length}</b> annonce(s) trouvée(s) — n°${meta.numero || '?'} du ${meta.date || '?'}. Les ⚠️ sont incomplètes (prix ou contact manquant) : elles ne sont pas cochées.</div>` +
-        list.map((a, i) => `<label class="zi-row"><input type="checkbox" data-i="${i}" ${a.incomplete ? '' : 'checked'}>
-          <span><b>${a.titre}</b>${a.incomplete ? ' ⚠️' : ''}<small>${a.mode === 'vente' ? 'Vente' : 'Location'} · ${a.prix ? a.prix.toLocaleString('fr-FR') + ' FCFA' : 'prix ?'} · ${a.quartier || 'quartier ?'}</small>
-          <small>${a.chambres ?? '?'} ch · ${a.telephone || 'sans contact'}</small>${a.photoBlobs.length ? '<small>📷 ' + a.photoBlobs.length + ' photo(s) du journal</small>' + a.photoBlobs.map((b) => '<img src="' + URL.createObjectURL(b) + '" style="height:52px;border-radius:6px;margin:4px 4px 0 0">').join('') : ''}</span></label>`).join('') +
+      out.innerHTML = `<div class="zi-msg"><b>${list.length}</b> annonce(s) trouvée(s) — n°${meta.numero || '?'} du ${meta.date || '?'}. Corrige le titre ou le quartier si besoin. Les ⚠️ (prix ou contact manquant) ne sont pas cochées.</div>` +
+        list.map((a, i) => `<div class="zi-row"><input type="checkbox" data-i="${i}" ${a.incomplete ? '' : 'checked'}>
+          <div style="flex:1;min-width:0">
+            <input type="text" class="zi-t" value="${esc(a.titre)}" aria-label="Titre">
+            <input type="text" class="zi-q" value="${esc(a.quartier)}" placeholder="Quartier ?" aria-label="Quartier">
+            <small>${a.incomplete ? '⚠️ ' : ''}${a.mode === 'vente' ? 'Vente' : 'Location'} · ${a.prix ? a.prix.toLocaleString('fr-FR') + ' FCFA' : 'prix ?'} · ${a.chambres ?? '?'} ch · ${esc(a.telephone || 'sans contact')}</small>
+          </div></div>`).join('') +
         '<button class="zi-go" id="ziSave">✅ Publier la sélection</button>';
       out.querySelector('#ziSave').onclick = () => save(out, list, { meta, sourceUrl });
     } catch (e) {
@@ -576,27 +574,29 @@ export function initZoomImport(opts) {
   }
 
   async function save(out, list, ctx) {
-    const picked = [...out.querySelectorAll('input[data-i]:checked')].map((c) => list[+c.dataset.i]);
+    const picked = [...out.querySelectorAll('input[data-i]:checked')].map((c) => {
+      const a = list[+c.dataset.i], row = c.closest('.zi-row');
+      return { ...a, titre: row.querySelector('.zi-t').value.trim() || a.titre, quartier: row.querySelector('.zi-q').value.trim() };
+    });
     const owner = auth && auth.currentUser;
     if (!owner) { out.insertAdjacentHTML('afterbegin', '<div class="zi-msg">❌ Connecte-toi d\'abord en admin.</div>'); return; }
     ctx = { ...ctx, owner, ref, serverTimestamp };
     const bt = out.querySelector('#ziSave'); bt.disabled = true;
-    let ok = 0, dup = 0, ko = 0;
+    let ok = 0, dup = 0, ko = 0; const saved = [];
     for (const a of picked) {
       bt.textContent = `⏳ ${ok + dup + ko}/${picked.length}…`;
       try {
         const dref = doc(db, collectionName, 'zh-' + a.ref);
         if ((await getDoc(dref)).exists()) { dup++; continue; }
-        const urls = [];
-        for (const b of (a.photoBlobs || [])) {
-          try { urls.push(await uploadPhoto(b)); } catch (e) { console.error('photo', e); }
-        }
-        const data = { ...map(a, ctx), ...extra };
-        data.photos = urls.length ? urls : [await photoParDefaut(data.type)];      // photo d'origine du journal ; sinon photo par défaut du type
-        await setDoc(dref, data);
-        ok++;
+        await setDoc(dref, { ...map(a, ctx), ...extra });
+        ok++; saved.push(a);
       } catch (e) { console.error(e); ko++; }
     }
     bt.textContent = `✅ ${ok} ajoutée(s) · ${dup} déjà présente(s)` + (ko ? ` · ${ko} erreur(s)` : '');
+    if (ok) {
+      saveLast(summarize(saved, ctx.meta));
+      out.insertAdjacentHTML('beforeend', '<button class="zi-go" id="ziWa">📣 Prévenir les membres sur WhatsApp</button>');
+      out.querySelector('#ziWa').onclick = () => openWhatsApp();
+    }
   }
 }
