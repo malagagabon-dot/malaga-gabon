@@ -489,7 +489,7 @@ body.theme-sombre .hero h1 {
    thème actif. */
 .type-tag {
   display: inline-block; font-size: 10.5px; font-weight: 700;
-  color: var(--couleur-type, #374151); background: color-mix(in srgb, var(--couleur-type, #374151) 12%, white);
+  color: var(--couleur-type, #374151); background: #f1f5f9; background: color-mix(in srgb, var(--couleur-type, #374151) 12%, white);
   border: 1px solid var(--couleur-type, #374151); border-radius: 20px;
   padding: 2px 9px; margin-bottom: 6px;
 }

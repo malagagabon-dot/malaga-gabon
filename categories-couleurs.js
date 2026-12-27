@@ -7,7 +7,7 @@
   function norm(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
   function cle(nom) { var n = norm(nom); if (ALIAS[n]) n = ALIAS[n]; if (P[n]) return n; for (var i = 0; i < KEYS.length; i++) { if (n.indexOf(KEYS[i]) === 0) return KEYS[i]; } return null; }
   function couleur(nom) { var k = cle(nom); return k ? P[k] : DEF; }
-  function fond(nom) { var c = couleur(nom); return "linear-gradient(90deg," + c + ",color-mix(in srgb," + c + " 78%,white))"; }
-  function styleGroupe(nom) { return "background:" + fond(nom) + ";color:#0B1220;font-weight:800;padding:8px 12px;letter-spacing:.3px;border-bottom:3px solid color-mix(in srgb," + couleur(nom) + " 65%,#0b1220);"; }
+  function fond(nom) { var c = couleur(nom); return "linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.22))," + c; }
+  function styleGroupe(nom) { return "background:" + fond(nom) + ";color:#0B1220;font-weight:800;padding:8px 12px;letter-spacing:.3px;border-bottom:3px solid rgba(11,18,32,.35);"; }
   window.MALAGA_CAT = { couleur: couleur, fond: fond, styleGroupe: styleGroupe, cle: cle, palette: P };
 })();
