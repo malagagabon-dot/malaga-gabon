@@ -41,6 +41,8 @@ function escapeHTML(valeur) {
   return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 window.escapeHTML = escapeHTML;
+function photoSure(u) { const s = String(u || ''); return s.startsWith('https://res.cloudinary.com/enpphgwu/') ? escapeHTML(s) : ''; }
+function gpsSur(p) { return !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng); }
 function idSur(v) { const s = String(v ?? ''); return /["'\\<>&\r\n\u2028\u2029]/.test(s) ? '' : s; }
 
 let currentUser = null;
@@ -761,7 +763,7 @@ function filtrerRevendications() {
 
   tbody.innerHTML = liste.map(r => {
     const dateStr = r.dateDemande?.toDate ? r.dateDemande.toDate().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-    const gps = (r.positionGPS && r.positionGPS.lat != null && r.positionGPS.lng != null)
+    const gps = gpsSur(r.positionGPS)
       ? `<a href="https://www.google.com/maps?q=${r.positionGPS.lat},${r.positionGPS.lng}" target="_blank" rel="noopener">📍 Voir</a>`
       : '—';
     return `<tr id="ligneRevendication-${idSur(r.id)}">
@@ -789,7 +791,7 @@ function ouvrirFicheRevendication(id) {
   const annonce = annoncesData.find(a => a.id === r.etablissementId);
   const dateStr = r.dateDemande?.toDate ? r.dateDemande.toDate().toLocaleString('fr-FR') : '—';
   const telPropre = (r.telephone || '').replace(/[^\d]/g, '');
-  const gpsLien = (r.positionGPS && r.positionGPS.lat != null)
+  const gpsLien = gpsSur(r.positionGPS)
     ? `<a href="https://www.google.com/maps?q=${r.positionGPS.lat},${r.positionGPS.lng}" target="_blank" rel="noopener">📍 ${Number(r.positionGPS.lat).toFixed(5)}, ${Number(r.positionGPS.lng).toFixed(5)}</a>`
     : '—';
 
@@ -4149,9 +4151,9 @@ function ficheVerifHTML(uid) {
         <canvas class="fiche-qr-canvas" data-fiche-qr="${escapeHTML(numMembre)}" width="90" height="90" style="flex-shrink:0;"></canvas>
       </div>
       <div style="display:flex;gap:16px;margin-bottom:14px;flex-wrap:wrap;">
-        ${v.selfieUrl ? `<div><div style="font-size:11px;color:#888;margin-bottom:4px;">Selfie</div><img src="${v.selfieUrl}"></div>` : ''}
-        ${v.pieceRectoUrl ? `<div><div style="font-size:11px;color:#888;margin-bottom:4px;">Pièce (recto)</div><img src="${v.pieceRectoUrl}"></div>` : ''}
-        ${v.pieceVersoUrl ? `<div><div style="font-size:11px;color:#888;margin-bottom:4px;">Pièce (verso)</div><img src="${v.pieceVersoUrl}"></div>` : ''}
+        ${photoSure(v.selfieUrl) ? `<div><div style="font-size:11px;color:#888;margin-bottom:4px;">Selfie</div><img src="${photoSure(v.selfieUrl)}"></div>` : ''}
+        ${photoSure(v.pieceRectoUrl) ? `<div><div style="font-size:11px;color:#888;margin-bottom:4px;">Pièce (recto)</div><img src="${photoSure(v.pieceRectoUrl)}"></div>` : ''}
+        ${photoSure(v.pieceVersoUrl) ? `<div><div style="font-size:11px;color:#888;margin-bottom:4px;">Pièce (verso)</div><img src="${photoSure(v.pieceVersoUrl)}"></div>` : ''}
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
         <tr><td style="padding:4px 8px 4px 0;color:#888;">Nom légal</td><td style="padding:4px 0;font-weight:600;">${escapeHTML(v.nomLegal)}</td></tr>

@@ -137,7 +137,9 @@ service cloud.firestore {
         && request.resource.data.statut == "en_attente"
         && request.resource.data.etablissementId is string
         && request.resource.data.telephone is string
-        && request.resource.data.positionGPS is map;
+        && request.resource.data.positionGPS is map
+        && request.resource.data.positionGPS.lat is number
+        && request.resource.data.positionGPS.lng is number;
       allow update: if false;
       allow delete: if request.auth != null
         && resource.data.proprietaireId == request.auth.uid
@@ -189,7 +191,10 @@ service cloud.firestore {
     // Vérification d'identité
     match /verificationsIdentite/{uid} {
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.statut in ["attente", "signale"];
+        && request.resource.data.statut in ["attente", "signale"]
+        && request.resource.data.get('selfieUrl', '').matches('^(https://res[.]cloudinary[.]com/enpphgwu/[A-Za-z0-9_./%,-]+)?$')
+        && request.resource.data.get('pieceRectoUrl', '').matches('^(https://res[.]cloudinary[.]com/enpphgwu/[A-Za-z0-9_./%,-]+)?$')
+        && request.resource.data.get('pieceVersoUrl', '').matches('^(https://res[.]cloudinary[.]com/enpphgwu/[A-Za-z0-9_./%,-]+)?$');
       allow read: if request.auth != null && request.auth.uid == uid;
       allow update, delete: if false;
     }
