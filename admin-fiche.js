@@ -31,7 +31,7 @@ async function ouvrir(uid){
       +'<label>Photo / logo<input type="file" accept="image/*" name="logo"></label>'
       +champ('nom','Nom',u.nom)+champ('tel','Téléphone',u.tel)+champ('raisonSociale','Raison sociale',u.raisonSociale)
       +'<button data-x="profil">Enregistrer le profil</button></div>'
-      +'<h3>Annonces ('+annonces.length+')</h3><a class="b" target="_blank" href="publier.html?pour='+encodeURIComponent(uid)+'">➕ Nouvelle annonce pour ce membre</a>'
+      +'<h3>Annonces ('+annonces.length+')</h3><a class="b" href="publier.html?pour='+encodeURIComponent(uid)+'">➕ Nouvelle annonce pour ce membre</a>'
       +annonces.map(a=>'<div class="c" data-id="'+esc(a.id)+'">'+champ('titre','Titre',a.titre)+champ('prix','Prix (FCFA)',a.prix)+champ('quartier','Quartier',a.quartier)
         +'<label>Description<textarea name="description" rows="4">'+esc(a.description)+'</textarea></label>'
         +(a.photos||[]).map((p,i)=>'<span class="p"><img src="'+esc(p)+'"><button data-x="retirer" data-i="'+i+'">×</button></span>').join('')

@@ -17,7 +17,7 @@ function bouton(texte, fond, couleur) {
   return b;
 }
 function ouvrir(url) {
-  return (e) => { e.stopPropagation(); e.preventDefault(); window.open(url, "_blank"); };
+  return (e) => { e.stopPropagation(); e.preventDefault(); location.assign(url); };
 }
 
 /* Boutons d'ajout : une seule fois, sous le titre de chaque catégorie */

@@ -33,7 +33,7 @@ function ajouterBouton() {
   m.type = "button";
   m.textContent = "✏️ Modifier cette annonce";
   m.style.cssText = "display:block;width:100%;margin-top:16px;padding:12px;background:#0A7A45;color:#fff;border:none;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;";
-  m.onclick = () => { window.open("admin.html?modifier=" + encodeURIComponent(a.id), "_blank"); };
+  m.onclick = () => { location.assign("admin.html?modifier=" + encodeURIComponent(a.id)); };
   zone.appendChild(m);
   zone.appendChild(b);
 }

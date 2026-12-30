@@ -171,7 +171,6 @@ function checkAuth() {
     if (user && user.email === ADMIN_EMAIL) {
       onLoginSuccess(user);
     } else {
-      if (user) authAdmin.signOut(); // connecté mais pas le bon compte : on rejette
       document.getElementById('loginOverlay').classList.remove('hidden');
     }
   });
@@ -1859,7 +1858,7 @@ function loadAnnonces(liste) {
   }
 
   tbody.innerHTML = trierEtGrouperAnnonces(data).map(a => {
-    if (a.__groupe) return `<tr><td colspan="8" style="${window.MALAGA_CAT.styleGroupe(a.__groupe)}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>${escapeHTML(a.__groupe)} (${a.__n})</span><a href="publier.html?fb=1${(a.__groupe === 'Autres' || a.__groupe === 'Annonces Facebook') ? '' : '&type=' + encodeURIComponent(a.__groupe)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="background:#5B9DFF;color:#0B1220;font-weight:800;font-size:12px;padding:6px 12px;border-radius:8px;text-decoration:none;white-space:nowrap;">➕ Ajouter lien Facebook</a></div></td></tr>`;
+    if (a.__groupe) return `<tr><td colspan="8" style="${window.MALAGA_CAT.styleGroupe(a.__groupe)}"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>${escapeHTML(a.__groupe)} (${a.__n})</span><a href="publier.html?fb=1${(a.__groupe === 'Autres' || a.__groupe === 'Annonces Facebook') ? '' : '&type=' + encodeURIComponent(a.__groupe)}" onclick="event.stopPropagation()" style="background:#5B9DFF;color:#0B1220;font-weight:800;font-size:12px;padding:6px 12px;border-radius:8px;text-decoration:none;white-space:nowrap;">➕ Ajouter lien Facebook</a></div></td></tr>`;
     const titre = texte(a, 'titre', 'title');
     return `
       <tr style="${a.masquee ? 'opacity:.55;' : ''}">
@@ -3709,7 +3708,7 @@ function loadEntreprises(liste) {
     const estHotel = u.compteType === 'hotel';
 
     let actions = '';
-    actions += `<a href="entreprise.html?id=${idSur(u.id)}" target="_blank" rel="noopener" style="padding:4px 8px;background:#009E60;color:#fff;border-radius:5px;font-size:11px;margin-right:4px;text-decoration:none;display:inline-block;">📋 Catalogue</a>`;
+    actions += `<a href="entreprise.html?id=${idSur(u.id)}" style="padding:4px 8px;background:#009E60;color:#fff;border-radius:5px;font-size:11px;margin-right:4px;text-decoration:none;display:inline-block;">📋 Catalogue</a>`;
     if (typeof u.entrepriseLat === 'number' && typeof u.entrepriseLng === 'number') {
       actions += `<a href="https://www.google.com/maps?q=${u.entrepriseLat},${u.entrepriseLng}" target="_blank" rel="noopener" style="padding:4px 8px;background:#3B82F6;color:#fff;border-radius:5px;font-size:11px;margin-right:4px;text-decoration:none;display:inline-block;">📍 Carte</a>`;
     }
