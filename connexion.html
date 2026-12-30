@@ -480,7 +480,7 @@
       formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET_IDENTITE);
       const reponse = await fetch(url, { method: "POST", body: formData });
       if (!reponse.ok) throw new Error("Échec de l'envoi de la pièce d'identité");
-      return (await reponse.json()).secure_url;
+      return (await reponse.json()).secure_url.replace(/\/s--[^/]+--/, "");
     }
     async function compresserImage(fichier, dimensionMax = 1600, qualite = 0.82) {
       if (!fichier.type || !fichier.type.startsWith("image/") || fichier.type === "image/gif") return fichier;

@@ -4874,3 +4874,32 @@ window.rendreAlertesAdmin = rendreAlertesAdmin;
     if (p) p.classList.toggle('ouvert');
   }, true);
 })();
+
+/* PIÈCES D'IDENTITÉ : lien temporaire demandé au relais, réservé à l'admin. */
+(function () {
+  const RELAIS = 'https://malaga-push-relais.malagagabon.workers.dev';
+  async function proteger(img) {
+    const reference = img.getAttribute('src') || '';
+    if (!reference.startsWith('https://res.cloudinary.com/enpphgwu/image/authenticated/')) return;
+    img.removeAttribute('src');
+    img.alt = 'Chargement de la pièce…';
+    try {
+      const idToken = await window.dbAdmin.app.auth().currentUser.getIdToken();
+      const r = await fetch(RELAIS, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'piece', url: reference, idToken }) });
+      if (!r.ok) throw new Error('code ' + r.status);
+      img.onerror = () => { img.alt = 'Pièce indisponible (Cloudinary)'; };
+      img.src = (await r.json()).url;
+    } catch (e) {
+      console.error(e);
+      img.alt = 'Pièce indisponible (' + e.message + ')';
+    }
+  }
+  new MutationObserver((changements) => {
+    changements.forEach((c) => c.addedNodes.forEach((n) => {
+      if (n.nodeType !== 1) return;
+      if (n.tagName === 'IMG') proteger(n);
+      n.querySelectorAll('img').forEach(proteger);
+    }));
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
