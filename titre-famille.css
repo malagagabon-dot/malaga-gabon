@@ -4,3 +4,9 @@
 #liste-annonces-grille .titre-famille > button{flex:1 1 0 !important;min-height:48px;margin:0 !important;padding:10px 16px !important;font-size:15px !important;border-radius:14px !important;position:relative;z-index:2;touch-action:manipulation;}
 #liste-annonces-grille .titre-famille > .fleche-fam{flex:0 0 64px !important;height:48px;margin-left:auto;display:flex;align-items:center;justify-content:center;border:2px solid currentColor;border-radius:14px;font-size:20px;touch-action:manipulation;}
 #liste-annonces-grille .titre-famille > button:active,#liste-annonces-grille .titre-famille > .fleche-fam:active{transform:scale(.95);}
+
+/* Un seul cadre par catégorie : bandeau, quartiers et annonces */
+#liste-annonces-grille .cadre-famille{grid-column:1/-1;display:grid;grid-template-columns:inherit;gap:8px;align-content:start;min-width:0;margin-top:20px;padding:0 8px 8px;border:3px solid var(--c,#94A3B8);border-radius:18px;background:rgba(11,18,32,.82);overflow:clip;}
+#liste-annonces-grille .cadre-famille > .titre-famille{margin:0 -8px !important;border-radius:0 !important;border-bottom:0 !important;box-shadow:none !important;}
+#liste-annonces-grille .cadre-famille > .titre-quartier{margin:4px 0 0 !important;padding:2px 4px !important;border:0 !important;box-shadow:none !important;background:transparent !important;}
+#liste-annonces-grille .cadre-famille > .carte-annonce{border:1px solid rgba(255,255,255,.14) !important;box-shadow:none !important;}

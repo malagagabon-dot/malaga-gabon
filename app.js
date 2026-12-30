@@ -1447,6 +1447,9 @@ function rendreListe(listeComplete) {
   }
 
   grouperParFamille(liste).forEach(g => {
+    const cadre = document.createElement("div");
+    cadre.className = "cadre-famille";
+    container.appendChild(cadre);
     if (!reduire) {
       const h = document.createElement("div");
       h.id = idFamille(g.nom);
@@ -1474,7 +1477,8 @@ function rendreListe(listeComplete) {
         };
         h.insertBefore(b, h.children[1] || null);
       }
-      container.appendChild(h);
+      cadre.appendChild(h);
+      cadre.style.setProperty("--c", getComputedStyle(h).getPropertyValue("--c"));
     }
     trierParQuartier(g.items).forEach((a, idxCarte, tous) => {
     const carte = document.createElement("div");
@@ -1559,9 +1563,9 @@ function rendreListe(listeComplete) {
         t.classList.add("carte-autre");
         if (!(motRecherche || filtres.texte) && !famillesAutresOuvertes.has(g.nom)) t.classList.add("carte-autre-cachee");
       }
-      container.appendChild(t);
+      cadre.appendChild(t);
     }
-    container.appendChild(carte);
+    cadre.appendChild(carte);
   });
   });
   // Bouton « Voir toutes / Réduire » (seulement quand aucun filtre n'est actif)
