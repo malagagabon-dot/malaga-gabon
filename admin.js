@@ -41,6 +41,7 @@ function escapeHTML(valeur) {
   return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 window.escapeHTML = escapeHTML;
+function idSur(v) { const s = String(v ?? ''); return /["'\\<>&\r\n\u2028\u2029]/.test(s) ? '' : s; }
 
 let currentUser = null;
 let annoncesData = [];       // alimenté en temps réel depuis Firestore "annonces"
@@ -567,17 +568,17 @@ function filtrerQR() {
     const telPropre = (q.proprietaireTel || '').replace(/[^\d]/g, '');
     let actions = '';
     if (q.statut === 'en_attente') {
-      actions = `<button class="btn-outline-sm" style="color:#059669;border-color:#059669;" onclick="validerDemandeQR('${q.id}')">✅ Activer</button>
-        <button class="btn-outline-sm" style="color:#B91C1C;border-color:#B91C1C;" onclick="refuserDemandeQR('${q.id}')">🚫 Refuser</button>`;
+      actions = `<button class="btn-outline-sm" style="color:#059669;border-color:#059669;" onclick="validerDemandeQR('${idSur(q.id)}')">✅ Activer</button>
+        <button class="btn-outline-sm" style="color:#B91C1C;border-color:#B91C1C;" onclick="refuserDemandeQR('${idSur(q.id)}')">🚫 Refuser</button>`;
     } else if (q.statut === 'validee') {
-      actions = `<button class="btn-outline-sm" style="color:#B91C1C;border-color:#B91C1C;" onclick="revoquerAccesQR('${q.id}')">⛔ Révoquer</button>`;
+      actions = `<button class="btn-outline-sm" style="color:#B91C1C;border-color:#B91C1C;" onclick="revoquerAccesQR('${idSur(q.id)}')">⛔ Révoquer</button>`;
     } else {
-      actions = `<button class="btn-outline-sm" style="color:#059669;border-color:#059669;" onclick="validerDemandeQR('${q.id}')">✅ Activer quand même</button>`;
+      actions = `<button class="btn-outline-sm" style="color:#059669;border-color:#059669;" onclick="validerDemandeQR('${idSur(q.id)}')">✅ Activer quand même</button>`;
     }
     if (telPropre) {
       actions += ` <a class="btn-outline-sm" href="https://wa.me/${telPropre}" target="_blank" rel="noopener">💬</a>`;
     }
-    return `<tr id="ligneQR-${q.id}">
+    return `<tr id="ligneQR-${idSur(q.id)}">
       <td>${escapeHTML(q.proprietaireNom || '—')}</td>
       <td style="font-family:'Courier New',monospace;font-weight:700;">${escapeHTML(q.numeroMalaga || '—')}</td>
       <td>${escapeHTML(q.typeCompte || '—')}</td>
@@ -763,14 +764,14 @@ function filtrerRevendications() {
     const gps = (r.positionGPS && r.positionGPS.lat != null && r.positionGPS.lng != null)
       ? `<a href="https://www.google.com/maps?q=${r.positionGPS.lat},${r.positionGPS.lng}" target="_blank" rel="noopener">📍 Voir</a>`
       : '—';
-    return `<tr id="ligneRevendication-${r.id}">
+    return `<tr id="ligneRevendication-${idSur(r.id)}">
       <td>${escapeHTML(r.proprietaireNom || '—')}</td>
       <td>${escapeHTML(r.nomEtablissement || '—')}</td>
       <td>${escapeHTML(r.telephone || '—')}</td>
       <td>${gps}</td>
       <td>${badgesStatut[r.statut] || r.statut || '—'}</td>
       <td>${dateStr}</td>
-      <td><button class="btn-outline-sm" onclick="ouvrirFicheRevendication('${r.id}')">👁️ Voir la fiche</button></td>
+      <td><button class="btn-outline-sm" onclick="ouvrirFicheRevendication('${idSur(r.id)}')">👁️ Voir la fiche</button></td>
     </tr>`;
   }).join('');
 }
@@ -820,8 +821,8 @@ function ouvrirFicheRevendication(id) {
       </select>
     </div>
     <div class="modal-actions">
-      <button class="btn-outline" style="color:#B91C1C;border-color:#B91C1C;" onclick="refuserRevendication('${r.id}')">🚫 Refuser</button>
-      <button class="btn-primary" onclick="accepterRevendication('${r.id}')">✅ Accepter et attribuer</button>
+      <button class="btn-outline" style="color:#B91C1C;border-color:#B91C1C;" onclick="refuserRevendication('${idSur(r.id)}')">🚫 Refuser</button>
+      <button class="btn-primary" onclick="accepterRevendication('${idSur(r.id)}')">✅ Accepter et attribuer</button>
     </div>` : `<p style="font-size:12.5px;color:#8A93A3;margin-top:10px;">Déjà traitée${r.dateTraitement?.toDate ? ' le ' + r.dateTraitement.toDate().toLocaleString('fr-FR') : ''}.</p>`;
 
   document.getElementById('ficheRevendicationContenu').innerHTML = `
@@ -934,7 +935,7 @@ function remplirSelectAttributionUtilisateurs() {
   const valeurActuelle = select.value;
   const utilisateurs = usersData.slice().sort((a, b) => texte(a, 'nom').localeCompare(texte(b, 'nom')));
   select.innerHTML = '<option value="">— Choisir un utilisateur —</option>' +
-    utilisateurs.map(u => `<option value="${u.id}">${escapeHTML(texte(u, 'nom') || texte(u, 'email'))} (${escapeHTML(texte(u, 'email'))})</option>`).join('');
+    utilisateurs.map(u => `<option value="${idSur(u.id)}">${escapeHTML(texte(u, 'nom') || texte(u, 'email'))} (${escapeHTML(texte(u, 'email'))})</option>`).join('');
   if (valeurActuelle && utilisateurs.some(u => u.id === valeurActuelle)) select.value = valeurActuelle;
 }
 window.remplirSelectAttributionUtilisateurs = remplirSelectAttributionUtilisateurs;
@@ -957,7 +958,7 @@ function rendreListeAttributionEtablissements() {
   }
   conteneur.innerHTML = liste.map(a => `
     <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;">
-      <input type="checkbox" class="attrib-etablissement-checkbox" value="${a.id}">
+      <input type="checkbox" class="attrib-etablissement-checkbox" value="${idSur(a.id)}">
       <span>${escapeHTML(texte(a, 'nomEtablissement', 'titre'))} <span style="color:#8A93A3;">— ${escapeHTML(texte(a, 'commune'))}</span></span>
     </label>`).join('');
 }
@@ -1032,14 +1033,14 @@ function filtrerProprioActifs() {
 
   tbody.innerHTML = liste.map(a => {
     const depuisStr = a.abonnementDepuisLe ? new Date(dateMs(a.abonnementDepuisLe)).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-    return `<tr id="ligneProprioActif-${a.id}">
+    return `<tr id="ligneProprioActif-${idSur(a.id)}">
       <td>${escapeHTML(texte(a, 'proprietaireNom'))}</td>
       <td>${escapeHTML(texte(a, 'nomEtablissement', 'titre'))}</td>
       <td>${depuisStr}</td>
       <td><span class="chrono-proprio" data-expire="${dateMs(a.abonnementExpireLe)}">—</span></td>
       <td style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn-outline-sm" style="color:#059669;border-color:#059669;" onclick="renouvelerAbonnement('${a.id}')">🔄 Renouveler</button>
-        <button class="btn-outline-sm" style="color:#B91C1C;border-color:#B91C1C;" onclick="retirerAbonnement('${a.id}')">⛔ Retirer</button>
+        <button class="btn-outline-sm" style="color:#059669;border-color:#059669;" onclick="renouvelerAbonnement('${idSur(a.id)}')">🔄 Renouveler</button>
+        <button class="btn-outline-sm" style="color:#B91C1C;border-color:#B91C1C;" onclick="retirerAbonnement('${idSur(a.id)}')">⛔ Retirer</button>
       </td>
     </tr>`;
   }).join('');
@@ -1373,7 +1374,7 @@ function rendreClassement() {
         <td>${escapeHTML(texte(a, 'proprietaireNom', 'proprio'))}</td>
         <td>${escapeHTML(texte(a, 'commune', 'ville'))}</td>
         <td style="font-weight:700;">❤️ ${likes}</td>
-        <td><button onclick="voirAnnonce('${a.id}')" style="padding:4px 8px;background:#3A75C4;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">Voir</button></td>
+        <td><button onclick="voirAnnonce('${idSur(a.id)}')" style="padding:4px 8px;background:#3A75C4;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">Voir</button></td>
       </tr>
     `;
   }).join('');
@@ -1738,7 +1739,7 @@ function loadDashboard() {
           <td>${escapeHTML(texte(a, 'commune', 'ville'))}</td>
           <td>${nombre(a, 'prix', 'prixMensuel', 'loyer').toLocaleString()}</td>
           <td><span style="background:#D1FAE5;padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;">${escapeHTML(texte(a, 'statut', 'disponibilite'))}</span></td>
-          <td><button onclick="voirAnnonce('${a.id}')" style="padding:6px 10px;background:#009E60;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;">Voir</button></td>
+          <td><button onclick="voirAnnonce('${idSur(a.id)}')" style="padding:6px 10px;background:#009E60;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;">Voir</button></td>
         </tr>
       `;
     }).join('');
@@ -1860,7 +1861,7 @@ function loadAnnonces(liste) {
     const titre = texte(a, 'titre', 'title');
     return `
       <tr style="${a.masquee ? 'opacity:.55;' : ''}">
-        <td style="box-shadow:inset 6px 0 0 ${window.MALAGA_CAT.couleur(typeAlUne(a))};padding-left:14px;font-size:11px;color:#0A7A45;font-family:'Courier New',monospace;font-weight:700;" title="${a.id}">${(window.MALAGA_ID?.numeroAnnonce(a.id)) || a.id}</td>
+        <td style="box-shadow:inset 6px 0 0 ${window.MALAGA_CAT.couleur(typeAlUne(a))};padding-left:14px;font-size:11px;color:#0A7A45;font-family:'Courier New',monospace;font-weight:700;" title="${idSur(a.id)}">${(window.MALAGA_ID?.numeroAnnonce(a.id)) || a.id}</td>
         <td style="font-weight:600;">${estALaUneAdmin(a) ? '⭐ ' : ''}${escapeHTML(String(titre).substring(0, 20))}</td>
         <td>${escapeHTML(texte(a, 'proprietaireNom', 'proprio', 'nomProprietaire'))}${champ(a, 'proprietaireCompteType') === 'entreprise' ? ' 🏢' : ' 🏠'}</td>
         <td>${escapeHTML(texte(a, 'commune', 'ville'))}</td>
@@ -1868,8 +1869,8 @@ function loadAnnonces(liste) {
         <td>${nombre(a, 'vues').toLocaleString()}</td>
         <td><span style="background:#D1FAE5;padding:3px 8px;border-radius:6px;font-size:11px;">${escapeHTML(texte(a, 'statut', 'disponibilite'))}</span>${a.masquee ? ' <span style="background:#E5E7EB;color:#555;padding:3px 8px;border-radius:6px;font-size:11px;">🙈 Masquée</span>' : ''}</td>
         <td style="white-space:nowrap;">
-          <button onclick="voirAnnonce('${a.id}')" style="padding:4px 8px;background:#3A75C4;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">Voir</button>
-          <button onclick="menuAnnonce(event,'${a.id}')" aria-label="Actions" style="padding:3px 10px;background:#fff;color:#333;border:1px solid #ccc;border-radius:5px;cursor:pointer;font-size:17px;font-weight:900;line-height:1.1;">⋮</button>
+          <button onclick="voirAnnonce('${idSur(a.id)}')" style="padding:4px 8px;background:#3A75C4;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">Voir</button>
+          <button onclick="menuAnnonce(event,'${idSur(a.id)}')" aria-label="Actions" style="padding:3px 10px;background:#fff;color:#333;border:1px solid #ccc;border-radius:5px;cursor:pointer;font-size:17px;font-weight:900;line-height:1.1;">⋮</button>
         </td>
       </tr>
     `;
@@ -3326,7 +3327,7 @@ function rendreListePhotoParProprietaire() {
         </summary>
         <div class="proprio-annonces-liste">
           ${annonces.map(a => `
-            <button type="button" class="proprio-annonce-item" onclick="ouvrirPhotoAnnonceIndividuelle('${a.id}')">
+            <button type="button" class="proprio-annonce-item" onclick="ouvrirPhotoAnnonceIndividuelle('${idSur(a.id)}')">
               <span class="proprio-annonce-vignette">
                 ${a.photos && a.photos[0] ? `<img src="${escapeHTML(a.photos[0])}" alt="">` : '<span class="photo-defaut-icone" style="font-size:16px;">🖼️</span>'}
               </span>
@@ -3587,9 +3588,9 @@ function rendreImportsEnAttente() {
         <td style="font-size:12px;">${escapeHTML(texte(a, 'quartier', 'adresse'))}</td>
         <td style="font-size:12px;">${escapeHTML(texte(a, 'typeEtablissement') || '—')}</td>
         <td>
-          <button onclick="modifierAnnonce('${a.id}')" style="padding:4px 8px;background:#F59E0B;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✏️ Compléter</button>
-          <button onclick="marquerCompletOSM('${a.id}')" style="padding:4px 8px;background:#009E60;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✅ C'est complet</button>
-          <button onclick="supprimerAnnonce('${a.id}')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">🗑️ Rejeter</button>
+          <button onclick="modifierAnnonce('${idSur(a.id)}')" style="padding:4px 8px;background:#F59E0B;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✏️ Compléter</button>
+          <button onclick="marquerCompletOSM('${idSur(a.id)}')" style="padding:4px 8px;background:#009E60;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✅ C'est complet</button>
+          <button onclick="supprimerAnnonce('${idSur(a.id)}')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">🗑️ Rejeter</button>
         </td>
       </tr>
     `;
@@ -3613,13 +3614,13 @@ function loadUsers(liste) {
     const date = formaterDate(champ(u, 'dateCreation', 'date'));
     return `
       <tr>
-        <td style="font-size:11px;color:#0A7A45;font-family:'Courier New',monospace;font-weight:700;" title="${u.id}">${(window.MALAGA_ID?.numeroMembre(u.id, u)) || u.id}</td>
+        <td style="font-size:11px;color:#0A7A45;font-family:'Courier New',monospace;font-weight:700;" title="${idSur(u.id)}">${(window.MALAGA_ID?.numeroMembre(u.id, u)) || u.id}</td>
         <td style="font-weight:600;">${escapeHTML(texte(u, 'nom'))}</td>
         <td>${escapeHTML(texte(u, 'email'))}</td>
         <td>${escapeHTML(texte(u, 'tel'))}</td>
         <td><span style="background:#DBEAFE;padding:2px 8px;border-radius:6px;font-size:11px;color:#1E40AF;">${escapeHTML(role)}</span></td>
         <td>${escapeHTML(date)}</td>
-        <td><button onclick="supprimerUtilisateur('${u.id}')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">Supprimer</button></td>
+        <td><button onclick="supprimerUtilisateur('${idSur(u.id)}')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">Supprimer</button></td>
       </tr>
     `;
   }).join('');
@@ -3706,19 +3707,19 @@ function loadEntreprises(liste) {
     const estHotel = u.compteType === 'hotel';
 
     let actions = '';
-    actions += `<a href="entreprise.html?id=${u.id}" target="_blank" rel="noopener" style="padding:4px 8px;background:#009E60;color:#fff;border-radius:5px;font-size:11px;margin-right:4px;text-decoration:none;display:inline-block;">📋 Catalogue</a>`;
+    actions += `<a href="entreprise.html?id=${idSur(u.id)}" target="_blank" rel="noopener" style="padding:4px 8px;background:#009E60;color:#fff;border-radius:5px;font-size:11px;margin-right:4px;text-decoration:none;display:inline-block;">📋 Catalogue</a>`;
     if (typeof u.entrepriseLat === 'number' && typeof u.entrepriseLng === 'number') {
       actions += `<a href="https://www.google.com/maps?q=${u.entrepriseLat},${u.entrepriseLng}" target="_blank" rel="noopener" style="padding:4px 8px;background:#3B82F6;color:#fff;border-radius:5px;font-size:11px;margin-right:4px;text-decoration:none;display:inline-block;">📍 Carte</a>`;
     }
     if (u.statutEntreprise !== 'verifie') {
-      actions += `<button onclick="verifierEntreprise('${u.id}')" style="padding:4px 8px;background:#009E60;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✅ Vérifier</button>`;
+      actions += `<button onclick="verifierEntreprise('${idSur(u.id)}')" style="padding:4px 8px;background:#009E60;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✅ Vérifier</button>`;
     }
     if (u.statutEntreprise !== 'suspendu') {
-      actions += `<button onclick="suspendreEntreprise('${u.id}')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">⛔ Suspendre</button>`;
+      actions += `<button onclick="suspendreEntreprise('${idSur(u.id)}')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">⛔ Suspendre</button>`;
     } else {
-      actions += `<button onclick="reactiverEntreprise('${u.id}')" style="padding:4px 8px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">↩️ Réactiver</button>`;
+      actions += `<button onclick="reactiverEntreprise('${idSur(u.id)}')" style="padding:4px 8px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">↩️ Réactiver</button>`;
     }
-    actions += `<button onclick="ouvrirImportPhotoCompte('${u.id}')" style="padding:4px 8px;background:#8B5CF6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">📷 Photo</button>`;
+    actions += `<button onclick="ouvrirImportPhotoCompte('${idSur(u.id)}')" style="padding:4px 8px;background:#8B5CF6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">📷 Photo</button>`;
 
     return `
       <tr>
@@ -4077,7 +4078,7 @@ function loadVerif(liste) {
     const coche = selectionVerif.has(v.id) ? 'checked' : '';
     return `
       <tr>
-        <td><input type="checkbox" data-uid="${v.id}" ${coche} onchange="toggleSelectionVerif('${v.id}', this.checked)"></td>
+        <td><input type="checkbox" data-uid="${idSur(v.id)}" ${coche} onchange="toggleSelectionVerif('${idSur(v.id)}', this.checked)"></td>
         <td>
           <div style="font-weight:600;">${escapeHTML(v._nom)}</div>
           <div style="font-size:11px;color:#888;">${escapeHTML(v._email)}</div>
@@ -4087,9 +4088,9 @@ function loadVerif(liste) {
         <td>${nbAlertes ? `<span class="badge-red" style="padding:2px 8px;border-radius:6px;font-size:11px;">🚩 ${nbAlertes}</span>` : '—'}</td>
         <td>${escapeHTML(formaterDate(v.dateCreation))}</td>
         <td style="white-space:nowrap;">
-          <button onclick="ouvrirFicheVerif('${v.id}')" style="padding:4px 8px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">👁️ Fiche</button>
-          ${v.statut !== 'verifie' ? `<button onclick="marquerStatutVerif('${v.id}','verifie')" style="padding:4px 8px;background:#22C55E;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✅</button>` : ''}
-          ${v.statut !== 'suspendu' ? `<button onclick="marquerStatutVerif('${v.id}','suspendu')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">⛔</button>` : ''}
+          <button onclick="ouvrirFicheVerif('${idSur(v.id)}')" style="padding:4px 8px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">👁️ Fiche</button>
+          ${v.statut !== 'verifie' ? `<button onclick="marquerStatutVerif('${idSur(v.id)}','verifie')" style="padding:4px 8px;background:#22C55E;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">✅</button>` : ''}
+          ${v.statut !== 'suspendu' ? `<button onclick="marquerStatutVerif('${idSur(v.id)}','suspendu')" style="padding:4px 8px;background:#EF4444;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">⛔</button>` : ''}
         </td>
       </tr>
     `;
@@ -4242,8 +4243,8 @@ function loadAlertesFraude() {
       <td>${escapeHTML(a.details)}</td>
       <td>${a.traite ? '✅' : '⏳'}</td>
       <td>
-        <button onclick="ouvrirFicheVerif('${a.uid}')" style="padding:4px 8px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">👁️ Fiche</button>
-        ${!a.traite ? `<button onclick="marquerAlerteTraitee('${a.id}')" style="padding:4px 8px;background:#22C55E;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">✅ Traiter</button>` : ''}
+        <button onclick="ouvrirFicheVerif('${idSur(a.uid)}')" style="padding:4px 8px;background:#3B82F6;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;margin-right:4px;">👁️ Fiche</button>
+        ${!a.traite ? `<button onclick="marquerAlerteTraitee('${idSur(a.id)}')" style="padding:4px 8px;background:#22C55E;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">✅ Traiter</button>` : ''}
       </td>
     </tr>
   `).join('');
@@ -4282,7 +4283,7 @@ function loadSignalements() {
       <td>${escapeHTML(texte(s, 'signalePar'))}</td>
       <td style="font-size:12px;">${escapeHTML(texte(s, 'desc', 'description'))}</td>
       <td>
-        <button onclick="marquerTraite('${s.id}')" style="padding:4px 8px;background:${s.traite ? '#9CA3AF' : '#009E60'};color:#fff;border:none;border-radius:5px;cursor:${s.traite ? 'default' : 'pointer'};font-size:11px;" ${s.traite ? 'disabled' : ''}>
+        <button onclick="marquerTraite('${idSur(s.id)}')" style="padding:4px 8px;background:${s.traite ? '#9CA3AF' : '#009E60'};color:#fff;border:none;border-radius:5px;cursor:${s.traite ? 'default' : 'pointer'};font-size:11px;" ${s.traite ? 'disabled' : ''}>
           ${s.traite ? '✓ Traité' : 'Traiter'}
         </button>
       </td>
@@ -4314,7 +4315,7 @@ function loadMessages() {
         <td>${escapeHTML(texte(m, 'tel'))}</td>
         <td>${escapeHTML(texte(m, 'sujet'))}</td>
         <td style="font-size:12px;max-width:200px;">${escapeHTML(String(msg).substring(0, 50) + (msg.length > 50 ? '...' : ''))}</td>
-        <td><button onclick="lireMessage('${m.id}')" style="padding:4px 8px;background:#3A75C4;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">Lire</button></td>
+        <td><button onclick="lireMessage('${idSur(m.id)}')" style="padding:4px 8px;background:#3A75C4;color:#fff;border:none;border-radius:5px;cursor:pointer;font-size:11px;">Lire</button></td>
       </tr>
     `;
   }).join('');
