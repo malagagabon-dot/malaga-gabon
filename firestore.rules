@@ -8,6 +8,10 @@ service cloud.firestore {
         request.auth.token.email == "malagagabon@gmail.com";
     }
 
+    function nonBloque() {
+      return !exists(/databases/$(database)/documents/comptesBloques/$(request.auth.uid));
+    }
+
     // ADMIN : accès total
     match /{document=**} {
       allow read, write: if estAdmin();
@@ -18,10 +22,12 @@ service cloud.firestore {
       allow read: if (request.auth != null && request.auth.uid == userId)
         || resource.data.compteType in ["entreprise", "hotel"];
       allow create: if request.auth != null && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny(["qrPremiumActif", "qrPremiumActiveLe"]);
+        && !request.resource.data.keys().hasAny(["qrPremiumActif", "qrPremiumActiveLe", "motifSuspension"])
+        && request.resource.data.get("statutEntreprise", "attente") == "attente";
       allow update: if request.auth != null && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(["qrPremiumActif", "qrPremiumActiveLe"]);
+              .hasAny(["qrPremiumActif", "qrPremiumActiveLe", "statutEntreprise", "motifSuspension"])
+        && nonBloque();
       allow delete: if false;
     }
 
@@ -39,7 +45,11 @@ service cloud.firestore {
         && request.resource.data.prix is number
         && request.resource.data.statut == "disponible"
         && !("miseEnAvantJusqua" in request.resource.data)
-        && !request.resource.data.keys().hasAny(["uneCreneaux", "uneFin"])
+        && !request.resource.data.keys().hasAny(["uneCreneaux", "uneFin", "abonnementExpireLe", "abonnementDepuisLe"])
+        && (request.resource.data.get("proprietaireStatutEntreprise", "") in ["", "attente"]
+          || request.resource.data.proprietaireStatutEntreprise
+             == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("statutEntreprise", ""))
+        && nonBloque()
         && (!("dateCreation" in request.resource.data)
           || request.resource.data.dateCreation == request.time);
       allow update: if request.auth != null
@@ -48,7 +58,9 @@ service cloud.firestore {
         && request.resource.data.titre is string
         && request.resource.data.prix is number
         && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(["miseEnAvantJusqua", "dateCreation", "uneCreneaux", "uneFin"]);
+              .hasAny(["miseEnAvantJusqua", "dateCreation", "uneCreneaux", "uneFin",
+                "abonnementExpireLe", "abonnementDepuisLe", "proprietaireStatutEntreprise"])
+        && nonBloque();
       allow update: if
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nbLikes"])
         && (request.resource.data.nbLikes == resource.data.get('nbLikes', 0) + 1
@@ -61,6 +73,7 @@ service cloud.firestore {
     match /residences/{residenceId} {
       allow read: if true;
       allow create: if request.auth != null
+        && nonBloque()
         && request.resource.data.proprietaireId == request.auth.uid
         && request.resource.data.nom is string
         && request.resource.data.nom.size() > 0
@@ -70,6 +83,7 @@ service cloud.firestore {
         && request.resource.data.modeles.size() <= 30
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("compteType", "") in ["entreprise", "hotel"];
       allow update: if request.auth != null
+        && nonBloque()
         && resource.data.proprietaireId == request.auth.uid
         && request.resource.data.proprietaireId == resource.data.proprietaireId
         && request.resource.data.nom is string
@@ -90,7 +104,9 @@ service cloud.firestore {
         && request.resource.data.chercheurId == request.auth.uid
         && request.resource.data.statut == "en_attente"
         && request.resource.data.annonceId is string
-        && request.resource.data.proprietaireId is string
+        && request.resource.data.proprietaireId
+           == get(/databases/$(database)/documents/annonces/$(request.resource.data.annonceId)).data.get("proprietaireId", "")
+        && nonBloque()
         && request.resource.data.dateSouhaitee is string
         && request.resource.data.heureSouhaitee is string;
       allow update: if request.auth != null
@@ -172,25 +188,26 @@ service cloud.firestore {
 
     // Vérification d'identité
     match /verificationsIdentite/{uid} {
-      allow create: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.statut in ["attente", "signale"];
       allow read: if request.auth != null && request.auth.uid == uid;
       allow update, delete: if false;
     }
 
     match /identitePieceIndex/{hash} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
     }
 
     match /identiteTelIndex/{tel} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
       allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
     }
 
     match /identiteNomSuspect/{nom} {
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
       allow write: if false;
     }
 
