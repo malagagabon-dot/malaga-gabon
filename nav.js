@@ -297,10 +297,13 @@ export async function envoyerPush(proprietaireId, titre, message, url) {
     const token = profilProprio.exists() ? profilProprio.data()?.fcmToken : null;
     if (!token) return;
 
+    const idToken = await auth?.currentUser?.getIdToken();
+    if (!idToken) return;
+
     await fetch(URL_WORKER_PUSH, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, titre, message, url })
+      body: JSON.stringify({ token, titre, message, url, idToken })
     });
   } catch (e) {
     console.warn("Envoi du push impossible :", e);
