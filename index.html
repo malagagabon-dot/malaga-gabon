@@ -215,6 +215,26 @@
 <link rel="stylesheet" href="./titre-famille.css?v=1">
 </head>
 <body>
+<div id="barre-chargement" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" style="position:fixed;left:12%;right:12%;bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:99999;background:#fff;color:#0A7A45;border-radius:14px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);font:700 14px sans-serif;text-align:center;pointer-events:none">
+<span>Chargement… 0 %</span>
+<div style="height:8px;margin-top:7px;background:#dcefe4;border-radius:4px;overflow:hidden"><div style="height:100%;width:0;background:#0A9D58;transition:width .2s"></div></div>
+</div>
+<script>
+(function(){
+var b=document.getElementById("barre-chargement"),txt=b.querySelector("span"),j=b.querySelector("div div"),v=0,debut=Date.now();
+function afficher(){var n=Math.floor(v);j.style.width=n+"%";b.setAttribute("aria-valuenow",n);txt.textContent="Chargement… "+n+" %";}
+var i=setInterval(function(){
+var pret=document.querySelector("#carteMap .leaflet-marker-icon");
+if(pret){v=100;afficher();clearInterval(i);setTimeout(function(){b.remove()},500);return}
+if(Date.now()-debut>20000){clearInterval(i);b.remove();return}
+var max=document.readyState==="complete"?95:document.readyState==="interactive"?70:40;
+if(v<max)v+=Math.max((max-v)*.08,.3);
+if(v>max)v=max;
+afficher();
+},150);
+})();
+</script>
+
 
   <!-- Menu latéral -->
   <div class="drawer-overlay" id="drawerOverlay"></div>
