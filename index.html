@@ -1449,5 +1449,22 @@ var c=t&&(t.closest("[onclick],a,button")||t.parentElement);if(c){c.scrollIntoVi
 <script type="module" src="admin-supprimer-public.js?v=1797248012"></script>
 <script type="module" src="admin-fb-suppr.js?v=1"></script>
 <script type="module" src="admin-boutons-accueil.js?v=1800000001"></script>
+<script id="ouverture-carte">
+(function(){
+var q=location.search.replace(/[?&](fbclid|utm_[a-z]+)=[^&]*/g,"");
+if(location.hash||q)return;
+var stop=false,n=0;
+["touchstart","pointerdown","wheel","keydown"].forEach(function(e){addEventListener(e,function(){stop=true},{passive:true})});
+if("scrollRestoration" in history)history.scrollRestoration="manual";
+var i=setInterval(function(){
+if(stop||++n>20){clearInterval(i);return}
+var el=[].find.call(document.body.getElementsByTagName("*"),function(x){return !x.children.length&&/^\s*(Cliquez sur le type|Tap the type)/.test(x.textContent)&&x.offsetHeight});
+if(!el)return;
+var h=document.querySelector("header.header");
+var y=el.getBoundingClientRect().top+scrollY-(h?h.offsetHeight:0)-8;
+if(Math.abs(y-scrollY)>4)scrollTo({top:y,behavior:"instant"});
+},250);
+})();
+</script>
 </body>
 </html>
