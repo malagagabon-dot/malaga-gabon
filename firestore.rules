@@ -36,6 +36,20 @@ service cloud.firestore {
       allow read: if true;
     }
 
+    // Réglages publics du site (écriture réservée à l'admin)
+    match /parametres/site {
+      allow read: if true;
+    }
+
+    // Préférences de notification : chacun écrit seulement la sienne
+    match /notifsPrefs/{id} {
+      allow create, update: if request.auth != null && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(["identifiant", "uid", "actif", "dateMaj"])
+        && request.resource.data.identifiant == id
+        && request.resource.data.uid == id
+        && request.resource.data.actif is bool;
+    }
+
     // Annonces
     match /annonces/{annonceId} {
       allow read: if true;
@@ -59,7 +73,7 @@ service cloud.firestore {
         && request.resource.data.prix is number
         && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(["miseEnAvantJusqua", "dateCreation", "uneCreneaux", "uneFin",
-                "abonnementExpireLe", "abonnementDepuisLe", "proprietaireStatutEntreprise"])
+                "abonnementExpireLe", "abonnementDepuisLe", "proprietaireStatutEntreprise", "masquee"])
         && nonBloque();
       allow update: if
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nbLikes"])
