@@ -38,7 +38,7 @@ function nombre(obj, ...cles) { const v = champ(obj, ...cles); return typeof v =
 function escapeHTML(valeur) {
   const div = document.createElement('div');
   div.textContent = valeur === undefined || valeur === null ? '' : String(valeur);
-  return div.innerHTML;
+  return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 window.escapeHTML = escapeHTML;
 
@@ -3177,7 +3177,7 @@ function rendrePhotosDefaut() {
     return `
       <div class="photo-defaut-cadre">
         <div class="photo-defaut-apercu" id="apercuPhotoDefaut_${t.slug}">
-          ${url ? `<img src="${url}" alt="${escapeHTML(t.label)}">` : `<span class="photo-defaut-icone">${t.icone}</span>`}
+          ${url ? `<img src="${escapeHTML(url)}" alt="${escapeHTML(t.label)}">` : `<span class="photo-defaut-icone">${t.icone}</span>`}
         </div>
         <div class="photo-defaut-nom">${t.icone} ${escapeHTML(t.label)}</div>
         <input type="file" accept="image/*" id="filePhotoDefaut_${t.slug}" style="display:none;" onchange="importerPhotoDefaut('${t.slug}', this)">
@@ -3582,7 +3582,7 @@ function rendreImportsEnAttente() {
       || 'https://placehold.co/60x60?text=%F0%9F%8F%A8';
     return `
       <tr>
-        <td><img src="${photo}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;"></td>
+        <td><img src="${escapeHTML(photo)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;"></td>
         <td style="font-weight:600;">${escapeHTML(texte(a, 'nomEtablissement', 'titre'))}</td>
         <td style="font-size:12px;">${escapeHTML(texte(a, 'quartier', 'adresse'))}</td>
         <td style="font-size:12px;">${escapeHTML(texte(a, 'typeEtablissement') || '—')}</td>

@@ -365,7 +365,7 @@ export function formatPrixAnnonce(annonce) {
 export function escapeHTML(valeur) {
   const div = document.createElement("div");
   div.textContent = valeur === undefined || valeur === null ? "" : String(valeur);
-  return div.innerHTML;
+  return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 /* ══ EXTENSION NATIONALE : les 9 provinces ══ */

@@ -593,7 +593,15 @@
 
     function rediriger(role) {
       const retour = new URLSearchParams(window.location.search).get("retour");
-      window.location.href = retour ? decodeURIComponent(retour) : (role === "proprietaire" ? "mes-annonces.html" : "index.html");
+      let cible = role === "proprietaire" ? "mes-annonces.html" : "index.html";
+      if (retour) {
+        try {
+          const u = new URL(decodeURIComponent(retour), window.location.href);
+          const dossier = new URL(".", window.location.href).pathname;
+          if (u.origin === window.location.origin && u.pathname.startsWith(dossier)) cible = u.href;
+        } catch (e) { /* adresse invalide : page par défaut */ }
+      }
+      window.location.href = cible;
     }
 
     const params = new URLSearchParams(window.location.search);
