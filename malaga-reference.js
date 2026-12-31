@@ -94,7 +94,8 @@ export const CENTRES = {
 
 export const TYPES_BIEN = [
   "Maison", "Appartement", "Studio", "Chambre", "Villa", "Bureau", "Local commercial", "Box",
-  "Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge"
+  "Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge",
+  "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"
 ];
 
 /* Types de biens "à vivre" (habitation), pour lesquels les champs chambres / salons /
@@ -110,7 +111,7 @@ export function estResidentiel(type) {
    (compteType === "hotel", voir auth.js et connexion.html). Chaque annonce de ce
    type représente une catégorie de chambre (pas une réservation en ligne : le
    visiteur contacte l'établissement par WhatsApp, comme pour les autres annonces). */
-export const TYPES_HEBERGEMENT_HOTEL = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge"];
+export const TYPES_HEBERGEMENT_HOTEL = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge", "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
 export function estHebergementHotel(type) {
   return TYPES_HEBERGEMENT_HOTEL.includes(type);
 }

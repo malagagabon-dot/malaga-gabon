@@ -418,7 +418,8 @@
     // les types d'hébergement hôtelier, pour ne pas polluer leurs annonces.
     function initialiserListeType() {
       const estCompteHotel = profilCourant?.compteType === "hotel";
-      const options = estCompteHotel ? TYPES_HEBERGEMENT_HOTEL : TYPES_BIEN.filter(t => !estHebergementHotel(t));
+      const parEtablissement = { "Hôtel": ["Chambre d'hôtel"], "Motel": ["Chambre de motel"], "Auberge": ["Chambre d'auberge"], "Résidence hôtelière": ["Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"] };
+      const options = estCompteHotel ? (parEtablissement[profilCourant.typeEntreprise] || TYPES_HEBERGEMENT_HOTEL) : TYPES_BIEN.filter(t => !estHebergementHotel(t));
       selectType.innerHTML = options.map(t => `<option>${t}</option>`).join("");
       adapterFormulaireAuType();
     }

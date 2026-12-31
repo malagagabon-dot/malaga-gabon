@@ -4351,7 +4351,7 @@ function loadStats() {
 const TYPES_RESIDENTIELS_ADMIN = ['Maison', 'Appartement', 'Studio', 'Villa', 'Chambre'];
 // Types d'hébergement hôtelier (hôtels/motels/résidences/auberges importés OSM ou
 // publiés par un compte "hotel") : seuls ceux-ci affichent le champ Standing/étoiles.
-const TYPES_HEBERGEMENT_ADMIN = ["Chambre d'hôtel", 'Chambre de motel'];
+const TYPES_HEBERGEMENT_ADMIN = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge", "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
 function adapterPubFormulaireAuType() {
   const residentiel = TYPES_RESIDENTIELS_ADMIN.includes(document.getElementById('pubType').value);
   const gChambres = document.getElementById('pubGroupeChambres');
