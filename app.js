@@ -1260,14 +1260,21 @@ function quartierDe(a) {
   if (champ && !["libreville", "gabon"].includes(norm(champ))) return chercher(champ)?.[0] || champ;
   return chercher((a.titre || "") + " " + (a.description || ""))?.[0] || SANS_QUARTIER;
 }
-function lotVitrine(a) { return estALaUne(a) ? 0 : (aVraiePhotoAnnonce(a) ? 1 : 2); }
-function ordonnerVitrine(items) { return [0, 1, 2].flatMap(n => trierParQuartier(items.filter(a => lotVitrine(a) === n))); }
+function lotVitrine(a) {
+  const p = a.photos && a.photos[0];
+  const niveau = (aVraiePhotoAnnonce(a) && !String(p).includes("img/cat/")) ? 0 : (/^https:\/\//i.test(a.proprietaireLogoUrl || "") ? 1 : 2);
+  return (estALaUne(a) ? 0 : 3) + niveau;
+}
+function ordonnerVitrine(items) {
+  const proche = presDeMoiActif && positionUtilisateur;
+  return [...items].sort((a, b) => (lotVitrine(a) - lotVitrine(b)) || (proche ? 0 : timestampAnnonce(b) - timestampAnnonce(a)));
+}
 function trierParQuartier(items) {
   const m = new Map();
   items.forEach(a => { const q = quartierDe(a); if (!m.has(q)) m.set(q, []); m.get(q).push(a); });
   return [...m.keys()].sort((x, y) => (x === SANS_QUARTIER) - (y === SANS_QUARTIER) || x.localeCompare(y, "fr")).flatMap(q => m.get(q));
 }
-document.head.insertAdjacentHTML("beforeend", "<style>.titre-quartier.carte-autre-cachee{display:none!important}</style>");
+document.head.insertAdjacentHTML("beforeend", "<style>.titre-quartier{display:none!important}</style>");
 
 /* Recherche au-dessus de la liste */
 var motRecherche = "", annoncesRecherche = [];
@@ -1511,7 +1518,8 @@ function rendreListe(listeComplete) {
     }
     carte.style.setProperty("--couleur-type", paletteType);
     const photoReelle = a.photos && a.photos[0];
-    const photo = photoReelle || photoDefautType(a);
+    const logo = !photoReelle && /^https:\/\//i.test(a.proprietaireLogoUrl || "") ? a.proprietaireLogoUrl : "";
+    const photo = photoReelle || logo || photoDefautType(a);
     const badgeVendeur = getBadgeVendeur(a);
     const etoiles = libelleEtoiles(a);
     const distanceTexte = dansLeRayon && a._proximite.distance !== null
@@ -1519,12 +1527,12 @@ function rendreListe(listeComplete) {
       : "";
     carte.innerHTML = `
       <div class="visuel">
-        ${photo ? `<img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" loading="lazy">` : getIconeType(a.type)}
+        ${photo ? `<img src="${escapeHTML(photo)}" alt="${escapeHTML(a.titre)}" loading="lazy"${logo ? ' style="object-fit:contain;background:#fff"' : ""}>` : getIconeType(a.type)}
         <button class="btn-favori ${estFavori(a.id) ? "actif" : ""}" data-id="${a.id}" aria-label="Ajouter aux favoris">${estFavori(a.id) ? "❤️" : "🤍"}</button>
         <span class="badge badge-disponible" style="position:absolute;top:8px;right:8px;">🟢 Disponible</span>
         ${estALaUne(a) ? `<span class="badge-alune" style="position:absolute;top:36px;right:8px;background:#FACC15;color:#1A2332;font-size:11px;font-weight:800;padding:3px 9px;border-radius:20px;box-shadow:0 1px 4px rgba(0,0,0,.4);">⭐ À la une</span>` : ""}
         <span class="badge ${badgeVendeur.classe}" style="position:absolute;bottom:8px;left:8px;">${badgeVendeur.texte}</span>
-        ${(photo && (!photoReelle || photosPartageesConnues.has(photo))) ? `<span style="position:absolute;bottom:${etoiles ? 38 : 8}px;right:8px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-style:italic;padding:3px 8px;border-radius:12px;">Image illustrative</span>` : ""}
+        ${(photo && !logo && (!photoReelle || photosPartageesConnues.has(photo))) ? `<span style="position:absolute;bottom:${etoiles ? 38 : 8}px;right:8px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-style:italic;padding:3px 8px;border-radius:12px;">Image illustrative</span>` : ""}
         ${etoiles ? `<span class="badge-etoiles" title="Classement ${etoiles.texte} étoile${etoiles.nombre > 1 ? "s" : ""}" style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.75);color:#FFD700;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.3px;white-space:nowrap;">${etoiles.etoiles} ${etoiles.texte}</span>` : ""}
         ${distanceTexte ? `<span class="badge-distance">📍 ${distanceTexte}</span>` : ""}
       </div>
