@@ -2113,6 +2113,18 @@ function adapterModFormulaireAuType() {
   // app.js). Masqué pour tous les autres types de bien.
   const groupeStanding = document.getElementById('modGroupeStanding');
   if (groupeStanding) groupeStanding.style.display = TYPES_HEBERGEMENT_ADMIN.includes(typeActuel) ? '' : 'none';
+  const sel = document.getElementById('modStanding');
+  if (sel && TYPES_HEBERGEMENT_ADMIN.includes(typeActuel)) {
+    const q = {
+      "Chambre d'hôtel": ['Non classé','1 étoile','2 étoiles','3 étoiles','4 étoiles','5 étoiles'],
+      "Chambre de motel": ['Simple','Confort','Premium'],
+      "Chambre d'auberge": ['Simple','Confort']
+    };
+    const liste = q[typeActuel] || ['Confort','Premium'];
+    const ancienne = sel.value;
+    sel.innerHTML = liste.map(v => `<option>${v}</option>`).join('');
+    if (liste.includes(ancienne)) sel.value = ancienne;
+  }
 }
 window.adapterModFormulaireAuType = adapterModFormulaireAuType;
 
@@ -2148,7 +2160,7 @@ function modifierAnnonce(id) {
   if (standingEl) {
     const standingBrut = champ(a, 'standing') || '';
     const optionsValides = Array.from(standingEl.options).map(o => o.value);
-    standingEl.value = optionsValides.includes(standingBrut) ? standingBrut : 'Non classé';
+    standingEl.value = optionsValides.includes(standingBrut) ? standingBrut : optionsValides[0];
   }
   const hintEl = document.getElementById('modStandingSourceHint');
   if (hintEl) {

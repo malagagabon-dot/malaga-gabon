@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="style.css?v=1796600002e">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="tel-gabon.js"></script>
+<style>.leaflet-container{position:relative;z-index:0;}</style>
 </head>
 <body>
 
@@ -176,6 +177,14 @@
               <label data-i18n>Type de lit</label>
               <select id="hotTypeLit"></select>
             </div>
+          </div>
+          <div class="champ" id="blocHotModele">
+            <label data-i18n>Modèle</label>
+            <select id="hotModele"></select>
+          </div>
+          <div class="champ">
+            <label data-i18n>Qualité</label>
+            <select id="hotQualite"></select>
           </div>
           <div class="champ">
             <label data-i18n>Nombre de chambres disponibles dans cette catégorie</label>
@@ -431,6 +440,30 @@
       blocPieces.style.display = residentiel ? "" : "none";
       avisTypeNonResidentiel.style.display = (!residentiel && !hebergementHotel) ? "block" : "none";
       blocHotelHebergement.style.display = hebergementHotel ? "block" : "none";
+      setTimeout(() => {
+        const chambre = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge"].includes(selectType.value);
+        const voir = (id, cache) => document.getElementById(id).closest(".champ").style.display = cache ? "none" : "";
+        voir("numeroBien", chambre);
+        if (chambre) document.getElementById("numeroBien").value = "";
+        ["toggleCloture", "compteur", "couleurMurale"].forEach(id => voir(id, hebergementHotel));
+        ["compteur", "couleurMurale"].forEach(id => {
+          const el = document.getElementById(id);
+          if (hebergementHotel) el.selectedIndex = -1;
+          else if (el.selectedIndex < 0) el.selectedIndex = 0;
+        });
+        if (hebergementHotel) document.getElementById("champCouleurAutre").style.display = "none";
+      }, 0);
+      const grille = {
+        "Chambre d'hôtel": [["Standard","Supérieure","Deluxe","Suite"], ["Non classé","1 étoile","2 étoiles","3 étoiles","4 étoiles","5 étoiles"]],
+        "Chambre de motel": [["Standard","Confort","Suite"], ["Simple","Confort","Premium"]],
+        "Chambre d'auberge": [["Dortoir","Chambre simple","Chambre double"], ["Simple","Confort"]]
+      };
+      const [modeles, qualites] = grille[selectType.value] || [[], ["Confort","Premium"]];
+      const options = l => l.map(v => `<option>${v}</option>`).join("");
+      document.getElementById("hotModele").innerHTML = options(modeles);
+      document.getElementById("blocHotModele").style.display = modeles.length ? "" : "none";
+      document.getElementById("hotQualite").innerHTML = options(qualites);
+      if (qualites.includes(profilCourant?.standing)) document.getElementById("hotQualite").value = profilCourant.standing;
       labelPrix.textContent = hebergementHotel ? "Prix par nuit (FCFA) *" : "Loyer mensuel (FCFA) *";
       chipsEquipementsEl.innerHTML = (hebergementHotel ? EQUIPEMENTS_HOTEL : EQUIPEMENTS).map(e =>
         `<div class="chip" data-val="${e}">${e}</div>`).join("");
@@ -756,6 +789,8 @@
           uniteTarif: hebergementHotel ? "nuit" : "mois",
           capacitePersonnes: hebergementHotel ? (Number(document.getElementById("hotCapacite").value) || null) : null,
           typeLit: hebergementHotel ? document.getElementById("hotTypeLit").value : "",
+          modele: hebergementHotel ? document.getElementById("hotModele").value : "",
+          standing: hebergementHotel ? document.getElementById("hotQualite").value : "",
           nbChambresCategorie: hebergementHotel ? (Number(document.getElementById("hotNbChambresCategorie").value) || null) : null,
           photos: urlsPhotos,
           video: urlVideo,

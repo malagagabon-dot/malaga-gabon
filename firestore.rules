@@ -21,6 +21,18 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/abonnes/$(request.auth.uid)).data.fin > request.time);
     }
 
+    // Types d'annonce autorisés selon le compte
+    function typeAutorise() {
+      let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let type = request.resource.data.get("type", "");
+      let chambres = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge"];
+      let meubles = ["Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
+      let parEtab = {"Hôtel": ["Chambre d'hôtel"], "Motel": ["Chambre de motel"], "Auberge": ["Chambre d'auberge"], "Résidence hôtelière": meubles};
+      return u.get("compteType", "") == "hotel"
+        ? type in parEtab.get(u.get("typeEntreprise", ""), chambres)
+        : !(type in chambres) && !(type in meubles);
+    }
+
     // Abonnements : détail privé, échéance publique, écriture par l'admin seul
     match /forfaits/{userId} {
       allow read: if request.auth != null && request.auth.uid == userId;
@@ -46,7 +58,7 @@ service cloud.firestore {
         && request.resource.data.get("statutEntreprise", "attente") == "attente";
       allow update: if request.auth != null && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(["qrPremiumActif", "qrPremiumActiveLe", "statutEntreprise", "motifSuspension", "compteType"])
+              .hasAny(["qrPremiumActif", "qrPremiumActiveLe", "statutEntreprise", "motifSuspension", "compteType", "typeEntreprise"])
         && nonBloque();
       allow delete: if false;
     }
@@ -75,6 +87,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.auth != null
         && hotelOuvert()
+        && typeAutorise()
         && request.resource.data.proprietaireId == request.auth.uid
         && request.resource.data.titre is string
         && request.resource.data.prix is number
@@ -90,6 +103,7 @@ service cloud.firestore {
       allow update: if request.auth != null
         && resource.data.proprietaireId == request.auth.uid
         && request.resource.data.proprietaireId == resource.data.proprietaireId
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["type"]) || typeAutorise())
         && request.resource.data.titre is string
         && request.resource.data.prix is number
         && !request.resource.data.diff(resource.data).affectedKeys()

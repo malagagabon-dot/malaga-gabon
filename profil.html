@@ -392,6 +392,7 @@
           <div class="champ"><label data-i18n>Nom complet</label><input type="text" id="editNom" required></div>
           <div class="champ"><label data-i18n>Téléphone</label><input type="tel" id="editTel" required></div>
           <div class="champ"><label data-i18n>Email</label><input type="email" id="editEmail" disabled style="opacity:.6;"></div>
+          <div class="champ" id="champStanding" style="display:none;"><label data-i18n>Nombre d'étoiles</label><select id="editStanding"><option>Non classé</option><option>1 étoile</option><option>2 étoiles</option><option>3 étoiles</option><option>4 étoiles</option><option>5 étoiles</option></select></div>
           <div style="display:flex;gap:10px;margin-top:6px;">
             <button type="button" class="btn btn-blanc" id="btnAnnulerProfil" style="flex:1;" data-i18n>Annuler</button>
             <button type="submit" class="btn btn-vert" id="btnEnregistrerProfil" style="flex:1;" data-i18n>Enregistrer</button>
@@ -1102,7 +1103,12 @@
 
     /* ══════════ MODIFICATION DU PROFIL ══════════ */
     const modal = document.getElementById("modalProfil");
-    document.getElementById("btnModifierProfil").onclick = () => modal.classList.add("ouverte");
+    document.getElementById("btnModifierProfil").onclick = () => {
+      const hotel = profilCourant?.compteType === "hotel" && profilCourant?.typeEntreprise === "Hôtel";
+      document.getElementById("champStanding").style.display = hotel ? "" : "none";
+      if (hotel) document.getElementById("editStanding").value = profilCourant.standing || "Non classé";
+      modal.classList.add("ouverte");
+    };
     document.getElementById("btnAnnulerProfil").onclick = () => { modal.classList.remove("ouverte"); photoEnAttente = null; };
 
     document.getElementById("btnChoisirPhoto").onclick = () => document.getElementById("inputPhoto").click();
@@ -1129,6 +1135,7 @@
           const optimisee = await compresserImage(photoEnAttente);
           donnees.photoURL = await uploaderVersCloudinary(optimisee);
         }
+        if (profilCourant?.compteType === "hotel" && profilCourant?.typeEntreprise === "Hôtel") donnees.standing = document.getElementById("editStanding").value;
         await majProfil(uidCourant, donnees);
         profilCourant = { ...profilCourant, ...donnees };
         afficherProfil();

@@ -1875,7 +1875,7 @@ function afficherDetail(a) {
         ${a.vue && a.vue !== "Non précisé" ? `<br>✓ Vue : ${escapeHTML(a.vue)}` : ""}
       </div>
 
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;">${[a.capacitePersonnes ? "👥 " + Number(a.capacitePersonnes) + " personne(s)" : "", a.typeLit ? "🛏️ Lit : " + escapeHTML(a.typeLit) : "", a.nbChambresCategorie ? "🚪 " + Number(a.nbChambresCategorie) + " chambre(s) de ce type" : ""].filter(Boolean).map(t => `<span style="background:#E8F5EE;color:var(--vert);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;">${t}</span>`).join("")}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;">${[String(a.modele || "").replace(/[<>&"]/g, ""), /toile/.test(a.standing || "") ? "" : String(a.standing || "").replace(/[<>&"]/g, ""), a.capacitePersonnes ? "👥 " + Number(a.capacitePersonnes) + " personne(s)" : "", a.typeLit ? "🛏️ Lit : " + escapeHTML(a.typeLit) : "", a.nbChambresCategorie ? "🚪 " + Number(a.nbChambresCategorie) + " chambre(s) de ce type" : ""].filter(Boolean).map(t => `<span style="background:#E8F5EE;color:var(--vert);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;">${t}</span>`).join("")}</div>
       ${a.equipements && a.equipements.length ? `
         <div style="margin-bottom:16px;">
           <h3 style="font-size:14px;font-weight:700;margin-bottom:8px;">Équipements</h3>
