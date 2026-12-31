@@ -257,19 +257,10 @@ export function getBadgeVendeur(annonce) {
   if (cat === "particulier") {
     return { texte: `${icone} Particulier`, classe: "badge-vendeur-particulier" };
   }
-  if (cat === "agence") {
-    return annonce.proprietaireStatutEntreprise === "verifie"
-      ? { texte: `${icone} Agence vérifiée`, classe: "badge-vendeur-verifie" }
-      : { texte: `${icone} Agence immobilière`, classe: "badge-vendeur-entreprise" };
-  }
-  if (cat === "hotel") {
-    return annonce.proprietaireStatutEntreprise === "verifie"
-      ? { texte: `${icone} Hôtel/Motel vérifié`, classe: "badge-vendeur-verifie" }
-      : { texte: `${icone} Hôtel / Motel`, classe: "badge-vendeur-entreprise" };
-  }
-  return annonce.proprietaireStatutEntreprise === "verifie"
-    ? { texte: `${icone} Société vérifiée`, classe: "badge-vendeur-verifie" }
-    : { texte: `${icone} Société privée`, classe: "badge-vendeur-entreprise" };
+  const libelle = { agence: "Agence immobilière", hotel: "Hôtel / Motel", entreprise: "Société privée" }[cat];
+  const uid = String(annonce.proprietaireId || "").replace(/[^\w-]/g, "");
+  const prive = annonce.proprietaireStatutEntreprise === "verifie" ? `<span class="mg-valide" data-p="${uid}" hidden> · ✅ Validé</span>` : "";
+  return { texte: `${icone} ${libelle}${prive}`, classe: "badge-vendeur-entreprise" };
 }
 
 export function getIconeType(type) {
