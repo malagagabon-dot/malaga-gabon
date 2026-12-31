@@ -1836,7 +1836,7 @@ function afficherDetail(a) {
       <div style="font-size:21px;font-weight:900;color:var(--jaune);margin-top:4px;">${formatPrixAnnonce(a)}</div>
       <div style="opacity:.9;font-size:13px;margin-top:2px;">📍 ${escapeHTML(a.quartier || "")} — ${escapeHTML(a.arrondissement || "")}, ${escapeHTML(a.commune || "")}</div>
       <div style="opacity:.85;font-size:11px;margin-top:6px;font-family:'Courier New',monospace;font-weight:700;letter-spacing:.4px;">${numeroAnnonce(a.id)}</div>
-      ${a.proprietaireCompteType === "entreprise" ? `<a href="entreprise.html?id=${escapeHTML(a.proprietaireId || "")}" style="display:inline-block;margin-top:8px;font-size:12px;color:#fff;text-decoration:underline;">🏢 Voir tous les biens de ${escapeHTML(a.proprietaireRaisonSociale || a.proprietaireNom || "cette entreprise")}</a>` : ""}
+      ${["entreprise", "hotel"].includes(a.proprietaireCompteType) ? `<a href="entreprise.html?id=${escapeHTML(a.proprietaireId || "")}" style="display:inline-block;margin-top:8px;font-size:12px;color:#fff;text-decoration:underline;">🏢 Voir tous les biens de ${escapeHTML(a.proprietaireRaisonSociale || a.proprietaireNom || "cette entreprise")}</a>` : ""}
     </div>
     <div style="padding:20px;">
       ${a.photos && a.photos.length ? `
@@ -1875,6 +1875,7 @@ function afficherDetail(a) {
         ${a.vue && a.vue !== "Non précisé" ? `<br>✓ Vue : ${escapeHTML(a.vue)}` : ""}
       </div>
 
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;">${[a.capacitePersonnes ? "👥 " + Number(a.capacitePersonnes) + " personne(s)" : "", a.typeLit ? "🛏️ Lit : " + escapeHTML(a.typeLit) : "", a.nbChambresCategorie ? "🚪 " + Number(a.nbChambresCategorie) + " chambre(s) de ce type" : ""].filter(Boolean).map(t => `<span style="background:#E8F5EE;color:var(--vert);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;">${t}</span>`).join("")}</div>
       ${a.equipements && a.equipements.length ? `
         <div style="margin-bottom:16px;">
           <h3 style="font-size:14px;font-weight:700;margin-bottom:8px;">Équipements</h3>
