@@ -1,6 +1,6 @@
 /* MALAGA : carte d'abonnement côté propriétaire Hôtel / Motel / Résidence */
 import { auth, db, onAuthStateChanged, doc, onSnapshot } from "./firebase-config.js";
-import { FORMULES, ALERTE_JOURS, ADMIN_TEL, ADMIN_MAIL, etat, LIBELLES, horloge, finDe, dateFr, fcfa, numeroWa, esc } from "./forfait-commun.js?v=1";
+import { FORMULES, ALERTE_JOURS, ADMIN_TEL, ADMIN_MAIL, etat, LIBELLES, horloge, finDe, dateFr, fcfa, numeroWa, esc } from "./forfait-commun.js?v=2";
 
 let profil = null, forfait, tarifs = {}, site = {}, uid = "", stops = [], signature = "", erreur = false;
 const page = location.pathname.split("/").pop();
@@ -44,6 +44,7 @@ function dessiner() {
     attente: "Votre profil est enregistré et accessible. La publication des chambres s'ouvrira après validation par l'administrateur. Envoyez-lui votre demande ci-dessous.",
     refuse: "Motif : " + (forfait?.motif || "non précisé") + ". Corrigez puis recontactez l'administrateur.",
     suspendu: "Vos annonces sont masquées, rien n'est supprimé.",
+    pause: "Vos annonces sont masquées et votre temps restant est conservé.",
     expire: "Vos annonces sont masquées, rien n'est supprimé. Renouvelez pour les réafficher.",
     essai: "Profitez de votre période d'essai.",
     actif: "Vos annonces sont visibles."

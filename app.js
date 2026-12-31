@@ -780,7 +780,7 @@ function ecouterAnnoncesTempsReel() {
   );
   const afficher = (snap) => {
     const caches = new Set(calculer());
-    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => !a.masquee && !caches.has(a.proprietaireId)));
+    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => !a.masquee && !caches.has(a.proprietaireId) && !caches.has(a.id)));
     photosPartageesConnues = construirePhotosPartagees(toutesLesAnnonces);
     purgerFavorisInexistants(toutesLesAnnonces.map(a => a.id));
     rendreTout();

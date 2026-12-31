@@ -4,8 +4,8 @@ export const ALERTE_JOURS = 7;
 export const ADMIN_TEL = "24160141924";
 export const ADMIN_MAIL = "malagagabon@gmail.com";
 export const finDe = (x) => x?.fin?.toMillis?.() || 0;
-export const etat = (x, t) => !x ? "attente" : x.statut === "refuse" ? "refuse" : x.statut === "suspendu" ? "suspendu" : finDe(x) <= t ? "expire" : x.statut === "essai" ? "essai" : "actif";
-export const LIBELLES = { attente: "⏳ En attente de validation", refuse: "❌ Demande refusée", suspendu: "⛔ Abonnement suspendu", expire: "⛔ Abonnement expiré", essai: "✅ Essai gratuit", actif: "✅ Abonnement actif" };
+export const etat = (x, t) => !x ? "attente" : x.statut === "refuse" ? "refuse" : x.statut === "suspendu" ? "suspendu" : x.statut === "pause" ? "pause" : finDe(x) <= t ? "expire" : x.statut === "essai" ? "essai" : "actif";
+export const LIBELLES = { attente: "⏳ En attente de validation", refuse: "❌ Demande refusée", suspendu: "⛔ Abonnement suspendu", pause: "⏸️ Abonnement en pause", expire: "⛔ Abonnement expiré", essai: "✅ Essai gratuit", actif: "✅ Abonnement actif" };
 export function horloge(x, t) {
   const s = Math.max(0, Math.floor((finDe(x) - t) / 1000)), d = (n) => String(n).padStart(2, "0");
   return Math.floor(s / 86400) + " j " + d(Math.floor(s / 3600) % 24) + ":" + d(Math.floor(s / 60) % 60) + ":" + d(s % 60);
