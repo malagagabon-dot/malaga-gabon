@@ -36,11 +36,8 @@
     if (btn) btn.style.display = cur ? 'block' : 'none';
   }
 
-  Array.prototype.forEach.call(lp.children, function (el) {
-    var sp = el.querySelector && el.querySelector('span');
-    if (!sp) return;
-    var nom = (sp.textContent || '').trim();
-    if (!nom || nom === 'Occupé') return;
+  Array.prototype.forEach.call(lp.querySelectorAll('[data-nom]'), function (el) {
+    var nom = el.dataset.nom;
     el.dataset.type = nom;
     el.setAttribute('role', 'button');
     el.setAttribute('aria-pressed', 'false');

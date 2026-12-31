@@ -19,7 +19,20 @@ if (lp && carte && carte.parentNode && carte.parentNode.parentNode) {
     s.appendChild(b); s.appendChild(t);
     return s;
   };
-  TYPES_BIEN.forEach((t) => lp.appendChild(pastille(abregeType(t), couleurTypeBien(t), t)));
+  const meuble = " meublé (résidence)";
+  const cadre = document.createElement("div");
+  cadre.style.cssText = "grid-column:1/-1;border:2px solid #0b3d91;border-radius:12px;padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;";
+  const titre = document.createElement("div");
+  titre.textContent = "Résidence meublée";
+  titre.style.cssText = "grid-column:1/-1;text-align:center;font-size:13.5px;color:#0b3d91;";
+  cadre.appendChild(titre);
+  TYPES_BIEN.forEach((t) => {
+    const p = pastille(abregeType(t), couleurTypeBien(t), t);
+    p.dataset.nom = t;
+    if (t.endsWith(meuble)) { p.querySelector("span").textContent = t.replace(meuble, ""); cadre.appendChild(p); }
+    else lp.appendChild(p);
+  });
+  lp.appendChild(cadre);
   lp.appendChild(pastille("●", "#9CA3AF", "Occupé"));
   carte.parentNode.parentNode.insertBefore(lp, carte.parentNode);
   const astuce = document.createElement("div");
