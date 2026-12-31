@@ -21,7 +21,7 @@ import {
    et le compte est créé avec statutEntreprise: "attente" (en attente de vérification
    par l'admin) — même mécanisme de vérification pour les deux. Les biens publiés
    restent visibles normalement pendant l'attente ; seuls le badge et le logo
-   "🏢 Professionnel" / "🏨 Hôtel-Motel" n'apparaissent qu'une fois vérifié.
+   "🏢 Professionnel" / "🏨 Hôtel-Motel" n'apparaissent qu'une fois certifié.
    Si compteType === "hotel", l'objet hotel.* (standing, horaires, équipements,
    nombre total de chambres) est en plus enregistré sur le profil. */
 export async function inscrire({ email, motDePasse, nom, tel, role, compteType, entreprise, hotel }) {

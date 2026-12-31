@@ -3822,7 +3822,7 @@ function verifierEntreprise(id) {
   btn.onclick = () => {
     window.dbAdmin.collection('users').doc(id).update({ statutEntreprise: 'verifie' })
       .then(() => synchroniserStatutAnnoncesEntreprise(id, 'verifie'))
-      .then(() => toast('✅ Compte professionnel vérifié'))
+      .then(() => toast('✅ Compte professionnel certifié'))
       .catch((err) => { console.error(err); toast('❌ Erreur lors de la vérification'); });
     fermerModal();
   };

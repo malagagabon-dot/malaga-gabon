@@ -198,7 +198,7 @@ Téléphone|Phone
 🏠 Une fois votre compte créé, vous serez dirigé(e) vers le formulaire de publication pour ajouter votre premier bien (photos, localisation, moyens de paiement...). Vous pourrez ensuite en ajouter d'autres, un par un, à tout moment.|🏠 Once your account is created, you go to the posting form to add your first property (photos, location, payment methods...). You can add more, one at a time, whenever you like.
 🪪 Vérification d'identité|🪪 Identity verification
 Vérification d'identité|Identity verification
-Facultatif : vous pouvez créer votre compte sans ces informations. Les comptes vérifiés inspirent davantage confiance.|Optional: you can create your account without this. Verified accounts inspire more trust.
+Facultatif : vous pouvez créer votre compte sans ces informations. Les comptes certifiés inspirent davantage confiance.|Optional: you can create your account without this. Verified accounts inspire more trust.
 Ces informations restent privées : elles ne sont visibles que par l'équipe MALAGA, jamais par les autres utilisateurs ni sur les annonces.|This information stays private: only the MALAGA team sees it, never other users or listings.
 Nom complet légal (comme sur la pièce)|Full legal name (as on your ID)
 Date de naissance|Date of birth
