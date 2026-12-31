@@ -1241,8 +1241,9 @@ function grouperParFamille(liste) {
   const m = {};
   liste.forEach(a => { const n = nomFamille(a); (m[n] = m[n] || []).push(a); });
   const rang = n => { if (n === "Annonces Facebook") return -1; const i = ORDRE_FAMILLES.indexOf(n); return i < 0 ? 99 : i; };
+  const scoreBloc = n => { const a = ordonnerVitrine(m[n])[0]; return (lotVitrine(a) % 3) * 2 + (a.proprietaireStatutEntreprise === "verifie" ? 0 : 1); };
   return Object.keys(m)
-    .sort((x, y) => (rang(x) - rang(y)) || x.localeCompare(y))
+    .sort((x, y) => (Number(x === "Annonces Facebook") - Number(y === "Annonces Facebook")) || (scoreBloc(x) - scoreBloc(y)) || (rang(x) - rang(y)) || x.localeCompare(y))
     .map(n => { if (!famillesVues.has(n)) { famillesVues.add(n); /* toutes les catégories restent dépliées */ } return { nom: n, items: ordonnerFamille(m[n]) }; });
 }
 /* Regroupement par quartier */
