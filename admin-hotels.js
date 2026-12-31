@@ -34,7 +34,15 @@ function ecrire(uid, prive, fin, suspendu) {
   const lot = db.batch();
   lot.set(db.collection("forfaits").doc(uid), prive, { merge: true });
   if (fin) lot.set(db.collection("abonnes").doc(uid), { fin: F().Timestamp.fromDate(fin), suspendu: !!suspendu });
-  return lot.commit().catch((err) => alert("Action impossible : " + (err.code || err.message)));
+  return lot.commit().then(() => true).catch((err) => alert("Action impossible : " + (err.code || err.message)));
+}
+
+/* Ouvre WhatsApp avec le message rédigé ; il reste à appuyer sur envoyer */
+function prevenir(c, texte) {
+  const tel = numeroWa(c?.entrepriseTel || c?.tel);
+  if (!tel) { alert("Aucun numéro pour ce compte : prévenez-le par e-mail."); return; }
+  const url = "https://wa.me/" + tel + "?text=" + encodeURIComponent("MALAGA : " + (c.raisonSociale || c.nom || "") + ", " + texte);
+  if (!window.open(url, "_blank")) location.assign(url);
 }
 
 function agir(uid, action, formule) {
@@ -43,14 +51,16 @@ function agir(uid, action, formule) {
     const prix = tarifs[formule];
     if (!confirm("Activer " + FORMULES[formule][0] + " pour « " + nom + " » ?" + (prix ? "\nPaiement reçu : " + fcfa(prix) + " ?" : "\nAvez-vous reçu le paiement ?"))) return;
     const fin = nouvelleFin(x, FORMULES[formule][1]);
-    ecrire(uid, { statut: "actif", formule, motif: "", fin: F().Timestamp.fromDate(fin), historique: F().FieldValue.arrayUnion({ formule, montant: prix || 0, le: F().Timestamp.now() }) }, fin);
+    ecrire(uid, { statut: "actif", formule, motif: "", fin: F().Timestamp.fromDate(fin), historique: F().FieldValue.arrayUnion({ formule, montant: prix || 0, le: F().Timestamp.now() }) }, fin)
+      .then((ok) => ok && prevenir(c, "votre abonnement " + FORMULES[formule][0].toLowerCase() + " est actif jusqu'au " + dateFr(fin.getTime()) + ". Vous pouvez publier vos chambres."));
   } else if (action === "essai") {
     if (!confirm("Offrir 14 jours d'essai à « " + nom + " » ?")) return;
     const fin = new Date(Date.now() + 14 * 86400000);
-    ecrire(uid, { statut: "essai", motif: "", fin: F().Timestamp.fromDate(fin) }, fin);
+    ecrire(uid, { statut: "essai", motif: "", fin: F().Timestamp.fromDate(fin) }, fin)
+      .then((ok) => ok && prevenir(c, "votre profil est validé avec un essai gratuit jusqu'au " + dateFr(fin.getTime()) + ". Vous pouvez publier vos chambres."));
   } else if (action === "refuser") {
     const motif = (prompt("Motif du refus") || "").trim();
-    if (motif) ecrire(uid, { statut: "refuse", motif });
+    if (motif) ecrire(uid, { statut: "refuse", motif }).then((ok) => ok && prevenir(c, "votre demande n'est pas acceptée. Motif : " + motif));
   } else if (action === "suspendre") {
     const s = x.statut !== "suspendu";
     if (confirm((s ? "Suspendre « " : "Réactiver « ") + nom + " » ?")) ecrire(uid, { statut: s ? "suspendu" : "actif" }, new Date(finDe(x)), s);

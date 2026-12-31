@@ -76,6 +76,8 @@
     .geoloc-carte{width:100%;height:200px;border-radius:10px;overflow:hidden;background:#eef2f0;margin-top:10px;display:none;}
     .geoloc-hint{font-size:11px;color:#888;margin-top:8px;}
   </style>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="emailjs-config.js?v=2"></script>
 </head>
 <body>
 
@@ -881,6 +883,17 @@
         // paiement...), plutôt que vers la liste de ses annonces (encore vide).
         // Il pourra ensuite en ajouter d'autres à tout moment depuis son profil.
         if (estHotel) {
+          // E-mail à l'admin : 5 secondes au plus, sans jamais bloquer l'inscription
+          const val = (id) => document.getElementById(id).value.trim();
+          const envoi = window.MALAGA_EMAIL?.envoyerEmail("Nouvel hôtel à valider", {
+            nom: val("entRaisonSociale"),
+            tel: val("entTel"),
+            sujet: "MALAGA : nouvel hôtel à valider, " + val("entRaisonSociale"),
+            message: "Établissement : " + val("entRaisonSociale") + "\nResponsable : " + val("inscriptionNom") +
+              "\nTéléphone : " + val("entTel") + "\nE-mail : " + val("inscriptionEmail") +
+              "\nDossier : " + new URL("admin.html?hotel=" + nouvelUtilisateur.uid, location.href).href
+          });
+          await Promise.race([envoi, new Promise((ok) => setTimeout(ok, 5000))]);
           window.location.href = "profil.html";
         } else if (roleChoisi === "proprietaire") {
           window.location.href = "publier.html?premiereFois=1";

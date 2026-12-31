@@ -60,7 +60,7 @@
         .map(([cle, val]) => `${cle} : ${val ?? "—"}`)
         .join("\n");
 
-      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { nom, tel, sujet, message })
+      return emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, { nom, tel, sujet, message })
         .then(() => console.log("Notification email envoyée."))
         .catch((err) => console.error("Échec de l'envoi de la notification email :", err));
     },
