@@ -21,7 +21,7 @@ if (lp && carte && carte.parentNode && carte.parentNode.parentNode) {
   };
   const meuble = " meublé (résidence)";
   const cadre = document.createElement("div");
-  cadre.style.cssText = "grid-column:1/-1;border:2px solid #0b3d91;border-radius:12px;padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;";
+  cadre.style.cssText = "grid-column:1/-1;border:2px solid #0b3d91;border-radius:12px;padding:6px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;";
   const titre = document.createElement("div");
   titre.textContent = "Résidence meublée";
   titre.style.cssText = "grid-column:1/-1;text-align:center;font-size:13.5px;color:#0b3d91;";
@@ -29,7 +29,7 @@ if (lp && carte && carte.parentNode && carte.parentNode.parentNode) {
   TYPES_BIEN.forEach((t) => {
     const p = pastille(abregeType(t), couleurTypeBien(t), t);
     p.dataset.nom = t;
-    if (t.endsWith(meuble)) { p.querySelector("span").textContent = t.replace(meuble, ""); cadre.appendChild(p); }
+    if (/^F[234] /.test(t)) { p.querySelector("span").textContent = ""; cadre.appendChild(p); }
     else lp.appendChild(p);
   });
   lp.appendChild(cadre);
