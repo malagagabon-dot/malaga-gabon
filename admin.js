@@ -3679,7 +3679,7 @@ function supprimerUtilisateur(id) {
 ══════════════════════════════════════════════════════════ */
 const LABEL_STATUT_ENTREPRISE = {
   attente: { texte: '⏳ En attente', classe: 'badge-yellow' },
-  verifie: { texte: '✅ Vérifié', classe: 'badge-green' },
+  verifie: { texte: '✅ Certifié', classe: 'badge-green' },
   suspendu: { texte: '⛔ Suspendu', classe: 'badge-red' }
 };
 
@@ -3814,7 +3814,7 @@ function synchroniserStatutAnnoncesEntreprise(uid, nouveauStatut) {
 function verifierEntreprise(id) {
   const u = usersData.find(x => x.id === id);
   if (!u) return;
-  const badge = u.compteType === 'hotel' ? '🏨 Hôtel/Motel vérifié' : '🏢 Professionnel vérifié';
+  const badge = u.compteType === 'hotel' ? '🏨 Hôtel/Motel certifié' : '🏢 Professionnel certifié';
   document.getElementById('modalTitle').textContent = 'Vérifier ce compte professionnel ?';
   document.getElementById('modalMsg').textContent = `« ${texte(u, 'raisonSociale', 'nom')} » obtiendra le badge « ${badge} » et son logo s'affichera sur ses annonces.`;
   const btn = document.getElementById('modalConfirmBtn');
@@ -4015,7 +4015,7 @@ function formaterDate(valeur) {
 ══════════════════════════════════════════════════════════ */
 const LABEL_STATUT_VERIF = {
   attente:  { texte: '⏳ En attente', classe: 'badge-yellow' },
-  verifie:  { texte: '✅ Vérifié',    classe: 'badge-green' },
+  verifie:  { texte: '✅ Certifié',    classe: 'badge-green' },
   signale:  { texte: '🚩 Signalé',    classe: 'badge-red' },
   suspendu: { texte: '⛔ Suspendu',   classe: 'badge-red' }
 };

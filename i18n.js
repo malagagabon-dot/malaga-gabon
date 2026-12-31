@@ -191,7 +191,7 @@ Adresse du service commercial|Sales office address
 Aucune localisation enregistrée|No location saved
 🛰️ Utiliser ma position GPS actuelle|🛰️ Use my current GPS position
 Une fois localisé, vous pouvez affiner en glissant le repère sur la carte. Cette position sera visible publiquement pour permettre aux visiteurs de venir jusqu'à vos bureaux (Google Maps, itinéraire, WhatsApp).|Once located, drag the marker to fine-tune. This position is public so visitors can reach your office (Google Maps, directions, WhatsApp).
-ℹ️ Votre profil (logo, contact, localisation) sera visible dès la création de votre compte, avec un catalogue prêt à recevoir vos annonces. Le badge « 🏢 Professionnel vérifié » s'affichera une fois votre profil validé par l'équipe MALAGA.|ℹ️ Your profile (logo, contact, location) is visible as soon as you create your account, with a catalogue ready for your listings. The "🏢 Verified professional" badge appears once the MALAGA team approves your profile.
+ℹ️ Votre profil (logo, contact, localisation) sera visible dès la création de votre compte, avec un catalogue prêt à recevoir vos annonces. Le badge « 🏢 Professionnel certifié » s'affichera une fois votre profil validé par l'équipe MALAGA.|ℹ️ Your profile (logo, contact, location) is visible as soon as you create your account, with a catalogue ready for your listings. The "🏢 Verified professional" badge appears once the MALAGA team approves your profile.
 Nom complet|Full name
 Téléphone|Phone
 6 caractères minimum|6 characters minimum

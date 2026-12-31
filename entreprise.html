@@ -337,7 +337,7 @@
         // ===== Badges de confiance : vérification, type, ancienneté =====
         const badges = [];
         if (e.statutEntreprise === "verifie") {
-          badges.push(`<span class="mg-valide" data-p="${(new URLSearchParams(location.search).get("id") || "").replace(/[^\w-]/g, "")}"><span class="ent-badge">🏢 Professionnel vérifié</span></span>`);
+          badges.push(`<span class="mg-valide" data-p="${(new URLSearchParams(location.search).get("id") || "").replace(/[^\w-]/g, "")}"><span class="ent-badge">🏢 Professionnel certifié</span></span>`);
         }
         if (e.typeEntreprise) {
           const icone = e.typeEntreprise === "Agence immobilière" ? "🏢" : "🏛️";

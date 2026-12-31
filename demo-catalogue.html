@@ -122,7 +122,7 @@
     🧪 Aperçu démo — données fictives, aucune connexion Firebase
   </div>
   <nav class="demo-nav" style="max-width:1000px;margin:14px auto 0;padding:0 20px;display:flex;gap:8px;flex-wrap:wrap;">
-    <a data-demo="1" href="?demo=1" style="padding:7px 12px;border-radius:20px;border:1.5px solid var(--gris-bordure);font-size:12px;font-weight:700;text-decoration:none;color:var(--texte);">🏢 Agence vérifiée (8 biens)</a>
+    <a data-demo="1" href="?demo=1" style="padding:7px 12px;border-radius:20px;border:1.5px solid var(--gris-bordure);font-size:12px;font-weight:700;text-decoration:none;color:var(--texte);">🏢 Agence certifiée (8 biens)</a>
     <a data-demo="2" href="?demo=2" style="padding:7px 12px;border-radius:20px;border:1.5px solid var(--gris-bordure);font-size:12px;font-weight:700;text-decoration:none;color:var(--texte);">🏛️ Société en attente (2 biens)</a>
     <a data-demo="3" href="?demo=3" style="padding:7px 12px;border-radius:20px;border:1.5px solid var(--gris-bordure);font-size:12px;font-weight:700;text-decoration:none;color:var(--texte);">📭 Catalogue vide</a>
   </nav>
@@ -197,7 +197,7 @@
     const img = (seed) => `https://picsum.photos/seed/${seed}/400/300`;
 
     const PROFILS_DEMO = {
-      // Agence vérifiée, catalogue fourni, tous les contacts renseignés
+      // Agence certifiée, catalogue fourni, tous les contacts renseignés
       "1": {
         entreprise: {
           raisonSociale: "Gabon Immo Services", compteType: "entreprise",
@@ -264,7 +264,7 @@
         // ===== Badges de confiance : vérification, type, ancienneté =====
         const badges = [];
         if (e.statutEntreprise === "verifie") {
-          badges.push(`<span class="ent-badge">🏢 Professionnel vérifié</span>`);
+          badges.push(`<span class="ent-badge">🏢 Professionnel certifié</span>`);
         }
         if (e.typeEntreprise) {
           const icone = e.typeEntreprise === "Agence immobilière" ? "🏢" : "🏛️";

@@ -745,8 +745,8 @@
         const statutEl = document.getElementById("entrepriseStatut");
         const statut = p.statutEntreprise || "attente";
         const libellesStatut = estHotelCompte
-          ? { attente: "⏳ Vérification en attente", verifie: "✅ Hôtel/Motel vérifié", rejete: "❌ Vérification refusée" }
-          : { attente: "⏳ Vérification en attente", verifie: "✅ Agence vérifiée", rejete: "❌ Vérification refusée" };
+          ? { attente: "⏳ Vérification en attente", verifie: "✅ Hôtel/Motel certifié", rejete: "❌ Vérification refusée" }
+          : { attente: "⏳ Vérification en attente", verifie: "✅ Agence certifiée", rejete: "❌ Vérification refusée" };
         statutEl.textContent = libellesStatut[statut] || libellesStatut.attente;
         statutEl.className = "entreprise-statut " + (statut === "verifie" ? "verifie" : statut === "rejete" ? "rejete" : "attente");
       } else {

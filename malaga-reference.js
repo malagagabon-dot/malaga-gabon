@@ -157,7 +157,7 @@ export const EQUIPEMENTS_HOTEL = [
 
 export const STATUTS_ENTREPRISE = {
   attente: { label: "⏳ En attente de vérification", badge: "badge-yellow" },
-  verifie: { label: "✅ Vérifié", badge: "badge-green" },
+  verifie: { label: "✅ Certifié", badge: "badge-green" },
   suspendu: { label: "⛔ Suspendu", badge: "badge-red" }
 };
 
@@ -259,7 +259,7 @@ export function getBadgeVendeur(annonce) {
   }
   const libelle = { agence: "Agence immobilière", hotel: "Hôtel / Motel", entreprise: "Société privée" }[cat];
   const uid = String(annonce.proprietaireId || "").replace(/[^\w-]/g, "");
-  const prive = annonce.proprietaireStatutEntreprise === "verifie" ? `<span class="mg-valide" data-p="${uid}"> · ✅ Validé</span>` : "";
+  const prive = annonce.proprietaireStatutEntreprise === "verifie" ? `<span class="mg-valide" data-p="${uid}"> · ✅ Certifié</span>` : "";
   return { texte: `${icone} ${libelle}${prive}`, classe: "badge-vendeur-entreprise" };
 }
 
