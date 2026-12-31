@@ -443,8 +443,8 @@
       setTimeout(() => {
         const chambre = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge"].includes(selectType.value);
         const voir = (id, cache) => document.getElementById(id).closest(".champ").style.display = cache ? "none" : "";
-        voir("numeroBien", chambre);
-        if (chambre) document.getElementById("numeroBien").value = "";
+        
+        
         ["toggleCloture", "compteur", "couleurMurale"].forEach(id => voir(id, hebergementHotel));
         ["compteur", "couleurMurale"].forEach(id => {
           const el = document.getElementById(id);
@@ -452,6 +452,14 @@
           else if (el.selectedIndex < 0) el.selectedIndex = 0;
         });
         if (hebergementHotel) document.getElementById("champCouleurAutre").style.display = "none";
+        if (hebergementHotel) {
+          const num = document.getElementById("numeroBien").closest(".champ");
+          const cls = document.getElementById("blocHotModele");
+          num.querySelector("label").textContent = "Numéro de chambre *";
+          cls.querySelector("label").textContent = "Classe";
+          document.getElementById("titre").closest(".champ").before(num, cls, document.getElementById("hotQualite").closest(".champ"));
+          document.getElementById("btnPublier").textContent = "Ajouter la chambre";
+        }
       }, 0);
       const grille = {
         "Chambre d'hôtel": [["Standard","Supérieure","Deluxe","Suite"], ["Non classé","1 étoile","2 étoiles","3 étoiles","4 étoiles","5 étoiles"]],
@@ -704,13 +712,19 @@
         return;
       }
 
+      if (estHebergementHotel(document.getElementById("type").value) && !document.getElementById("numeroBien").value.trim()) {
+        erreurMsg.textContent = "Indiquez le numéro de la chambre.";
+        erreurMsg.classList.add("visible");
+        return;
+      }
+
       const btn = document.getElementById("btnPublier");
       btn.disabled = true; btn.textContent = "Publication en cours…";
 
       try {
         window.__etapePub = "profil";
         const pourUid = (utilisateurCourant.email === "malagagabon@gmail.com" && new URLSearchParams(location.search).get("pour")) || utilisateurCourant.uid; const profil = await getProfil(pourUid);
-        const nouvelleRef = doc(collection(db, "annonces"));
+        const nouvelleRef = doc(collection(db, estHebergementHotel(document.getElementById("type").value) ? "chambres" : "annonces"));
 
         // Upload des photos vers Cloudinary
         window.__etapePub = "photos";
@@ -802,7 +816,7 @@
 
         // Notification email à l'admin (n'empêche jamais la publication en cas d'échec)
         window.__etapePub = "email (annonce deja enregistree)";
-        window.MALAGA_EMAIL?.envoyerEmail("Nouvelle annonce publiée", {
+        if (!hebergementHotel) window.MALAGA_EMAIL?.envoyerEmail("Nouvelle annonce publiée", {
           titre: document.getElementById("titre").value.trim(),
           type: document.getElementById("type").value,
           prix: document.getElementById("prix").value,
@@ -812,6 +826,7 @@
           tel: window.normaliserTelGabon(document.getElementById("whatsapp").value)
         });
 
+        if (hebergementHotel) { location.href = "entreprise.html?id=" + pourUid; return; }
         document.getElementById("formAnnonce").style.display = "none";
         document.getElementById("ecranSucces").style.display = "block";
         window.scrollTo({ top: 0, behavior: "smooth" });
