@@ -40,7 +40,7 @@
     .loc-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
     @media(max-width:480px){.loc-actions{grid-template-columns:1fr;}}
     .loc-btn{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;
-      background:var(--fond-carte,#fff);border:1.5px solid var(--gris-bordure);border-radius:12px;padding:12px 8px;
+      background:var(--fond-carte,color-mix(in srgb,var(--texte) 7%,transparent));border:1.5px solid var(--gris-bordure);border-radius:12px;padding:12px 8px;
       text-decoration:none;color:var(--texte);font-size:11.5px;font-weight:700;transition:border-color .15s,background .15s;}
     .loc-btn:hover{border-color:var(--vert);background:rgba(0,158,96,.05);}
     .loc-btn .icone{font-size:20px;}
@@ -375,6 +375,20 @@
         if (e.entrepriseEmail) contactParts.push(`✉️ ${escapeHTML(e.entrepriseEmail)}`);
         if (e.entrepriseAdresse) contactParts.push(`📍 ${escapeHTML(e.entrepriseAdresse)}`);
         document.getElementById("entContact").innerHTML = contactParts.join(" &nbsp;·&nbsp; ");
+
+        const infos = [];
+        if (e.standing) infos.push(["⭐ Standing", e.standing]);
+        if (e.nombreChambresTotal) infos.push(["🛏️ Chambres", e.nombreChambresTotal]);
+        if (e.checkIn) infos.push(["🕒 Arrivée", e.checkIn]);
+        if (e.checkOut) infos.push(["🕛 Départ", e.checkOut]);
+        if (e.equipementsHotel?.length) infos.push(["✅ Équipements", e.equipementsHotel.join(", ")]);
+        if (infos.length) {
+          const bloc = document.createElement("div");
+          bloc.className = "ent-section";
+          bloc.innerHTML = "<h2>ℹ️ Informations</h2>" + infos.map(([k, v]) =>
+            `<p style="margin:6px 0;color:var(--texte);overflow-wrap:anywhere;"><strong>${k} :</strong> ${escapeHTML(String(v))}</p>`).join("");
+          document.getElementById("sectionLocalisation").before(bloc);
+        }
 
         if (typeof e.entrepriseLat === "number" && typeof e.entrepriseLng === "number") {
           afficherLocalisation(e.entrepriseLat, e.entrepriseLng, e.raisonSociale || e.nom || "Nos bureaux", e.entrepriseTel || e.tel);
