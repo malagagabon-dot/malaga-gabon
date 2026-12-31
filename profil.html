@@ -724,6 +724,10 @@
       // l'admin n'a pas validé le dossier, voir admin.js).
       const blocEntreprise = document.getElementById("profilEntreprise");
       const estHotelCompte = p.compteType === "hotel";
+      if (estHotelCompte && p.typeEntreprise !== "Résidence hôtelière") {
+        const lien = document.querySelector('a.lien-gerer[href="residences.html"]');
+        if (lien) { lien.href = "publier.html"; lien.firstElementChild.textContent = "🛏️ Ajouter une chambre"; }
+      }
       if (p.compteType === "entreprise" || estHotelCompte) {
         blocEntreprise.style.display = "flex";
         document.getElementById("entrepriseLogo").innerHTML = p.logoUrl
