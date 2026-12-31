@@ -78,7 +78,7 @@
   </style>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script src="emailjs-config.js?v=2"></script>
-<style id="cadenas-hotel">.compte-type-carte[data-compte-type="hotel"]{position:relative}.compte-type-carte[data-compte-type="hotel"]::before{content:"🔒";position:absolute;top:4px;right:6px;font-size:14px}</style>
+<style id="cadenas-hotel">.compte-type-carte[data-compte-type="hotel"],.compte-type-carte[data-compte-type="entreprise"]{position:relative}.compte-type-carte[data-compte-type="hotel"]::before,.compte-type-carte[data-compte-type="entreprise"]::before{content:"🔒";position:absolute;top:4px;right:6px;font-size:14px}</style>
 </head>
 <body>
 
@@ -883,13 +883,13 @@
         // formulaire complet de publication (photos, localisation, moyens de
         // paiement...), plutôt que vers la liste de ses annonces (encore vide).
         // Il pourra ensuite en ajouter d'autres à tout moment depuis son profil.
-        if (estHotel) {
+        if (estHotel || estEntreprise) {
           // E-mail à l'admin : 5 secondes au plus, sans jamais bloquer l'inscription
           const val = (id) => document.getElementById(id).value.trim();
-          const envoi = window.MALAGA_EMAIL?.envoyerEmail("Nouvel hôtel à valider", {
+          const envoi = window.MALAGA_EMAIL?.envoyerEmail("Nouveau compte à valider", {
             nom: val("entRaisonSociale"),
             tel: val("entTel"),
-            sujet: "MALAGA : nouvel hôtel à valider, " + val("entRaisonSociale"),
+            sujet: "MALAGA : nouveau compte à valider, " + val("entRaisonSociale"),
             message: "Établissement : " + val("entRaisonSociale") + "\nResponsable : " + val("inscriptionNom") +
               "\nTéléphone : " + val("entTel") + "\nE-mail : " + val("inscriptionEmail") +
               "\nDossier : " + new URL("admin.html?hotel=" + nouvelUtilisateur.uid, location.href).href
@@ -914,6 +914,6 @@
 <script src="malaga-notif-panel.js?v=1796556789" defer></script>
 <script src="identite-import.js?v=1"></script>
 <script type="module" src="engagement.js?v=1797266413"></script>
-<script type="module" src="verrou-inscription.js?v=1"></script>
+<script type="module" src="verrou-inscription.js?v=2"></script>
 </body>
 </html>

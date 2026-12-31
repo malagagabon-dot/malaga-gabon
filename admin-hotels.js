@@ -9,7 +9,7 @@ let ouvertSurCible = false;
 const etab = new URLSearchParams(location.search).get("etab");
 let annonces = [], charge = false, recherche = "", tri = "recent";
 const ouvertes = new Set();
-const estEtablissement = (a) => a.proprietaireCompteType === "hotel" || /h[oô]tel|motel|auberge/i.test(a.type || "");
+const estEtablissement = (a) => ["hotel", "entreprise"].includes(a.proprietaireCompteType) || /h[oô]tel|motel|auberge/i.test(a.type || "");
 
 const menu = document.getElementById("navHotels");
 const badge = document.getElementById("badgeHotels");
@@ -17,7 +17,7 @@ const panneau = document.createElement("div");
 panneau.style.cssText = "display:none;position:fixed;inset:0;z-index:100000;overflow:auto;background:#f1f5f9;color:#1A2332;padding:12px;";
 panneau.innerHTML = `<div style="max-width:760px;margin:0 auto;">
   <button type="button" data-fermer style="padding:10px 16px;border:0;border-radius:10px;font-weight:800;background:#1A2332;color:#fff;">← Fermer</button>
-  <h2 style="margin:10px 0;">🏨 Abonnements Hôtels, Motels, Résidences</h2>
+  <h2 style="margin:10px 0;">🏨 Abonnements Hôtels, Motels, Agences</h2>
   <details style="background:#fff;border-radius:12px;padding:10px;margin-bottom:10px;"><summary style="font-weight:800;">💰 Tarifs affichés aux établissements (FCFA)</summary>
     <form data-tarifs>${Object.entries(FORMULES).map(([k, [l]]) => `<label style="display:block;margin:6px 0;">${l} <input name="${k}" type="number" min="0" style="width:100%;padding:8px;"></label>`).join("")}
     <button style="padding:10px 16px;border:0;border-radius:10px;background:#0A7A45;color:#fff;font-weight:800;">Enregistrer les tarifs</button></form></details>
@@ -94,7 +94,7 @@ function agir(uid, action, formule) {
     if (!confirm("Offrir 14 jours d'essai à « " + nom + " » ?")) return;
     const fin = new Date(Date.now() + 14 * 86400000);
     ecrire(uid, { statut: "essai", nom, motif: "", fin: F().Timestamp.fromDate(fin) }, fin)
-      .then((ok) => ok && prevenir(c, "votre profil est validé avec un essai gratuit jusqu'au " + dateFr(fin.getTime()) + ". Vous pouvez publier vos chambres."));
+      .then((ok) => ok && prevenir(c, "votre profil est validé avec un essai gratuit jusqu'au " + dateFr(fin.getTime()) + ". Vous pouvez publier vos annonces."));
   } else if (action === "refuser") {
     const motif = (prompt("Motif du refus") || "").trim();
     if (motif) ecrire(uid, { statut: "refuse", motif }).then((ok) => ok && prevenir(c, "votre demande n'est pas acceptée. Motif : " + motif));
@@ -172,7 +172,7 @@ window.authAdmin.onAuthStateChanged((user) => {
   if (!user || user.email !== ADMIN || lance) return;
   lance = true;
   const rate = (e) => { erreur = "Lecture impossible : " + e.code; dessiner(); };
-  db.collection("users").where("compteType", "==", "hotel").onSnapshot((s) => {
+  db.collection("users").where("compteType", "in", ["hotel", "entreprise"]).onSnapshot((s) => {
     comptes = s.docs.map((d) => ({ ...d.data(), id: d.id })); dessiner();
     if ((cible || etab) && !ouvertSurCible) { ouvertSurCible = true; ouvrir(); }
   }, rate);

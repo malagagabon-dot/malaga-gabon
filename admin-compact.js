@@ -23,8 +23,11 @@
     .table-wrap tr.mc-carte.mc-ouvert>td:not(.mc-titre)::before{content:attr(data-l) " : ";font-weight:700;color:#64748b;}
     .table-wrap tr.mc-groupe{margin:8px 4px 2px;}
     .table-wrap tr.mc-groupe>td{padding:7px 10px!important;border-radius:8px;cursor:pointer;}
-    .table-wrap tr.mc-plie{display:none!important;}
-  }`;
+  }
+  .table-wrap tr.mc-plie{display:none!important;}
+  .table-wrap tr.mc-groupe>td{cursor:pointer;}
+  .table-wrap tr.mc-groupe>td::before{content:"▼";float:left;margin-right:8px;}
+  .table-wrap tr.mc-groupe.mc-ferme>td::before{content:"▶";}`;
   document.head.appendChild(css);
 
   const MOIS = ["janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc"];
@@ -40,6 +43,12 @@
   const lireNombre = (t) => { const m = t.replace(/[\s\u00a0\u202f]/g, "").match(/-?\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(",", ".")) : null; };
   const texte = (tr, i) => (tr.cells[i]?.textContent || "").trim();
   const estLigne = (tr) => tr.cells.length > 1;
+
+  const cleGroupe = (g) => g.textContent.replace(/\(\d+\)[\s\S]*/, "").trim();
+  function plierGroupe(g, plier) {
+    g.classList.toggle("mc-ferme", plier);
+    for (let tr = g.nextElementSibling; tr && !tr.classList.contains("mc-groupe"); tr = tr.nextElementSibling) tr.classList.toggle("mc-plie", plier);
+  }
 
   function installer(table) {
     const corps = table.tBodies[0];
@@ -93,8 +102,13 @@
         bloc.push(tr);
       });
       vider(null);
+      /* Fermées par défaut, sauf pendant une recherche */
+      const page = table.closest('[id^="page-"]');
+      const cherche = [...(page?.querySelectorAll("input.filter-input") || [])].some((i) => i.value.trim());
+      corps.querySelectorAll("tr.mc-groupe").forEach((g) => plierGroupe(g, !cherche && !corps.mcOuverts.has(cleGroupe(g))));
       veille.observe(corps, { childList: true });
     }
+    corps.mcOuverts = new Set();
     const veille = new MutationObserver(ranger);
     choix.onchange = ranger;
     ranger();
@@ -106,8 +120,9 @@
     const groupe = e.target.closest("tr.mc-groupe");
     if (groupe) {
       const plier = !groupe.classList.contains("mc-ferme");
-      groupe.classList.toggle("mc-ferme", plier);
-      for (let tr = groupe.nextElementSibling; tr && !tr.classList.contains("mc-groupe"); tr = tr.nextElementSibling) tr.classList.toggle("mc-plie", plier);
+      const ouverts = groupe.parentNode.mcOuverts;
+      if (ouverts) ouverts[plier ? "delete" : "add"](cleGroupe(groupe));
+      plierGroupe(groupe, plier);
       return;
     }
     e.target.closest("tr.mc-carte")?.classList.toggle("mc-ouvert");

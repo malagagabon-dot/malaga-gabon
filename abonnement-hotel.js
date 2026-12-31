@@ -5,7 +5,8 @@ import { FORMULES, ALERTE_JOURS, ADMIN_TEL, ADMIN_MAIL, etat, LIBELLES, horloge,
 let profil = null, forfait, tarifs = {}, site = {}, uid = "", stops = [], signature = "", erreur = false;
 const page = location.pathname.split("/").pop();
 const publication = page === "publier.html" || page === "residences.html";
-const bloque = () => profil?.compteType === "hotel" && !["actif", "essai"].includes(etat(forfait, Date.now()));
+const estPro = () => ["hotel", "entreprise"].includes(profil?.compteType);
+const bloque = () => estPro() && !["actif", "essai"].includes(etat(forfait, Date.now()));
 
 const boite = document.createElement("section");
 boite.style.cssText = "display:none;max-width:700px;margin:12px auto;padding:14px;border-radius:14px;background:#fff;color:#1A2332;border:3px solid #FACC15;box-shadow:0 4px 14px rgba(0,0,0,.2);text-align:center;";
@@ -21,7 +22,7 @@ document.addEventListener("submit", (e) => {
 }, true);
 
 function dessiner() {
-  if (profil?.compteType !== "hotel" || forfait === undefined) { boite.style.display = "none"; return; }
+  if (!estPro() || forfait === undefined) { boite.style.display = "none"; return; }
   boite.style.display = "block";
   const t = Date.now(), e = etat(forfait, t), ouvert = e === "actif" || e === "essai";
   const bientot = ouvert && finDe(forfait) - t < ALERTE_JOURS * 86400000;
@@ -41,7 +42,7 @@ function dessiner() {
   const mail = site.contactEmail || ADMIN_MAIL;
   const btn = (href, libelle, fond) => `<a href="${esc(href)}" target="_blank" rel="noopener" style="display:inline-block;margin:4px;padding:11px 16px;border-radius:12px;font-weight:800;text-decoration:none;background:${fond};color:#fff;">${libelle}</a>`;
   const messages = {
-    attente: "Votre profil est enregistré et accessible. La publication des chambres s'ouvrira après validation par l'administrateur. Envoyez-lui votre demande ci-dessous.",
+    attente: "Votre profil est enregistré et accessible. La publication des annonces s'ouvrira après validation par l'administrateur. Envoyez-lui votre demande ci-dessous.",
     refuse: "Motif : " + (forfait?.motif || "non précisé") + ". Corrigez puis recontactez l'administrateur.",
     suspendu: "Vos annonces sont masquées, rien n'est supprimé.",
     pause: "Vos annonces sont masquées et votre temps restant est conservé.",
