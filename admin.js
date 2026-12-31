@@ -2113,18 +2113,7 @@ function adapterModFormulaireAuType() {
   // app.js). Masqué pour tous les autres types de bien.
   const groupeStanding = document.getElementById('modGroupeStanding');
   if (groupeStanding) groupeStanding.style.display = TYPES_HEBERGEMENT_ADMIN.includes(typeActuel) ? '' : 'none';
-  const sel = document.getElementById('modStanding');
-  if (sel && TYPES_HEBERGEMENT_ADMIN.includes(typeActuel)) {
-    const q = {
-      "Chambre d'hôtel": ['Non classé','1 étoile','2 étoiles','3 étoiles','4 étoiles','5 étoiles'],
-      "Chambre de motel": ['Simple','Confort','Premium'],
-      "Chambre d'auberge": ['Simple','Confort']
-    };
-    const liste = q[typeActuel] || ['Confort','Premium'];
-    const ancienne = sel.value;
-    sel.innerHTML = liste.map(v => `<option>${v}</option>`).join('');
-    if (liste.includes(ancienne)) sel.value = ancienne;
-  }
+  
 }
 window.adapterModFormulaireAuType = adapterModFormulaireAuType;
 
@@ -2169,6 +2158,7 @@ function modifierAnnonce(id) {
       : '';
   }
   document.getElementById('modTerrasse').value = a.terrasse ? 'oui' : 'non';
+  document.getElementById('modCertifie').checked = a.standingCertifie === true;
   document.getElementById('modCarreaux').value = a.carreaux ? 'oui' : 'non';
   document.getElementById('modStatut').value = (champ(a, 'statut', 'disponibilite') === 'occupe') ? 'occupe' : 'disponible';
   document.getElementById('modDescription').value = champ(a, 'description') || '';
@@ -2231,6 +2221,7 @@ function enregistrerModificationAnnonce() {
     doucheType: residentiel ? document.getElementById('modDoucheType').value : '',
     materiau: document.getElementById('modMateriau').value,
     couleurMurale: document.getElementById('modCouleurMurale').value,
+    standingCertifie: TYPES_HEBERGEMENT_ADMIN.includes(typeChoisi) && document.getElementById('modCertifie').checked,
     standing: TYPES_HEBERGEMENT_ADMIN.includes(typeChoisi) ? document.getElementById('modStanding').value : firebase.firestore.FieldValue.delete(),
     // Dès qu'un humain enregistre le formulaire, la valeur devient une
     // correction/confirmation manuelle : on efface l'étiquette "détecté

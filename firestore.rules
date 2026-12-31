@@ -33,6 +33,18 @@ service cloud.firestore {
         : !(type in chambres) && !(type in meubles);
     }
 
+    function qualiteLibre() {
+      return !request.resource.data.get("qualite", "").matches("(?s)(?i).*(toile|★|⭐).*");
+    }
+    function sansEtoiles() {
+      return request.resource.data.get("standing", "") in ["", "Non classé"]
+        && !("standingCertifie" in request.resource.data) && qualiteLibre();
+    }
+    function etoilesInchangees() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(["standing", "standingCertifie"])
+        && qualiteLibre();
+    }
+
     // Abonnements : détail privé, échéance publique, écriture par l'admin seul
     match /forfaits/{userId} {
       allow read: if request.auth != null && request.auth.uid == userId;
@@ -55,10 +67,12 @@ service cloud.firestore {
         || resource.data.compteType in ["entreprise", "hotel"];
       allow create: if request.auth != null && request.auth.uid == userId
         && !request.resource.data.keys().hasAny(["qrPremiumActif", "qrPremiumActiveLe", "motifSuspension"])
+        && request.resource.data.get("standing", "") in ["", "Non classé"]
+        && !("standingCertifie" in request.resource.data)
         && request.resource.data.get("statutEntreprise", "attente") == "attente";
       allow update: if request.auth != null && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(["qrPremiumActif", "qrPremiumActiveLe", "statutEntreprise", "motifSuspension", "compteType", "typeEntreprise"])
+              .hasAny(["qrPremiumActif", "qrPremiumActiveLe", "statutEntreprise", "motifSuspension", "compteType", "typeEntreprise", "standing", "standingCertifie"])
         && nonBloque();
       allow delete: if false;
     }
@@ -87,7 +101,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.auth != null
         && hotelOuvert()
-        && typeAutorise()
+        && typeAutorise() && sansEtoiles()
         && request.resource.data.proprietaireId == request.auth.uid
         && request.resource.data.titre is string
         && request.resource.data.prix is number
@@ -104,6 +118,7 @@ service cloud.firestore {
         && resource.data.proprietaireId == request.auth.uid
         && request.resource.data.proprietaireId == resource.data.proprietaireId
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["type"]) || typeAutorise())
+        && etoilesInchangees()
         && request.resource.data.titre is string
         && request.resource.data.prix is number
         && !request.resource.data.diff(resource.data).affectedKeys()
@@ -121,9 +136,9 @@ service cloud.firestore {
     // Chambres rattachées à un établissement
     match /chambres/{chambreId} {
       allow read: if true;
-      allow create: if request.auth != null && hotelOuvert() && typeAutorise() && nonBloque()
+      allow create: if request.auth != null && hotelOuvert() && typeAutorise() && sansEtoiles() && nonBloque()
         && request.resource.data.proprietaireId == request.auth.uid;
-      allow update: if request.auth != null && typeAutorise() && nonBloque()
+      allow update: if request.auth != null && typeAutorise() && etoilesInchangees() && nonBloque()
         && resource.data.proprietaireId == request.auth.uid
         && request.resource.data.proprietaireId == request.auth.uid;
       allow delete: if request.auth != null && resource.data.proprietaireId == request.auth.uid;

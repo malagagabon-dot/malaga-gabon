@@ -53,7 +53,7 @@ export async function inscrire({ email, motDePasse, nom, tel, role, compteType, 
     donnees.entrepriseLng = typeof entreprise.entrepriseLng === "number" ? entreprise.entrepriseLng : null;
 
     if (estProHotel && hotel) {
-      donnees.standing = hotel.standing || "";
+      
       donnees.checkIn = hotel.checkIn || "";
       donnees.checkOut = hotel.checkOut || "";
       donnees.nombreChambresTotal = typeof hotel.nombreChambresTotal === "number" ? hotel.nombreChambresTotal : null;

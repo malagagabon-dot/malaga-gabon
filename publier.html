@@ -89,6 +89,7 @@
           <div class="aide" data-i18n>Cochez les moyens que vous acceptez pour le règlement du loyer. Ils s'afficheront sur votre annonce.</div>
         </div>
 
+        <div class="champ"><label data-i18n>Qualité / standing (facultatif)</label><input type="text" id="hotQualite" maxlength="60" placeholder="Ex : Confort, vue mer"></div>
         <div class="champ">
           <label data-i18n>Description *</label>
           <textarea id="description" required placeholder="Décrivez le logement, son environnement, ses atouts..." data-i18n-ph></textarea>
@@ -182,10 +183,7 @@
             <label data-i18n>Modèle</label>
             <select id="hotModele"></select>
           </div>
-          <div class="champ">
-            <label data-i18n>Qualité</label>
-            <select id="hotQualite"></select>
-          </div>
+          
           <div class="champ">
             <label data-i18n>Nombre de chambres disponibles dans cette catégorie</label>
             <input type="number" id="hotNbChambresCategorie" min="1" placeholder="Ex : 6">
@@ -470,8 +468,8 @@
       const options = l => l.map(v => `<option>${v}</option>`).join("");
       document.getElementById("hotModele").innerHTML = options(modeles);
       document.getElementById("blocHotModele").style.display = modeles.length ? "" : "none";
-      document.getElementById("hotQualite").innerHTML = options(qualites);
-      if (qualites.includes(profilCourant?.standing)) document.getElementById("hotQualite").value = profilCourant.standing;
+      
+      
       labelPrix.textContent = hebergementHotel ? "Prix par nuit (FCFA) *" : "Loyer mensuel (FCFA) *";
       chipsEquipementsEl.innerHTML = (hebergementHotel ? EQUIPEMENTS_HOTEL : EQUIPEMENTS).map(e =>
         `<div class="chip" data-val="${e}">${e}</div>`).join("");
@@ -718,6 +716,11 @@
         return;
       }
 
+      if (/toile|★|⭐/i.test(document.getElementById("hotQualite").value)) {
+        erreurMsg.textContent = "Les étoiles sont attribuées par MALAGA uniquement.";
+        erreurMsg.classList.add("visible");
+        return;
+      }
       const btn = document.getElementById("btnPublier");
       btn.disabled = true; btn.textContent = "Publication en cours…";
 
@@ -804,7 +807,7 @@
           capacitePersonnes: hebergementHotel ? (Number(document.getElementById("hotCapacite").value) || null) : null,
           typeLit: hebergementHotel ? document.getElementById("hotTypeLit").value : "",
           modele: hebergementHotel ? document.getElementById("hotModele").value : "",
-          standing: hebergementHotel ? document.getElementById("hotQualite").value : "",
+          qualite: document.getElementById("hotQualite").value.trim(),
           nbChambresCategorie: hebergementHotel ? (Number(document.getElementById("hotNbChambresCategorie").value) || null) : null,
           photos: urlsPhotos,
           video: urlVideo,

@@ -16,7 +16,7 @@ function afficher() {
     const msg = encodeURIComponent("Bonjour, je souhaite visiter la chambre " + c.numeroBien + " (" + c.titre + ") vue sur MALAGA.");
     return `<details style="border:1px solid var(--vert);border-radius:12px;padding:12px;margin-bottom:10px;">
       <summary><strong>N° ${x(c.numeroBien)} · ${x(c.modele || c.type)}</strong> · ${x(Number(c.prix).toLocaleString("fr-FR"))} FCFA/nuit</summary>
-      <p>${x(c.titre)}<br>${x([c.standing, c.typeLit, c.capacitePersonnes ? c.capacitePersonnes + " personne(s)" : ""].filter(Boolean).join(" · "))}</p>
+      <p>${x(c.titre)}<br>${x([c.qualite, c.standing, c.typeLit, c.capacitePersonnes ? c.capacitePersonnes + " personne(s)" : ""].filter(Boolean).join(" · "))}</p>
       <p>${x(c.description)}</p><p>${x((c.equipements || []).join(", "))}</p>
       ${(c.photos || []).map((p) => `<img src="${x(p)}" alt="" style="width:100%;border-radius:10px;margin-bottom:6px;">`).join("")}
       ${c.video ? `<video src="${x(c.video)}" controls style="width:100%;"></video>` : ""}

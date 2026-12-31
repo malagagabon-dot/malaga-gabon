@@ -445,7 +445,7 @@
     import { LIBREVILLE_CENTER, TYPES_ETABLISSEMENT_HOTEL, STANDING_HOTEL, EQUIPEMENTS_HOTEL } from "./malaga-reference.js";
 
     // Remplissage des listes déroulantes / chips spécifiques Hôtel-Motel
-    document.getElementById("hotStanding").innerHTML = STANDING_HOTEL.map(s => `<option>${s}</option>`).join("");
+    document.getElementById("hotStanding").parentElement.style.display = "none";
     document.getElementById("chipsEquipementsHotel").innerHTML =
       EQUIPEMENTS_HOTEL.map(eq => `<div class="chip" data-val="${eq}">${eq}</div>`).join("");
     const equipementsHotelChoisis = new Set();
@@ -851,7 +851,7 @@
             logoUrl: logoUrlEnAttente
           } : undefined,
           hotel: estHotel ? {
-            standing: document.getElementById("hotStanding").value,
+            
             checkIn: document.getElementById("hotCheckIn").value,
             checkOut: document.getElementById("hotCheckOut").value,
             nombreChambresTotal: Number(document.getElementById("hotNombreChambres").value) || null,
