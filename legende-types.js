@@ -19,17 +19,21 @@ if (lp && carte && carte.parentNode && carte.parentNode.parentNode) {
     s.appendChild(b); s.appendChild(t);
     return s;
   };
-  const meuble = " meublé (résidence)";
+  const tailles = { F2: "1 chambre + salon", F3: "2 chambres + salon", F4: "3 chambres + salon" };
   const cadre = document.createElement("div");
-  cadre.style.cssText = "grid-column:1/-1;border:2px solid #0b3d91;border-radius:12px;padding:6px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;";
+  cadre.style.cssText = "grid-column:1/-1;border:2px solid #0b3d91;border-radius:12px;padding:6px;display:grid;grid-template-columns:1fr;gap:6px;";
   const titre = document.createElement("div");
-  titre.textContent = "Résidence meublée";
-  titre.style.cssText = "grid-column:1/-1;text-align:center;font-size:13.5px;color:#0b3d91;";
-  cadre.appendChild(titre);
+  titre.textContent = "Résidences meublées";
+  titre.style.cssText = "text-align:center;font-size:13.5px;color:#0b3d91;";
+  const note = document.createElement("div");
+  note.textContent = "Logements loués meublés : choisissez la taille";
+  note.style.cssText = "text-align:center;font-size:11.5px;font-weight:600;color:#475569;";
+  cadre.append(titre, note);
   TYPES_BIEN.forEach((t) => {
     const p = pastille(abregeType(t), couleurTypeBien(t), t);
     p.dataset.nom = t;
-    if (/^F[234] /.test(t)) { p.querySelector("span").textContent = ""; cadre.appendChild(p); }
+    const f = t.slice(0, 2);
+    if (tailles[f]) { p.querySelector("span").textContent = tailles[f]; cadre.appendChild(p); }
     else lp.appendChild(p);
   });
   lp.appendChild(cadre);
