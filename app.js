@@ -735,7 +735,7 @@ function iconMarqueur(annonce, zoomActuel, force) {
     if (nomBrut || prixTxt) {
       etiquette = `<div style="position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:6px;width:max-content;max-width:190px;background:#fff;color:#000;padding:4px 9px;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.4);line-height:1.25;white-space:normal;text-align:left;">`
         + (prixTxt ? `<div style="font-size:12.5px;font-weight:800;">${prixTxt}</div>` : "")
-        + (nomBrut ? `<div style="font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(nomBrut)}</div>` : "")
+        + (nomBrut ? `<div style="font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${annonce.proprietaireStatutEntreprise === "verifie" ? "✅ " : ""}${escapeHTML(nomBrut)}</div>` : "")
         + (ligne2 ? `<div style="font-size:10.5px;font-weight:600;color:#333;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHTML(ligne2)}</div>` : "")
         + `</div>`;
     }
