@@ -763,19 +763,31 @@ function rafraichirIconesSelonZoom() {
 /* ══════════ ÉCOUTE TEMPS RÉEL FIRESTORE ══════════
    Les annonces marquées "occupé" disparaissent automatiquement de la liste publique. */
 function ecouterAnnoncesTempsReel() {
+  let dernier = null, abonnes = [], fermes = "";
+  const calculer = () => abonnes.filter(x => x.suspendu || (x.fin?.toMillis?.() || 0) <= Date.now()).map(x => x.id);
+  const actualiser = () => {
+    const liste = calculer();
+    if (liste.join() === fermes) return;
+    fermes = liste.join();
+    if (dernier) afficher(dernier);
+  };
+  onSnapshot(collection(db, "abonnes"), (s) => { abonnes = s.docs.map(d => ({ id: d.id, ...d.data() })); actualiser(); }, () => {});
+  setInterval(actualiser, 60000);
   const q = query(
     collection(db, "annonces"),
     where("statut", "==", "disponible"),
     orderBy("dateCreation", "desc")
   );
-  onSnapshot(q, (snap) => {
-    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => !a.masquee));
+  const afficher = (snap) => {
+    const caches = new Set(calculer());
+    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => !a.masquee && !caches.has(a.proprietaireId)));
     photosPartageesConnues = construirePhotosPartagees(toutesLesAnnonces);
     purgerFavorisInexistants(toutesLesAnnonces.map(a => a.id));
     rendreTout();
     mettreAJourStats();
     construireCatalogues();
-  }, (err) => {
+  };
+  onSnapshot(q, (snap) => { dernier = snap; afficher(snap); }, (err) => {
     console.error("Erreur de synchronisation :", err);
     document.getElementById("liste-annonces-grille").innerHTML =
       `<p class="spinner">Impossible de charger les annonces pour le moment.</p>`;

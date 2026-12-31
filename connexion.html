@@ -703,7 +703,7 @@
         email: "Email de réservation",
         adresse: "Adresse de l'établissement",
         geoloc: "📍 Localisation de l'établissement (facultatif)",
-        note: "ℹ️ Votre profil (logo, contact, localisation, équipements) sera visible dès la création de votre compte. Le badge « 🏨 Hôtel/Motel vérifié » s'affichera une fois votre profil validé par l'équipe MALAGA. Vous pourrez ensuite publier vos catégories de chambres, comme des annonces classiques."
+        note: "ℹ️ Votre profil (logo, contact, localisation, équipements) sera visible dès la création de votre compte. Le badge « 🏨 Hôtel/Motel vérifié » s'affichera une fois votre profil validé par l'équipe MALAGA. La publication de vos chambres s'ouvre après validation par l'administrateur, avec un abonnement mensuel, trimestriel ou annuel."
       }
     };
 
@@ -880,7 +880,9 @@
         // formulaire complet de publication (photos, localisation, moyens de
         // paiement...), plutôt que vers la liste de ses annonces (encore vide).
         // Il pourra ensuite en ajouter d'autres à tout moment depuis son profil.
-        if (roleChoisi === "proprietaire") {
+        if (estHotel) {
+          window.location.href = "profil.html";
+        } else if (roleChoisi === "proprietaire") {
           window.location.href = "publier.html?premiereFois=1";
         } else {
           rediriger(roleChoisi);

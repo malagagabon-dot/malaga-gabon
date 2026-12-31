@@ -413,10 +413,15 @@
 
     let tousLesBiens = [];
 
-    function chargerBiens() {
+    async function chargerBiens() {
+      let ferme = false;
+      try {
+        const s = await getDoc(doc(db, "abonnes", entrepriseId));
+        ferme = s.exists() && (s.data().suspendu || s.data().fin.toMillis() <= Date.now());
+      } catch (e) {}
       const q = query(collection(db, "annonces"), where("proprietaireId", "==", entrepriseId));
       onSnapshot(q, (snap) => {
-        tousLesBiens = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        tousLesBiens = ferme ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
         const uneSemaine = Date.now() - 7 * 24 * 60 * 60 * 1000;
         document.getElementById("statBiens").textContent = tousLesBiens.length;

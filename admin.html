@@ -190,6 +190,10 @@
       <span class="nav-icon">🔔</span> Notifications
       <span class="nav-badge" id="badgeNotifs">0</span>
     </a>
+    <a class="nav-item" id="navHotels" href="#">
+      <span class="nav-icon">🏨</span> Abonnements hôtels
+      <span class="nav-badge" id="badgeHotels" style="display:none">0</span>
+    </a>
     <a class="nav-item" onclick="showPage('parametres')" data-page="parametres">
       <span class="nav-icon">⚙️</span> Paramètres du site
       <span class="nav-badge" id="badgeParams">0</span>
@@ -1900,5 +1904,6 @@ initZoomImport({ db, auth, doc, getDoc, setDoc, serverTimestamp, ref: { TYPES_BI
 <script src="guide-alaune.js?v=1797947580"></script>
 <script src="admin-import-annuaire.js?v=1797951400"></script>
 <script src="guide-annuaire.js?v=1"></script>
+<script type="module" src="admin-hotels.js?v=1"></script>
 </body>
 </html>
