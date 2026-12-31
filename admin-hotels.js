@@ -7,7 +7,8 @@ let comptes = [], forfaits = {}, tarifs = {}, lance = false, erreur = "";
 const cible = new URLSearchParams(location.search).get("hotel");
 let ouvertSurCible = false;
 const etab = new URLSearchParams(location.search).get("etab");
-let annonces = [], charge = false, recherche = "";
+let annonces = [], charge = false, recherche = "", tri = "recent";
+const ouvertes = new Set();
 const estEtablissement = (a) => a.proprietaireCompteType === "hotel" || /h[oô]tel|motel|auberge/i.test(a.type || "");
 
 const menu = document.getElementById("navHotels");
@@ -21,6 +22,7 @@ panneau.innerHTML = `<div style="max-width:760px;margin:0 auto;">
     <form data-tarifs>${Object.entries(FORMULES).map(([k, [l]]) => `<label style="display:block;margin:6px 0;">${l} <input name="${k}" type="number" min="0" style="width:100%;padding:8px;"></label>`).join("")}
     <button style="padding:10px 16px;border:0;border-radius:10px;background:#0A7A45;color:#fff;font-weight:800;">Enregistrer les tarifs</button></form></details>
   <input data-recherche placeholder="🔎 Chercher un établissement à abonner" style="width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #94a3b8;margin-bottom:10px;">
+  <label style="display:block;text-align:right;font-size:12px;font-weight:700;margin-bottom:6px;">Trier <select data-tri style="padding:7px;border-radius:8px;"><option value="recent">🕒 Plus récents</option><option value="az">A → Z</option><option value="echeance">⏰ Échéance proche</option><option value="traiter">À traiter d'abord</option></select></label>
   <div data-liste></div></div>`;
 document.body.appendChild(panneau);
 const liste = panneau.querySelector("[data-liste]");
@@ -33,6 +35,7 @@ function charger() {
 }
 function ouvrir() { panneau.style.display = "block"; charger(); dessiner(); }
 menu?.addEventListener("click", (e) => { e.preventDefault(); ouvrir(); });
+panneau.querySelector("[data-tri]").onchange = (e) => { tri = e.target.value; dessiner(); };
 panneau.querySelector("[data-recherche]").oninput = (e) => { recherche = e.target.value.trim().toLowerCase(); dessiner(); };
 
 /* Une fiche = un compte hôtel, ou un établissement (ancienne fiche ou importée) */
@@ -42,9 +45,17 @@ function fiches() {
   const etabs = annonces.filter((a) => !ids.has(a.proprietaireId) &&
     (forfaits[a.id] || a.id === etab || (recherche && (nomDe(a) + " " + (a.quartier || "")).toLowerCase().includes(recherche))))
     .map((a) => ({ id: a.id, etablissement: true, raisonSociale: nomDe(a), typeEntreprise: a.type, nom: a.proprietaireNom || "",
-      entrepriseTel: a.proprietaireTel || a.whatsapp || a.telephone || "", email: a.email || "", entrepriseAdresse: a.quartier || "" }));
+      entrepriseTel: a.proprietaireTel || a.whatsapp || a.telephone || "", email: a.email || "", entrepriseAdresse: a.quartier || "", dateCreation: a.dateCreation }));
   const filtres = comptes.filter((u) => !recherche || ((u.raisonSociale || "") + " " + (u.nom || "")).toLowerCase().includes(recherche));
   return [...filtres, ...etabs.slice(0, 40)];
+}
+const moment = (u) => u.dateCreation?.toMillis?.() || 0;
+const nomTri = (u) => u.raisonSociale || u.nom || "";
+function comparer(a, b) {
+  if (tri === "az") return nomTri(a).localeCompare(nomTri(b), "fr", { sensitivity: "base" });
+  if (tri === "echeance") return (finDe(forfaits[a.id]) || Infinity) - (finDe(forfaits[b.id]) || Infinity) || 0;
+  if (tri === "traiter") return rang(a) - rang(b) || finDe(forfaits[a.id]) - finDe(forfaits[b.id]);
+  return moment(b) - moment(a);
 }
 const viseeId = () => etab ? (comptes.some((u) => u.id === annonces.find((a) => a.id === etab)?.proprietaireId) ? annonces.find((a) => a.id === etab).proprietaireId : etab) : cible;
 panneau.querySelector("[data-fermer]").onclick = () => { panneau.style.display = "none"; };
@@ -109,6 +120,10 @@ function agir(uid, action, formule) {
     lot.commit().catch((err) => alert("Action impossible : " + (err.code || err.message)));
   }
 }
+liste.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (d.dataset?.uid) d.open ? ouvertes.add(d.dataset.uid) : ouvertes.delete(d.dataset.uid);
+}, true);
 liste.addEventListener("click", (e) => {
   const b = e.target.closest("[data-action]");
   if (!b) return;
@@ -127,12 +142,13 @@ function dessiner() {
   const vise = viseeId(), vues = fiches();
   const btn = (a, l, fond) => `<button type="button" data-action="${a}" style="margin:3px;padding:10px 14px;border:0;border-radius:10px;font-weight:800;color:#fff;background:${fond};">${l}</button>`;
   const lien = (h, l) => `<a href="${esc(h)}" target="_blank" rel="noopener" style="display:inline-block;margin:3px;padding:9px 13px;border-radius:10px;background:#e2e8f0;color:#1A2332;font-weight:800;text-decoration:none;">${l}</a>`;
-  liste.innerHTML = erreur ? `<p>${esc(erreur)}</p>` : !vues.length ? "<p>Aucun résultat. Cherchez un établissement par son nom.</p>" : vues.sort((a, b) => (a.id === vise ? -1 : b.id === vise ? 1 : rang(a) - rang(b) || finDe(forfaits[a.id]) - finDe(forfaits[b.id]))).map((u) => {
+  liste.innerHTML = erreur ? `<p>${esc(erreur)}</p>` : !vues.length ? "<p>Aucun résultat. Cherchez un établissement par son nom.</p>" : vues.sort((a, b) => (a.id === vise ? -1 : b.id === vise ? 1 : comparer(a, b))).map((u) => {
     const x = forfaits[u.id], e = etat(x, t), ouvert = e === "actif" || e === "essai";
     const tel = numeroWa(u.entrepriseTel || u.tel), mail = u.entrepriseEmail || u.email;
     const msg = "MALAGA : " + (u.raisonSociale || u.nom || "") + ", " + (ouvert ? "votre abonnement se termine le " + dateFr(finDe(x)) + "." : e === "attente" ? "nous avons reçu votre demande de validation." : "votre abonnement n'est pas actif (" + LIBELLES[e].slice(2) + ").");
-    return `<div data-uid="${esc(u.id)}" style="background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;border:3px solid ${u.id === vise ? "#1D4ED8" : ouvert ? (proche(x, t) ? "#F59E0B" : "#0A9D58") : e === "attente" ? "#FACC15" : "#DC2626"};">
-      <strong>${esc(u.raisonSociale || u.nom || "Sans nom")}</strong> · ${esc(u.typeEntreprise || "Hôtel / Motel")}<br>
+    return `<details data-uid="${esc(u.id)}"${u.id === vise || ouvertes.has(u.id) ? " open" : ""} style="background:#fff;border-radius:10px;padding:7px 10px;margin-bottom:6px;border:2px solid ${u.id === vise ? "#1D4ED8" : ouvert ? (proche(x, t) ? "#F59E0B" : "#0A9D58") : e === "attente" ? "#FACC15" : "#DC2626"};">
+      <summary style="font-size:13.5px;"><strong>${esc(u.raisonSociale || u.nom || "Sans nom")}</strong><br><small>${u.etablissement && !x ? "Sans abonnement" : LIBELLES[e]}${ouvert ? " · " + Math.max(0, Math.ceil((finDe(x) - t) / 86400000)) + " j" : ""}</small></summary>
+      <small><b>${esc(u.typeEntreprise || "Hôtel / Motel")}</b></small><br>
       <small>${esc(u.nom)} · ${esc(u.entrepriseTel || u.tel)} · ${esc(mail)}<br>${esc(u.entrepriseAdresse)}${u.nombreChambresTotal ? " · " + esc(u.nombreChambresTotal) + " chambres" : ""}</small>
       <div style="font-weight:800;margin:6px 0;">${u.etablissement && !x ? "Sans abonnement (annonce visible)" : LIBELLES[e]}${x?.motif && e === "refuse" ? " : " + esc(x.motif) : ""}</div>
       ${ouvert ? `<div style="font:800 24px monospace;background:#0f172a;color:${proche(x, t) ? "#fbbf24" : "#4ade80"};border-radius:10px;padding:6px;text-align:center;"><span data-chrono>${horloge(x, t)}</span></div><small>Échéance : ${dateFr(finDe(x))}</small><br>` : ""}
@@ -140,7 +156,7 @@ function dessiner() {
       ${btn("activer", ouvert ? "🔄 Renouveler" : u.etablissement || x ? "✅ Activer un abonnement" : "✅ Accepter", "#0A7A45")}${!x || e === "attente" ? btn("essai", "Essai 14 j", "#1D4ED8") : ""}${e === "attente" && !u.etablissement ? btn("refuser", "Refuser", "#DC2626") : ""}${x && finDe(x) ? btn("prolonger", "➕ Prolonger", "#1D4ED8") + (e === "pause" || e === "suspendu" ? btn("reprendre", "▶️ Réactiver", "#0A7A45") : ouvert ? btn("pause", "⏸️ Pause", "#B45309") + btn("suspendre", "⛔ Suspendre", "#64748b") : "") : ""}${x ? btn("supprimer", "🗑️ Supprimer", "#DC2626") : ""}
       <div>${tel ? lien("tel:+" + tel, "📞 Appeler") + lien("https://wa.me/" + tel + "?text=" + encodeURIComponent(msg), "💬 WhatsApp") : ""}${mail ? lien("mailto:" + mail + "?subject=MALAGA&body=" + encodeURIComponent(msg), "✉️ E-mail") : ""}</div>
       ${(x?.historique || []).map((h) => `<small style="display:block;">${h.le.toDate().toLocaleDateString("fr-FR")} : ${FORMULES[h.formule]?.[0] || ""}${h.montant ? ", " + fcfa(h.montant) : ""}</small>`).join("")}
-    </div>`;
+    </details>`;
   }).join("");
 }
 
