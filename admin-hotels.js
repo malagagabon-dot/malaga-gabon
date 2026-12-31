@@ -138,6 +138,7 @@ function dessiner() {
   const t = Date.now();
   const n = comptes.filter((u) => ["attente", "expire"].includes(etat(forfaits[u.id], t)) || proche(forfaits[u.id], t)).length;
   if (badge) { badge.textContent = n; badge.style.display = n ? "" : "none"; }
+  window.rendreAlertesAdmin?.();
   if (panneau.style.display === "none") return;
   const vise = viseeId(), vues = fiches();
   const btn = (a, l, fond) => `<button type="button" data-action="${a}" style="margin:3px;padding:10px 14px;border:0;border-radius:10px;font-weight:800;color:#fff;background:${fond};">${l}</button>`;

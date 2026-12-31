@@ -727,7 +727,7 @@ function initAuthUI() {
 ═══════════════════════════════════════════════════════════════════════════ */
 const LABEL_STATUT_VISITE_ALERTE = { confirmee: "acceptée ✅", refusee: "refusée 🚫" };
 let alertesEcoutesDemarrees = false;
-let alertesEtatCourant = { likes: [], visitesRecues: [], visitesEnvoyees: [], qr: [] };
+let alertesEtatCourant = { comptes: [], likes: [], visitesRecues: [], visitesEnvoyees: [], qr: [] };
 
 function clePrefsAlertes(uid) { return `malaga_prefs_alertes_${uid}`; }
 function cleVuesAlertes(uid) { return `malaga_alertes_vues_${uid}`; }
@@ -794,6 +794,14 @@ function initCentreAlertes(uid, profil) {
   if (alertesEcoutesDemarrees) { rendreCentreAlertes(uid); return; }
   alertesEcoutesDemarrees = true;
 
+  if (auth.currentUser?.email === ADMIN_EMAIL) {
+    const depuis = new Date(Date.now() - 7 * 864e5);
+    onSnapshot(query(collection(db, "users"), where("dateCreation", ">=", depuis)), (snap) => {
+      alertesEtatCourant.comptes = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.email && u.id !== uid);
+      rendreCentreAlertes(uid);
+    }, (e) => console.warn("Nouveaux comptes :", e));
+  }
+
   if (profil?.role === "proprietaire") {
     onSnapshot(query(collection(db, "likes"), where("proprietaireId", "==", uid)), (snap) => {
       alertesEtatCourant.likes = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(l => !l.vu);
@@ -850,6 +858,14 @@ function rendreCentreAlertes(uid) {
     texte: q.statut === "validee" ? "Votre code QR premium est activé — plein écran et impression disponibles !" : "Votre demande de code QR premium a été refusée.",
     date: q.dateTraitement || q.dateDemande
   }));
+
+  alertesEtatCourant.comptes.forEach(u => {
+    const pro = u.compteType === "hotel" || u.compteType === "entreprise";
+    items.push({
+      id: `compte-${u.id}`, lien: pro ? `admin.html?hotel=${encodeURIComponent(u.id)}` : "admin.html", icone: "👤",
+      texte: `Nouveau compte : ${u.raisonSociale || u.nom || u.email}${pro ? " (à valider)" : ""}`, date: u.dateCreation
+    });
+  });
 
   items.sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
   const nonVues = items.filter(it => !vues.has(it.id));

@@ -1260,6 +1260,8 @@ function quartierDe(a) {
   if (champ && !["libreville", "gabon"].includes(norm(champ))) return chercher(champ)?.[0] || champ;
   return chercher((a.titre || "") + " " + (a.description || ""))?.[0] || SANS_QUARTIER;
 }
+function lotVitrine(a) { return estALaUne(a) ? 0 : (aVraiePhotoAnnonce(a) ? 1 : 2); }
+function ordonnerVitrine(items) { return [0, 1, 2].flatMap(n => trierParQuartier(items.filter(a => lotVitrine(a) === n))); }
 function trierParQuartier(items) {
   const m = new Map();
   items.forEach(a => { const q = quartierDe(a); if (!m.has(q)) m.set(q, []); m.get(q).push(a); });
@@ -1492,7 +1494,7 @@ function rendreListe(listeComplete) {
       cadre.appendChild(h);
       cadre.style.setProperty("--c", getComputedStyle(h).getPropertyValue("--c"));
     }
-    trierParQuartier(g.items).forEach((a, idxCarte, tous) => {
+    ordonnerVitrine(g.items).forEach((a, idxCarte, tous) => {
     const carte = document.createElement("div");
     const paletteType = couleurTypeBien(a.type);
     const paletteTier = palierPrix(a.prix);
@@ -1564,11 +1566,11 @@ function rendreListe(listeComplete) {
     }
 
     const q = quartierDe(a);
-    if (idxCarte === 0 || quartierDe(tous[idxCarte - 1]) !== q) {
+    if (idxCarte === 0 || quartierDe(tous[idxCarte - 1]) !== q || lotVitrine(tous[idxCarte - 1]) !== lotVitrine(a)) {
       const t = document.createElement("div");
       t.className = "titre-quartier";
       t.dataset.famille = carte.dataset.famille;
-      t.textContent = "📍 " + q + " (" + tous.filter(x => quartierDe(x) === q).length + ")";
+      t.textContent = "📍 " + q + " (" + tous.filter(x => quartierDe(x) === q && lotVitrine(x) === lotVitrine(a)).length + ")";
       t.style.cssText = "grid-column:1/-1;font-weight:800;font-size:14px;padding:6px 10px;margin-top:6px;border-left:4px solid #FACC15;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;";
       if (!(motRecherche || filtres.texte) && famillesPliees.has(t.dataset.famille)) t.style.display = "none";
       if (idxCarte > 0) {

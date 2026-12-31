@@ -339,7 +339,10 @@ function rendreAlertesAdmin() {
   const nbRevendications = revendicationsData.filter(r => r.statut === 'en_attente').length;
   const nbConn = (connNouvelles || []).length;
   const nbSecu = window.secuNbOuvertes || 0;
-  const total = nbSignal + nbVerif + nbFraude + nbQR + nbRevendications + nbConn + nbSecu;
+  const vuComptes = Number(localStorage.getItem('malaga_comptes_vus')) || Date.now() - 7 * 864e5;
+  const nbComptes = usersData.filter(u => u.email && (u.dateCreation?.toMillis?.() || 0) > vuComptes).length;
+  const nbAbo = Number(document.getElementById('badgeHotels')?.textContent) || 0;
+  const total = nbSignal + nbVerif + nbFraude + nbQR + nbRevendications + nbConn + nbSecu + nbComptes + nbAbo;
 
   const badge = document.getElementById('badgeAlertesAdmin');
   if (badge) {
@@ -348,6 +351,8 @@ function rendreAlertesAdmin() {
   }
 
   const categories = [
+    { n: nbComptes, icone: '👤', texte: 'nouveau(x) compte(s)', page: 'utilisateurs' },
+    { n: nbAbo, icone: '🏨', texte: 'abonnement(s) à traiter', page: 'abonnements' },
     { n: nbSignal, icone: '🚨', texte: 'signalement(s) non traité(s)', page: 'signalements' },
     { n: nbVerif, icone: '📁', texte: "vérification(s) d'identité en attente", page: 'verification' },
     { n: nbFraude, icone: '⚠️', texte: 'alerte(s) anti-fraude', page: 'verification' },
@@ -371,8 +376,10 @@ function rendreAlertesAdmin() {
 
   panel.querySelectorAll('.alertes-item-admin').forEach(el => {
     el.addEventListener('click', () => {
-      showPage(el.dataset.page);
+      if (el.dataset.page === 'abonnements') document.getElementById('navHotels')?.click();
+      else showPage(el.dataset.page);
       panel.classList.remove('ouvert');
+      if (el.dataset.page === 'utilisateurs') { localStorage.setItem('malaga_comptes_vus', String(Date.now())); rendreAlertesAdmin(); }
     });
   });
 }
@@ -428,6 +435,7 @@ function demarrerEcouteUtilisateurs() {
   window.dbAdmin.collection('users').onSnapshot((snap) => {
     usersData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     document.getElementById('badgeUsers').textContent = usersData.length;
+    try { rendreAlertesAdmin(); } catch (e) { console.warn('cloche comptes :', e); }
 
     const enAttente = usersData.filter(u => (u.compteType === 'entreprise' || u.compteType === 'hotel') && u.statutEntreprise === 'attente').length;
     const badgeEnt = document.getElementById('badgeEntreprisesAttente');
