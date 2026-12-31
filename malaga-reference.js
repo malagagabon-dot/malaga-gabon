@@ -259,7 +259,7 @@ export function getBadgeVendeur(annonce) {
   }
   const libelle = { agence: "Agence immobilière", hotel: "Hôtel / Motel", entreprise: "Société privée" }[cat];
   const uid = String(annonce.proprietaireId || "").replace(/[^\w-]/g, "");
-  const prive = annonce.proprietaireStatutEntreprise === "verifie" ? `<span class="mg-valide" data-p="${uid}" hidden> · ✅ Validé</span>` : "";
+  const prive = annonce.proprietaireStatutEntreprise === "verifie" ? `<span class="mg-valide" data-p="${uid}"> · ✅ Validé</span>` : "";
   return { texte: `${icone} ${libelle}${prive}`, classe: "badge-vendeur-entreprise" };
 }
 
