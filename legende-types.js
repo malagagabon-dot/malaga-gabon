@@ -19,7 +19,7 @@ if (lp && carte && carte.parentNode && carte.parentNode.parentNode) {
     s.appendChild(b); s.appendChild(t);
     return s;
   };
-  const tailles = { F2: "1 chambre + salon", F3: "2 chambres + salon", F4: "3 chambres + salon" };
+  const tailles = { F2: "1 chambre, salon, cuisine, douche", F3: "2 chambres, salon, cuisine, douche", F4: "3 chambres, salon, cuisine, douche" };
   const cadre = document.createElement("div");
   cadre.style.cssText = "grid-column:1/-1;border:2px solid #0b3d91;border-radius:12px;padding:6px;display:grid;grid-template-columns:1fr;gap:6px;";
   const titre = document.createElement("div");
