@@ -48,10 +48,9 @@ function resolveEquip(tags, ref) {
 export function mapDoc(a, ctx) {
   const resid = a.type !== 'terrain' && a.type !== 'local';
   const owner = ctx.owner || {};
-  const note = `Annonce reprise du journal Zoom Hebdo n°${ctx.meta.numero || '?'}${ctx.meta.date ? ' du ' + ctx.meta.date : ''}.`;
   return {
     proprietaireId: owner.uid || '',
-    proprietaireNom: 'Annonce Zoom Hebdo',
+    proprietaireNom: 'Annonceur',
     proprietaireTel: a.telephone,
     proprietaireEmail: '',
     proprietaireCompteType: 'particulier',
@@ -62,7 +61,7 @@ export function mapDoc(a, ctx) {
     titre: a.titre,
     type: resolveType(a.type, ctx.ref),
     prix: a.prix,
-    description: [a.description, a.conditions && !/Modalités/i.test(a.description) ? 'Modalités : ' + a.conditions : '', note].filter(Boolean).join('\n\n'),
+    description: [a.description, a.conditions && !/Modalités/i.test(a.description) ? 'Modalités : ' + a.conditions : ''].filter(Boolean).join('\n\n'),
     commune: resolveCommune(a, ctx.ref),
     arrondissement: '',
     quartier: a.quartier || '',
@@ -93,8 +92,8 @@ export function mapDoc(a, ctx) {
     // --- traçabilité de la source ---
     mode: a.mode,
     source: 'zoomhebdo',
-    sourceNom: 'Zoom Hebdo',
-    sourceUrl: ctx.sourceUrl,
+    sourceNom: '', origineNom: 'Zoom Hebdo',
+    sourceUrl: '', origineUrl: ctx.sourceUrl,
     sourceRef: a.ref,
     sourceParution: ctx.meta.numero || '',
     sourceDate: ctx.meta.date || '',
@@ -369,8 +368,7 @@ export function buildMessage(sum, n) {
   const s = total > 1 ? 's' : '';
   const lignes = [];
   lignes.push('🏠 *MALAGA — Nouvelles annonces disponibles !*', '', 'Bonjour {prenom},', '');
-  lignes.push(`*${total} nouvelle${s} annonce${s}* de logement ${total > 1 ? 'viennent' : 'vient'} d'être ajoutée${s} à la liste publique de MALAGA` +
-    (sum && sum.meta && sum.meta.numero ? ` (journal Zoom Hebdo n°${sum.meta.numero}${sum.meta.date ? ' du ' + sum.meta.date : ''}).` : '.'));
+  lignes.push(`*${total} nouvelle${s} annonce${s}* de logement ${total > 1 ? 'viennent' : 'vient'} d'être ajoutée${s} à la liste publique de MALAGA` + '.');
   if (sum && sum.types && Object.keys(sum.types).length) {
     lignes.push('', '📋 *Au programme :*');
     Object.entries(sum.types).sort((x, y) => y[1] - x[1]).forEach(([t, c]) => {

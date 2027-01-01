@@ -1,5 +1,5 @@
 /* MALAGA — import d'une autre source (PDF). Ne modifie pas l'import Zoom. */
-import { mapDoc, normPhone, summarize } from './zoom-import.js';
+import { mapDoc, normPhone, summarize } from './zoom-import.js?v=1798800001';
 
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 const TYPES = [['studio','Studios',/studio/i],['chambre','Chambres',/chambre/i],['appartement','Appartements',/appart/i],
@@ -80,6 +80,28 @@ export function initSourceImport({ db, auth, doc, getDoc, setDoc, serverTimestam
   const zi = document.querySelectorAll('.zi-btn');
   if (zi.length) zi[zi.length - 1].after(btn); else document.body.appendChild(btn);
 
+  const net = document.createElement('button');
+  net.className = 'zi-btn'; net.type = 'button'; net.textContent = '🧹 Masquer la source (annonces publiées)';
+  btn.after(net);
+  net.onclick = async () => {
+    net.disabled = true; net.textContent = '⏳ Nettoyage…';
+    try {
+      const snap = await window.dbAdmin.collection('annonces').where('importe', '==', true).get();
+      let n = 0;
+      for (const d of snap.docs) {
+        const x = d.data(), m = {};
+        const desc = String(x.description || '').replace(/\s*Annonce reprise (du journal Zoom Hebdo|de :)[^\n]*/g, '').trim();
+        if (desc !== (x.description || '')) m.description = desc;
+        if (/^Annonce /.test(x.proprietaireNom || '')) m.proprietaireNom = 'Annonceur';
+        if (x.sourceNom) { m.origineNom = x.sourceNom; m.sourceNom = ''; }
+        if (x.sourceUrl) { m.origineUrl = x.sourceUrl; m.sourceUrl = ''; }
+        if (Object.keys(m).length) { await d.ref.update(m); n++; }
+      }
+      net.textContent = `✅ ${n} annonce(s) nettoyée(s)`;
+    } catch (e) { console.error(e); net.textContent = '❌ ' + e.message; }
+    net.disabled = false;
+  };
+
   btn.onclick = () => {
     const ov = document.createElement('div'); ov.className = 'zi-ov';
     ov.innerHTML = `<div class="zi-box"><h3>📄 Importer une autre source</h3>
@@ -132,8 +154,8 @@ export function initSourceImport({ db, auth, doc, getDoc, setDoc, serverTimestam
           const d = doc(db, 'annonces', 'src-' + a.ref);
           if ((await getDoc(d)).exists()) { dup++; continue; }
           await setDoc(d, { ...mapDoc(a, { owner, ref, serverTimestamp, sourceUrl: url, meta: {} }),
-            proprietaireNom: 'Annonce ' + name, description: a.description + `\n\nAnnonce reprise de : ${name}.`,
-            source: 'externe', sourceNom: name, sourceDate: new Date().toLocaleDateString('fr-FR') });
+            proprietaireNom: 'Annonceur', description: a.description,
+            source: 'externe', sourceNom: '', sourceUrl: '', origineNom: name, origineUrl: url, sourceDate: new Date().toLocaleDateString('fr-FR') });
           ok++; saved.push(a);
         } catch (e) { console.error(e); ko++; }
       }
