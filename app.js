@@ -16,7 +16,7 @@ import {
   EQUIPEMENTS, PALIERS_PIECES, escapeHTML, getBadgeVendeur, formatPrixAnnonce, getCategorieVendeur,
   estHebergementHotel, formatPrixNuit, abregeType, couleurTypeBien, estResidence, normaliserResidence
 } from "./malaga-reference.js";
-import { estFavori, toggleFavori, purgerFavorisInexistants, envoyerPush } from "./nav.js";
+import { estFavori, toggleFavori, purgerFavorisInexistants, envoyerPush } from "./nav.js?v=1798700001";
 import { numeroAnnonce } from "./malaga-id.js";
 import { enregistrerVisite } from "./tracking.js";
 

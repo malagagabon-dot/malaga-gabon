@@ -779,8 +779,8 @@ function marquerAlerteVue(uid, id) {
    assurerClicAlertes ; seul le CONTENU du panneau change ensuite. */
 let alertesClicBranche = false;
 function assurerClicAlertes() {
-  if (alertesClicBranche) return;
-  alertesClicBranche = true;
+  if (alertesClicBranche || window.__mgAlertesClic) return;
+  alertesClicBranche = window.__mgAlertesClic = true;
   document.querySelectorAll("#btnAlertes").forEach(btn => btn.addEventListener("click", (e) => {
     e.preventDefault();
     document.getElementById("alertesPanel")?.classList.toggle("ouvert");
