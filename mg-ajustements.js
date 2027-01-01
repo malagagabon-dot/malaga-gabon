@@ -73,5 +73,17 @@
       (admin ? "Panneau" : "Paramètres") + "</span>";
     x.parentNode.insertBefore(l, x);
     x.style.setProperty("display", "none", "important");
+    var p = document.querySelector('.drawer-link[href="parametres.html"]');
+    var deja = Array.prototype.some.call(document.querySelectorAll(".drawer-link"), function (a) {
+      return /favoris|favorites/i.test(a.textContent);
+    });
+    if (p && !deja) {
+      var m = document.createElement("a");
+      m.className = "drawer-link";
+      m.href = x.getAttribute("href") || "#";
+      m.textContent = "❤️ Mes favoris";
+      if (m.getAttribute("href") === "#") m.onclick = function (e) { e.preventDefault(); x.click(); };
+      p.parentNode.insertBefore(m, p);
+    }
   });
 })();
