@@ -73,8 +73,9 @@
       <div class="nt-sub">Vois d'où viennent tes annonces et supprime uniquement les groupes que tu ne reconnais pas.</div>
       <button class="nt-btn" id="ntAnalyser" type="button">🔍 Analyser mes annonces</button>
       <div id="ntOut"></div>`;
-    const ancre = document.querySelector('[onclick*="semerAnnoncesDemo"],[onclick*="ouvrirModalImportOSM"]');
-    if (ancre && ancre.parentNode) ancre.parentNode.insertBefore(card, ancre.parentNode.firstChild);
+    const osm = document.querySelector('[onclick*="ouvrirModalImportOSM"]');
+    const pub = osm && osm.parentNode.querySelector('[onclick*="publier"]');
+    if (pub) pub.parentNode.insertBefore(card, pub.nextSibling);
     else document.body.appendChild(card);
     card.querySelector('#ntAnalyser').addEventListener('click', analyser);
   }
@@ -112,11 +113,7 @@
       row.querySelector('.nt-voir').onclick = () => {
         const box = row.querySelector('.nt-liste');
         box.hidden = !box.hidden;
-        if (g.id === 'proprietaires') { if (!box.hidden) voirSelection(g, box); return; }
-        box.innerHTML = g.items.slice(0, 15).map((a) =>
-          '<div>• ' + esc(a.titre || a.proprietaireNom || a.id) + (a.quartier ? ' — ' + esc(a.quartier) : '') +
-          (a.prix ? ' — ' + Number(a.prix).toLocaleString('fr-FR') + ' FCFA' : '') + '</div>').join('') +
-          (g.items.length > 15 ? '<div>… et ' + (g.items.length - 15) + ' autres</div>' : '');
+        if (!box.hidden) voirSelection(g, box);
       };
       const del = row.querySelector('.nt-del');
       if (del) del.onclick = () => supprimer(g);
@@ -146,10 +143,10 @@
   async function supprimerSelection(g, sel) {
     if (!sel.length) return;
     const exemples = sel.slice(0, 5).map((a) => '• ' + (a.titre || a.proprietaireNom || a.id)).join('\n');
-    if (!confirm('Supprimer définitivement ' + sel.length + ' annonce(s) de vrais propriétaires ?\n\n' +
+    if (!confirm('Supprimer définitivement ' + sel.length + ' annonce(s) ?\n\n' +
       exemples + (sel.length > 5 ? '\n…' : '') + '\n\nCette action est irréversible.')) return;
     if (sel.length === g.items.length) {
-      const rep = prompt('Tu vas supprimer TOUTES les annonces des vrais propriétaires (' + sel.length + '). Tape SUPPRIMER pour confirmer.');
+      const rep = prompt('Tu vas supprimer TOUTES les annonces de ce groupe (' + sel.length + '). Tape SUPPRIMER pour confirmer.');
       if (rep !== 'SUPPRIMER') return;
     }
     const out = document.getElementById('ntOut');
