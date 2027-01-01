@@ -395,7 +395,8 @@ function initNotificationsLikesVus() {
   ecouteNotifsLikesDemarree = true;
 
   onAuthStateChanged(auth, (user) => {
-    const identifiant = user ? user.uid : idVisiteur();
+    if (!user) return;
+    const identifiant = user.uid;
     const q = query(collection(db, "likes"), where("identifiant", "==", identifiant), where("vu", "==", true));
     onSnapshot(q, (snap) => {
       const deja = getLikesNotifies();
@@ -726,7 +727,27 @@ function initAuthUI() {
    ?like= et ?demande= déjà gérés par profil.html) et la marque comme vue.
 ═══════════════════════════════════════════════════════════════════════════ */
 const LABEL_STATUT_VISITE_ALERTE = { confirmee: "acceptée ✅", refusee: "refusée 🚫" };
-let alertesEcoutesDemarrees = false;
+let alertesUid = null;          // compte dont on ecoute les alertes
+let alertesArrets = [];         // pour couper ces ecoutes au changement de compte
+let alertesGlobales = [];       // messages generaux de l'administration
+let alertesGlobalesEcoute = false;
+const ALERTE_BIENVENUE = {
+  id: "bienvenue", lien: "#", icone: "👋",
+  texte: "Bienvenue sur MALAGA ! Connectez-vous pour recevoir vos alertes personnelles (visites, likes…)."
+};
+function ecouterMessagesAdmin() {
+  if (alertesGlobalesEcoute || !db) return;
+  alertesGlobalesEcoute = true;
+  onSnapshot(query(collection(db, "notificationsGlobales"), orderBy("dateEnvoi", "desc"), limit(10)), (snap) => {
+    alertesGlobales = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    rendreCentreAlertes(alertesUid);
+  }, (e) => console.warn("Messages de l'administration :", e));
+}
+function couperAlertesCompte() {
+  alertesArrets.forEach(arret => arret());
+  alertesArrets = [];
+  alertesEtatCourant = { comptes: [], likes: [], visitesRecues: [], visitesEnvoyees: [], qr: [] };
+}
 let alertesEtatCourant = { comptes: [], likes: [], visitesRecues: [], visitesEnvoyees: [], qr: [] };
 
 function clePrefsAlertes(uid) { return `malaga_prefs_alertes_${uid}`; }
@@ -778,13 +799,10 @@ function initCentreAlertesInvite() {
   const boutons = document.querySelectorAll("#btnAlertes");
   if (!boutons.length) return; // page sans en-tête d'alertes (ex. connexion.html)
   assurerClicAlertes();
-  document.querySelectorAll("#badgeAlertesHeader").forEach(b => { b.textContent = ""; b.style.display = "none"; });
-  const panel = construirePanneauAlertes();
-  panel.innerHTML = `
-    <div class="alertes-titre" style="display:flex;align-items:center;justify-content:space-between;"><span>🔔 Alertes</span><button type="button" id="alertesReglagesInvite" aria-label="Paramètres" style="border:0;background:none;font-size:20px;padding:0 4px;cursor:pointer;">⚙️</button></div>
-    <div class="alertes-vide">Connectez-vous pour voir vos alertes (likes, demandes de visite...).</div>
-  `;
-  document.getElementById("alertesReglagesInvite")?.addEventListener("click", () => window.malagaPrefs?.());
+  couperAlertesCompte();
+  alertesUid = null;
+  ecouterMessagesAdmin();
+  rendreCentreAlertes(null);
 }
 
 function initCentreAlertes(uid, profil) {
@@ -792,35 +810,38 @@ function initCentreAlertes(uid, profil) {
   if (!boutons.length) return; // page sans en-tête d'alertes (ex. connexion.html)
   assurerClicAlertes();
 
-  if (alertesEcoutesDemarrees) { rendreCentreAlertes(uid); return; }
-  alertesEcoutesDemarrees = true;
+  ecouterMessagesAdmin();
+  if (alertesUid === uid) { rendreCentreAlertes(uid); return; }
+  couperAlertesCompte();
+  alertesUid = uid;
+  rendreCentreAlertes(uid);
 
   if (auth.currentUser?.email === ADMIN_EMAIL) {
     const depuis = new Date(Date.now() - 7 * 864e5);
-    onSnapshot(query(collection(db, "users"), where("dateCreation", ">=", depuis)), (snap) => {
+    alertesArrets.push(onSnapshot(query(collection(db, "users"), where("dateCreation", ">=", depuis)), (snap) => {
       alertesEtatCourant.comptes = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.email && u.id !== uid);
       rendreCentreAlertes(uid);
-    }, (e) => console.warn("Nouveaux comptes :", e));
+    }, (e) => console.warn("Nouveaux comptes :", e)));
   }
 
   if (profil?.role === "proprietaire") {
-    onSnapshot(query(collection(db, "likes"), where("proprietaireId", "==", uid)), (snap) => {
+    alertesArrets.push(onSnapshot(query(collection(db, "likes"), where("proprietaireId", "==", uid)), (snap) => {
       alertesEtatCourant.likes = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(l => !l.vu);
       rendreCentreAlertes(uid);
-    }, () => {});
-    onSnapshot(query(collection(db, "demandesVisite"), where("proprietaireId", "==", uid)), (snap) => {
+    }, () => {}));
+    alertesArrets.push(onSnapshot(query(collection(db, "demandesVisite"), where("proprietaireId", "==", uid)), (snap) => {
       alertesEtatCourant.visitesRecues = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(v => v.statut === "en_attente");
       rendreCentreAlertes(uid);
-    }, () => {});
-    onSnapshot(query(collection(db, "demandesQR"), where("proprietaireId", "==", uid)), (snap) => {
+    }, () => {}));
+    alertesArrets.push(onSnapshot(query(collection(db, "demandesQR"), where("proprietaireId", "==", uid)), (snap) => {
       alertesEtatCourant.qr = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(q => q.statut === "validee" || q.statut === "refusee");
       rendreCentreAlertes(uid);
-    }, () => {});
+    }, () => {}));
   } else {
-    onSnapshot(query(collection(db, "demandesVisite"), where("chercheurId", "==", uid)), (snap) => {
+    alertesArrets.push(onSnapshot(query(collection(db, "demandesVisite"), where("chercheurId", "==", uid)), (snap) => {
       alertesEtatCourant.visitesEnvoyees = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(v => v.statut === "confirmee" || v.statut === "refusee");
       rendreCentreAlertes(uid);
-    }, () => {});
+    }, () => {}));
   }
 }
 
@@ -836,8 +857,9 @@ function construirePanneauAlertes() {
 }
 
 function rendreCentreAlertes(uid) {
-  const prefs = prefsAlertes(uid);
-  const vues = alertesVues(uid);
+  const cle = uid || "invite";
+  const prefs = prefsAlertes(cle);
+  const vues = alertesVues(cle);
   const items = [];
 
   if (prefs.likes) alertesEtatCourant.likes.forEach(l => items.push({
@@ -868,6 +890,12 @@ function rendreCentreAlertes(uid) {
     });
   });
 
+  alertesGlobales.forEach(n => items.push({
+    id: `globale-${n.id}`, lien: "#", icone: "📢",
+    texte: [n.titre, n.message].filter(Boolean).join(" : "), date: n.dateEnvoi
+  }));
+  if (!uid) items.push(ALERTE_BIENVENUE);
+
   items.sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
   const nonVues = items.filter(it => !vues.has(it.id));
 
@@ -887,15 +915,20 @@ function rendreCentreAlertes(uid) {
         </a>`).join("") : `<div class="alertes-vide">Aucune alerte pour l'instant.</div>`}
     </div>
     <div class="alertes-prefs" id="alertesPrefsBloc" style="display:none;">
+      <div style="display:${uid ? "contents" : "none"}">
       <label><input type="checkbox" id="prefAlerteLikes" ${prefs.likes ? "checked" : ""}> ❤️ Likes reçus</label>
       <label><input type="checkbox" id="prefAlerteVisites" ${prefs.visites ? "checked" : ""}> 📅 Demandes de visite</label>
       <label><input type="checkbox" id="prefAlerteQR" ${prefs.qr ? "checked" : ""}> 🔲 Code QR premium</label>
+      </div>
       <button type="button" class="alertes-prefs-toggle" id="alertesReglages">📳 Sons et notifications du téléphone</button>
     </div>`;
   document.getElementById("alertesReglages")?.addEventListener("click", () => window.malagaPrefs?.());
 
   panel.querySelectorAll(".alertes-item").forEach(el => {
-    el.addEventListener("click", () => marquerAlerteVue(uid, el.dataset.alerteId));
+    el.addEventListener("click", (e) => {
+      marquerAlerteVue(cle, el.dataset.alerteId);
+      if (el.getAttribute("href") === "#") { e.preventDefault(); e.stopPropagation(); rendreCentreAlertes(uid); }
+    });
   });
   document.getElementById("alertesPrefsToggle")?.addEventListener("click", () => {
     const bloc = document.getElementById("alertesPrefsBloc");
@@ -904,9 +937,9 @@ function rendreCentreAlertes(uid) {
   const cases = { prefAlerteLikes: "likes", prefAlerteVisites: "visites", prefAlerteQR: "qr" };
   Object.entries(cases).forEach(([idCase, cle]) => {
     document.getElementById(idCase)?.addEventListener("change", (e) => {
-      const p = prefsAlertes(uid);
+      const p = prefsAlertes(cle);
       p[cle] = e.target.checked;
-      enregistrerPrefsAlertes(uid, p);
+      enregistrerPrefsAlertes(cle, p);
       rendreCentreAlertes(uid);
     });
   });
