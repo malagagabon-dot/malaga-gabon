@@ -54,3 +54,24 @@
   maj();
   if (drawer) new MutationObserver(maj).observe(drawer, { attributes: true });
 })();
+
+/* Barre du bas : pas de Favoris (reste dans le menu) */
+(function () {
+  var d = document.getElementById("drawerAdmin");
+  function noter() {
+    try { localStorage.setItem("mg_admin", getComputedStyle(d).display !== "none" ? "1" : "0"); } catch (e) {}
+  }
+  if (d) { noter(); new MutationObserver(noter).observe(d, { attributes: true }); }
+  document.querySelectorAll(".bottom-nav .bn-item").forEach(function (x) {
+    if (!/favoris|favorites/i.test(x.textContent)) return;
+    var admin = false;
+    try { admin = localStorage.getItem("mg_admin") === "1"; } catch (e) {}
+    var l = document.createElement("a");
+    l.className = "bn-item";
+    l.href = admin ? "admin.html" : "parametres.html";
+    l.innerHTML = '<span class="bn-icon">' + (admin ? "🛠️" : "⚙️") + "</span><span>" +
+      (admin ? "Panneau" : "Paramètres") + "</span>";
+    x.parentNode.insertBefore(l, x);
+    x.style.setProperty("display", "none", "important");
+  });
+})();
