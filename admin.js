@@ -2113,6 +2113,8 @@ function adapterModFormulaireAuType() {
   // app.js). Masqué pour tous les autres types de bien.
   const groupeStanding = document.getElementById('modGroupeStanding');
   if (groupeStanding) groupeStanding.style.display = TYPES_HEBERGEMENT_ADMIN.includes(typeActuel) ? '' : 'none';
+  const groupeResidence = document.getElementById('modGroupeResidence');
+  if (groupeResidence) groupeResidence.style.display = typeActuel === 'Résidence meublée' ? '' : 'none';
   
 }
 window.adapterModFormulaireAuType = adapterModFormulaireAuType;
@@ -2123,7 +2125,12 @@ function modifierAnnonce(id) {
   annonceEnEdition = id;
 
   document.getElementById('modTitre').value = texte(a, 'titre', 'title') === '—' ? '' : texte(a, 'titre', 'title');
-  document.getElementById('modType').value = champ(a, 'type') || 'Maison';
+  const ancien = /^(Studio|F2|F3|F4) meublé \(résidence\)$/.exec(a.type || '');
+  document.getElementById('modType').value = ancien ? 'Résidence meublée' : (champ(a, 'type') || 'Maison');
+  document.getElementById('modResModele').value = (ancien && !a.modele ? ancien[1] : a.modele) || 'Studio';
+  document.getElementById('modResUnite').value = ['semaine', 'mois'].includes(a.uniteTarif) ? a.uniteTarif : 'nuit';
+  document.getElementById('modResCaution').value = a.caution || '';
+  document.getElementById('modResDureeMin').value = a.dureeMin || '';
   adapterModFormulaireAuType();
   document.getElementById('modCommune').value = champ(a, 'commune', 'ville') || 'Libreville';
   document.getElementById('modArrondissement').value = champ(a, 'arrondissement') || '';
@@ -2203,6 +2210,12 @@ function enregistrerModificationAnnonce() {
   window.dbAdmin.collection('annonces').doc(annonceEnEdition).update({
     titre,
     type: typeChoisi,
+    ...(typeChoisi === 'Résidence meublée' ? {
+      modele: document.getElementById('modResModele').value,
+      uniteTarif: document.getElementById('modResUnite').value,
+      caution: parseInt(document.getElementById('modResCaution').value) || null,
+      dureeMin: parseInt(document.getElementById('modResDureeMin').value) || null
+    } : {}),
     commune: document.getElementById('modCommune').value,
     arrondissement: document.getElementById('modArrondissement').value.trim(),
     quartier: document.getElementById('modQuartier').value.trim(),
@@ -4351,10 +4364,10 @@ function loadStats() {
    PUBLICATION ANNONCE — écrit réellement dans Firestore
 ══════════════════════════════════════════════════════════ */
 // Types "à vivre" : seuls ceux-ci ont des chambres / salles de bain à renseigner.
-const TYPES_RESIDENTIELS_ADMIN = ['Maison', 'Appartement', 'Studio', 'Villa', 'Chambre'];
+const TYPES_RESIDENTIELS_ADMIN = ['Maison', 'Appartement', 'Studio', 'Villa', 'Chambre', 'Résidence meublée'];
 // Types d'hébergement hôtelier (hôtels/motels/résidences/auberges importés OSM ou
 // publiés par un compte "hotel") : seuls ceux-ci affichent le champ Standing/étoiles.
-const TYPES_HEBERGEMENT_ADMIN = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge", "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
+const TYPES_HEBERGEMENT_ADMIN = ["Résidence meublée", "Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge", "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
 function adapterPubFormulaireAuType() {
   const residentiel = TYPES_RESIDENTIELS_ADMIN.includes(document.getElementById('pubType').value);
   const gChambres = document.getElementById('pubGroupeChambres');

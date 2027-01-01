@@ -1,7 +1,7 @@
 import { auth, db, onAuthStateChanged } from "./firebase-config.js";
 import { doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 const ADMIN = "malagagabon@gmail.com";
-const GENRE = {"maison":"nouvelle","villa":"nouvelle","appartement":"nouvel","studio":"nouveau","chambre":"nouvelle","hotel":"nouvel","motel":"nouveau","residence-hoteliere":"nouvelle","auberge":"nouvelle","chambre-d-hotel":"nouvelle","chambre-de-motel":"nouvelle","chambre-d-auberge":"nouvelle","bureau":"nouveau","local-commercial":"nouveau","box":"nouveau"};
+const GENRE = {"maison":"nouvelle","villa":"nouvelle","appartement":"nouvel","studio":"nouveau","chambre":"nouvelle","hotel":"nouvel","motel":"nouveau","residence-hoteliere":"nouvelle","auberge":"nouvelle","residence-meublee":"nouvelle","chambre-d-hotel":"nouvelle","chambre-de-motel":"nouvelle","chambre-d-auberge":"nouvelle","bureau":"nouveau","local-commercial":"nouveau","box":"nouveau"};
 function estAdmin() {
   const u = auth.currentUser;
   return !!(u && u.email && u.email.toLowerCase() === ADMIN.toLowerCase());

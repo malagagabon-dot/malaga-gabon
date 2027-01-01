@@ -1,6 +1,6 @@
 /* Palette partagée des catégories — MALAGA (accueil, admin, mes annonces) */
 (function () {
-  var P = {"maison":"#FB923C","villa":"#A78BFA","appartement":"#60A5FA","studio":"#F472B6","chambre":"#2DD4BF","hotel":"#FCD34D","motel":"#FB7185","residence-hoteliere":"#22D3EE","auberge":"#E879F9","chambre-d-hotel":"#FACC15","chambre-de-motel":"#F87171","chambre-d-auberge":"#F0ABFC","bureau":"#CBD5E1","local-commercial":"#A3E635","box":"#4ADE80","annonces-facebook":"#5B9DFF"};
+  var P = {"maison":"#FB923C","villa":"#A78BFA","appartement":"#60A5FA","studio":"#F472B6","chambre":"#2DD4BF","hotel":"#FCD34D","motel":"#FB7185","residence-hoteliere":"#22D3EE","auberge":"#E879F9","residence-meublee":"#38BDF8","chambre-d-hotel":"#FACC15","chambre-de-motel":"#F87171","chambre-d-auberge":"#F0ABFC","bureau":"#CBD5E1","local-commercial":"#A3E635","box":"#4ADE80","annonces-facebook":"#5B9DFF"};
   var ALIAS = {"chambre-hotel":"chambre-d-hotel","chambre-motel":"chambre-de-motel","chambre-auberge":"chambre-d-auberge","local":"local-commercial","residence":"residence-hoteliere"};
   var DEF = "#94A3B8";
   var KEYS = Object.keys(P).sort(function (a, b) { return b.length - a.length; });

@@ -72,7 +72,7 @@ import { collection, doc, getDoc, getDocs, query, where, setDoc, deleteDoc, serv
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EQUIP = ["Gardiennage 24h", "Parking", "Groupe électrogène", "Forage", "Piscine", "Clôture", "Caméras", "Ascenseur", "Wifi", "Espace vert", "Aire de jeux", "Salle de sport"];
-const TYPES = ["Appartement", "Studio", "Chambre", "Villa", "Maison", "Bureau", "Local commercial"];
+const TYPES = ["Appartement", "Studio", "Chambre", "Villa", "Maison", "Bureau", "Local commercial", "Résidence meublée"];
 let uid = null, editionId = null, carte = null, marqueur = null, pos = null, residences = [];
 
 $("fEquip").innerHTML = EQUIP.map((e) => `<label><input type="checkbox" value="${esc(e)}"> ${esc(e)}</label>`).join("");

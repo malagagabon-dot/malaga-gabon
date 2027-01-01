@@ -26,7 +26,7 @@ service cloud.firestore {
       let u = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       let type = request.resource.data.get("type", "");
       let chambres = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge"];
-      let meubles = ["Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
+      let meubles = ["Résidence meublée", "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
       let parEtab = {"Hôtel": ["Chambre d'hôtel"], "Motel": ["Chambre de motel"], "Auberge": ["Chambre d'auberge"], "Résidence hôtelière": meubles};
       return u.get("compteType", "") == "hotel"
         ? type in parEtab.get(u.get("typeEntreprise", ""), chambres)

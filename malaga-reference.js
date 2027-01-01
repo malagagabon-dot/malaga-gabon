@@ -95,8 +95,25 @@ export const CENTRES = {
 export const TYPES_BIEN = [
   "Maison", "Appartement", "Studio", "Chambre", "Villa", "Bureau", "Local commercial", "Box",
   "Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge",
-  "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"
+  "Résidence meublée"
 ];
+
+/* Résidence meublée : une seule catégorie, le modèle (Studio, F2…) est dans le champ "modele" */
+export const TYPE_RESIDENCE = "Résidence meublée";
+export const SOUS_TYPES_RESIDENCE = ["Studio", "F2", "F3", "F4", "F5 et plus"];
+export const EQUIPEMENTS_RESIDENCE = [
+  "Climatisation", "Wifi gratuit", "Cuisine équipée", "Réfrigérateur", "Chauffe-eau",
+  "Machine à laver", "Télévision", "Groupe électrogène", "Réservoir d'eau",
+  "Parking gratuit", "Gardiennage 24h/24", "Piscine", "Ménage inclus", "Ascenseur"
+];
+const ANCIEN_MEUBLE = /^(Studio|F2|F3|F4) meublé \(résidence\)$/;
+export function estResidence(type) {
+  return type === TYPE_RESIDENCE || ANCIEN_MEUBLE.test(type || "");
+}
+export function normaliserResidence(a) {
+  const m = ANCIEN_MEUBLE.exec(a?.type || "");
+  return m ? { ...a, type: TYPE_RESIDENCE, modele: a.modele || m[1] } : a;
+}
 
 /* Types de biens "à vivre" (habitation), pour lesquels les champs chambres / salons /
    cuisine / douche ont un sens. Les biens commerciaux ou de stockage (Bureau, Local
@@ -111,7 +128,7 @@ export function estResidentiel(type) {
    (compteType === "hotel", voir auth.js et connexion.html). Chaque annonce de ce
    type représente une catégorie de chambre (pas une réservation en ligne : le
    visiteur contacte l'établissement par WhatsApp, comme pour les autres annonces). */
-export const TYPES_HEBERGEMENT_HOTEL = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge", "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
+export const TYPES_HEBERGEMENT_HOTEL = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge", "Résidence meublée", "Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"];
 export function estHebergementHotel(type) {
   return TYPES_HEBERGEMENT_HOTEL.includes(type);
 }
@@ -268,7 +285,7 @@ export function getIconeType(type) {
   const icons = {
     Villa: "🏡", Appartement: "🏢", Studio: "🛏️", Maison: "🏠",
     Chambre: "🚪", Bureau: "🏗️", "Local commercial": "🏪", Box: "📦",
-    "Chambre d'hôtel": "🏨", "Chambre de motel": "🏨", "Chambre d'auberge": "🎒"
+    "Chambre d'hôtel": "🏨", "Chambre de motel": "🏨", "Chambre d'auberge": "🎒", "Résidence meublée": "🛋️"
   };
   return icons[type] || "🏠";
 }
@@ -289,7 +306,8 @@ export function abregeType(type) {
     "Box": "Bo",
     "Chambre d'hôtel": "H",
     "Chambre de motel": "M",
-    "Chambre d'auberge": "Au"
+    "Chambre d'auberge": "Au",
+    "Résidence meublée": "RM"
   };
   return abreges[type] || (type || "?").slice(0, 2);
 }
@@ -312,7 +330,8 @@ export const COULEURS_TYPE_BIEN = {
   "Box": "#4338CA",               // indigo
   "Chambre d'hôtel": "#D97706",   // ambre (= couleur du bouton "Hôtel/Motel")
   "Chambre de motel": "#DC2626",  // rouge
-  "Chambre d'auberge": "#16A34A"  // vert
+  "Chambre d'auberge": "#16A34A",  // vert
+  "Résidence meublée": "#0E7490"
 };
 const PALETTE_TYPES_BIEN_INCONNUS = [
   "#0F766E", "#B45309", "#1E3A8A", "#7C2D12", "#6D28D9",
@@ -346,6 +365,7 @@ export function formatPrixAnnonce(annonce) {
   if (annonce?.sourceFacebook) return "Prix sur Facebook";
   const prixNum = Number(annonce?.prix);
   if (!prixNum || prixNum <= 0 || isNaN(prixNum)) return "Prix non disponible";
+  if (estResidence(annonce.type)) return prixNum.toLocaleString("fr-FR") + " FCFA/" + (["semaine", "mois"].includes(annonce.uniteTarif) ? annonce.uniteTarif : "nuit");
   return estHebergementHotel(annonce.type) ? formatPrixNuit(annonce.prix) : formatPrix(annonce.prix);
 }
 

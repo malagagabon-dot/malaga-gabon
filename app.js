@@ -14,7 +14,7 @@ import {
   COMMUNES, PROVINCES, getProvince, ARRONDISSEMENTS, TYPES_BIEN, LIBREVILLE_CENTER, CENTRES, getIconeType, formatPrix,
   ZONES_CARACTERE, MATERIAUX, CUISINE_TYPES, DOUCHE_TYPES, COULEURS_MURALES,
   EQUIPEMENTS, PALIERS_PIECES, escapeHTML, getBadgeVendeur, formatPrixAnnonce, getCategorieVendeur,
-  estHebergementHotel, formatPrixNuit, abregeType, couleurTypeBien
+  estHebergementHotel, formatPrixNuit, abregeType, couleurTypeBien, estResidence, normaliserResidence
 } from "./malaga-reference.js";
 import { estFavori, toggleFavori, purgerFavorisInexistants, envoyerPush } from "./nav.js";
 import { numeroAnnonce } from "./malaga-id.js";
@@ -106,7 +106,8 @@ const HEBERGEMENT_OPTIONS = {
   "hotel-tous": { vendeur: "hotel", type: "" },
   "hotel": { vendeur: "hotel", type: "Chambre d'hôtel" },
   "motel": { vendeur: "hotel", type: "Chambre de motel" },
-  "auberge": { vendeur: "hotel", type: "Chambre d'auberge" }
+  "auberge": { vendeur: "hotel", type: "Chambre d'auberge" },
+  "residence": { vendeur: "hotel", type: "Résidence meublée" }
 };
 
 function onChangeHebergement() {
@@ -780,7 +781,7 @@ function ecouterAnnoncesTempsReel() {
   );
   const afficher = (snap) => {
     const caches = new Set(calculer());
-    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(a => !a.masquee && !caches.has(a.proprietaireId) && !caches.has(a.id)));
+    toutesLesAnnonces = annoncesVisibles(snap.docs.map(d => normaliserResidence({ id: d.id, ...d.data() })).filter(a => !a.masquee && !caches.has(a.proprietaireId) && !caches.has(a.id)));
     photosPartageesConnues = construirePhotosPartagees(toutesLesAnnonces);
     purgerFavorisInexistants(toutesLesAnnonces.map(a => a.id));
     rendreTout();
@@ -1217,7 +1218,7 @@ function basculerFamille(fid) {
   document.querySelectorAll('[data-famille="' + fid + '"]').forEach(c => { c.style.display = plier ? "none" : ""; });
   majFlechesFamilles();
 }
-const ORDRE_FAMILLES = ["Maison","Villa","Appartement","Studio","Chambre","Hôtel","Motel","Résidence hôtelière","Auberge","Chambre d'hôtel","Chambre de motel","Chambre d'auberge","Bureau","Local commercial","Box"];
+const ORDRE_FAMILLES = ["Maison","Villa","Appartement","Studio","Chambre","Hôtel","Motel","Résidence hôtelière","Auberge","Chambre d'hôtel","Chambre de motel","Chambre d'auberge","Résidence meublée","Bureau","Local commercial","Box"];
 function nomFamille(a) {
   if (a.sourceFacebook && !String(a.type || "").trim()) return "Annonces Facebook";
   return String(a.type || "").trim() || "Autres";
@@ -1539,7 +1540,7 @@ function rendreListe(listeComplete) {
       </div>
       <div class="carte-info">
         <h3>${escapeHTML(a.titre)}</h3>
-        ${a.type ? `<span class="type-tag">${escapeHTML(a.type)}</span>` : ""}
+        ${a.type ? `<span class="type-tag">${escapeHTML(a.type)}${estResidence(a.type) && a.modele ? " · " + escapeHTML(a.modele) : ""}</span>` : ""}
         <div class="prix">${formatPrixAnnonce(a)}</div>
         <div class="localisation">📍 ${escapeHTML(a.quartier || "")}${a.quartier ? " — " : ""}${escapeHTML(a.arrondissement || "")}, ${escapeHTML(a.commune || "")}</div>
         ${(a.etage && a.etage !== "Non précisé") || (a.vue && a.vue !== "Non précisé") ? `
@@ -1875,7 +1876,7 @@ function afficherDetail(a) {
         ${a.vue && a.vue !== "Non précisé" ? `<br>✓ Vue : ${escapeHTML(a.vue)}` : ""}
       </div>
 
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;">${[String(a.modele || "").replace(/[<>&"]/g, ""), String(a.qualite || "").replace(/[<>&"]/g, ""), a.standingCertifie ? "✔ Classement certifié" : "", /toile/.test(a.standing || "") ? "" : String(a.standing || "").replace(/[<>&"]/g, ""), a.capacitePersonnes ? "👥 " + Number(a.capacitePersonnes) + " personne(s)" : "", a.typeLit ? "🛏️ Lit : " + escapeHTML(a.typeLit) : "", a.nbChambresCategorie ? "🚪 " + Number(a.nbChambresCategorie) + " chambre(s) de ce type" : ""].filter(Boolean).map(t => `<span style="background:#E8F5EE;color:var(--vert);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;">${t}</span>`).join("")}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;">${[String(a.modele || "").replace(/[<>&"]/g, ""), String(a.qualite || "").replace(/[<>&"]/g, ""), a.standingCertifie ? "✔ Classement certifié" : "", /toile/.test(a.standing || "") ? "" : String(a.standing || "").replace(/[<>&"]/g, ""), a.capacitePersonnes ? "👥 " + Number(a.capacitePersonnes) + " personne(s)" : "", a.typeLit ? "🛏️ Lit : " + escapeHTML(a.typeLit) : "", a.nbChambresCategorie ? "🚪 " + Number(a.nbChambresCategorie) + (estResidence(a.type) ? " logement(s) de ce modèle" : " chambre(s) de ce type") : "", a.caution ? "🔐 Caution : " + Number(a.caution).toLocaleString("fr-FR") + " FCFA" : "", a.dureeMin ? "📆 Minimum " + Number(a.dureeMin) + " nuit(s)" : ""].filter(Boolean).map(t => `<span style="background:#E8F5EE;color:var(--vert);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;">${t}</span>`).join("")}</div>
       ${a.equipements && a.equipements.length ? `
         <div style="margin-bottom:16px;">
           <h3 style="font-size:14px;font-weight:700;margin-bottom:8px;">Équipements</h3>
@@ -1980,11 +1981,12 @@ function rendreBlocReservation(a) {
   const bloc = document.getElementById("blocReservationVisite");
   if (!bloc) return;
   const estHotel = estHebergementHotel(a.type);
+  const meuble = estResidence(a.type);
 
   if (a.statutReservation === "reserve") {
     bloc.innerHTML = estHotel ? `
-      <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">🏨 Chambre</h3>
-      <p style="font-size:13px;color:#5B6472;">Cette chambre est actuellement occupée. Réessayez plus tard si elle redevient disponible.</p>` : `
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">${meuble ? "🛋️ Logement" : "🏨 Chambre"}</h3>
+      <p style="font-size:13px;color:#5B6472;">${meuble ? "Ce logement est actuellement occupé." : "Cette chambre est actuellement occupée."} Réessayez plus tard si elle redevient disponible.</p>` : `
       <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">📅 Visite</h3>
       <p style="font-size:13px;color:#5B6472;">Ce bien fait déjà l'objet d'une visite programmée. Réessayez plus tard s'il redevient disponible.</p>`;
     return;
@@ -2003,9 +2005,9 @@ function rendreBlocReservation(a) {
   }
 
   bloc.innerHTML = estHotel ? `
-    <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">🏨 Réserver cette chambre</h3>
+    <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">${meuble ? "🛋️ Réserver ce logement" : "🏨 Réserver cette chambre"}</h3>
     <p style="font-size:12.5px;color:#5B6472;margin-bottom:10px;">C'est gratuit et sans engagement. Proposez vos dates d'arrivée et de départ : votre demande part directement à l'établissement par WhatsApp.</p>
-    <button type="button" class="btn btn-jaune" id="btnOuvrirReservation" style="width:100%;">🏨 Réserver cette chambre</button>
+    <button type="button" class="btn btn-jaune" id="btnOuvrirReservation" style="width:100%;">${meuble ? "🛋️ Réserver ce logement" : "🏨 Réserver cette chambre"}</button>
   ` : `
     <h3 style="font-size:14px;font-weight:700;margin-bottom:6px;color:#1A2332;">📅 Réserver une visite</h3>
     <p style="font-size:12.5px;color:#5B6472;margin-bottom:10px;">C'est gratuit. Proposez une date et une heure : votre demande part directement au propriétaire par WhatsApp.</p>
@@ -2037,7 +2039,7 @@ function ouvrirModalReservation(a) {
   // Bascule les textes et champs du formulaire selon qu'il s'agit d'une
   // visite classique (date + heure) ou d'une réservation de chambre
   // d'hôtel/motel (date d'arrivée + date de départ, sans heure).
-  document.getElementById("resaTitre").textContent = estHotel ? "🏨 Réserver cette chambre" : "📅 Réserver une visite";
+  document.getElementById("resaTitre").textContent = estResidence(a.type) ? "🛋️ Réserver ce logement" : estHotel ? "🏨 Réserver cette chambre" : "📅 Réserver une visite";
   document.getElementById("resaIntro").textContent = estHotel
     ? "C'est gratuit et sans engagement. Indiquez vos dates d'arrivée et de départ : votre demande est envoyée à l'établissement par WhatsApp, avec un lien pour qu'il confirme ou refuse directement."
     : "C'est gratuit. Indiquez la date et l'heure souhaitées : votre demande est envoyée au propriétaire par WhatsApp, avec un lien pour qu'il accepte ou refuse directement le rendez-vous.";
@@ -2065,7 +2067,7 @@ function ouvrirModalReservation(a) {
       recapNuits.style.display = "block";
       return;
     }
-    const total = a.prix ? Number(a.prix) * nuits : null;
+    const total = a.prix && !["semaine", "mois"].includes(a.uniteTarif) ? Number(a.prix) * nuits : null;
     recapNuits.textContent = `🛏️ ${nuits} nuit${nuits > 1 ? "s" : ""}${total ? ` — soit environ ${total.toLocaleString("fr-FR")} FCFA` : ""}`;
     recapNuits.style.display = "block";
   };
@@ -2081,6 +2083,9 @@ function ouvrirModalReservation(a) {
   modal.dataset.proprietaireNom = a.proprietaireNom || "";
   modal.dataset.proprietaireWhatsapp = normaliserTelGabon(a.whatsapp || a.tel);
   modal.dataset.estHotel = estHotel ? "1" : "";
+  modal.dataset.meuble = estResidence(a.type) ? "1" : "";
+  modal.dataset.unite = estResidence(a.type) ? (a.uniteTarif || "nuit") : "nuit";
+  modal.dataset.dureeMin = estResidence(a.type) ? (a.dureeMin || "") : "";
 }
 
 function initReservationVisite() {
@@ -2114,6 +2119,11 @@ function initReservationVisite() {
         return;
       }
       nuits = Math.round((new Date(dateDepart) - new Date(dateSouhaitee)) / 86400000);
+      if (nuits > 0 && nuits < Number(modal.dataset.dureeMin || 0)) {
+        erreurEl.textContent = "❌ Séjour minimum : " + modal.dataset.dureeMin + " nuits.";
+        erreurEl.classList.add("visible");
+        return;
+      }
       if (nuits <= 0) {
         erreurEl.textContent = "❌ La date de départ doit être après la date d'arrivée.";
         erreurEl.classList.add("visible");
@@ -2130,7 +2140,7 @@ function initReservationVisite() {
     btn.disabled = true; btn.textContent = "⏳ Envoi...";
 
     try {
-      const montantEstime = estHotel && annoncePrix ? Number(annoncePrix) * nuits : null;
+      const montantEstime = estHotel && annoncePrix && modal.dataset.unite === "nuit" ? Number(annoncePrix) * nuits : null;
       const ref = await addDoc(collection(db, "demandesVisite"), {
         chercheurId: utilisateurCourant.uid,
         chercheurNom: profilCourant?.nom || "",
@@ -2169,7 +2179,7 @@ function initReservationVisite() {
           const arriveeLisible = new Date(dateSouhaitee).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
           const departLisible = new Date(dateDepart).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
           const montantTxt = montantEstime ? ` — soit environ ${montantEstime.toLocaleString("fr-FR")} FCFA` : "";
-          texte = `Bonjour${proprietaireNom ? " " + proprietaireNom : ""}, je souhaite réserver la chambre "${annonceTitre}"${annoncePrix ? " (" + formatPrixNuit(Number(annoncePrix)) + ")" : ""} sur MALAGA.\n🏨 Du ${arriveeLisible} au ${departLisible} (${nuits} nuit${nuits > 1 ? "s" : ""})${montantTxt}.${message ? "\n📝 " + message : ""}\n\n👉 Merci de confirmer ou refuser cette réservation ici : ${lienReponse}`;
+          texte = `Bonjour${proprietaireNom ? " " + proprietaireNom : ""}, je souhaite réserver ${modal.dataset.meuble ? "le logement" : "la chambre"} "${annonceTitre}"${annoncePrix ? " (" + Number(annoncePrix).toLocaleString("fr-FR") + " FCFA/" + modal.dataset.unite + ")" : ""} sur MALAGA.\n🏨 Du ${arriveeLisible} au ${departLisible} (${nuits} nuit${nuits > 1 ? "s" : ""})${montantTxt}.${message ? "\n📝 " + message : ""}\n\n👉 Merci de confirmer ou refuser cette réservation ici : ${lienReponse}`;
         } else {
           const dateLisible = new Date(`${dateSouhaitee}T${heureSouhaitee}`).toLocaleString("fr-FR", {
             weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"

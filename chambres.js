@@ -11,12 +11,14 @@ function afficher() {
   const moi = auth.currentUser?.uid === id;
   const liste = ferme && !moi ? [] : [...chambres].sort((a, b) => String(a.numeroBien).localeCompare(String(b.numeroBien), "fr", { numeric: true }));
   bloc.style.display = liste.length ? "" : "none";
-  bloc.innerHTML = "<h2>🛏️ Nos chambres</h2>" + liste.map((c) => {
+  const meuble = (c) => /meublée?( \(résidence\))?$/.test(c.type || "");
+  bloc.innerHTML = (liste.length && liste.every(meuble) ? "<h2>🛋️ Nos logements meublés</h2>" : "<h2>🛏️ Nos chambres</h2>") + liste.map((c) => {
     const tel = String(c.whatsapp || "").replace(/\D/g, "");
-    const msg = encodeURIComponent("Bonjour, je souhaite visiter la chambre " + c.numeroBien + " (" + c.titre + ") vue sur MALAGA.");
+    const msg = encodeURIComponent("Bonjour, je souhaite visiter " + (meuble(c) ? "le logement " : "la chambre ") + c.numeroBien + " (" + c.titre + ") vue sur MALAGA.");
     return `<details style="border:1px solid var(--vert);border-radius:12px;padding:12px;margin-bottom:10px;">
-      <summary><strong>N° ${x(c.numeroBien)} · ${x(c.modele || c.type)}</strong> · ${x(Number(c.prix).toLocaleString("fr-FR"))} FCFA/nuit</summary>
+      <summary><strong>N° ${x(c.numeroBien)} · ${x(c.modele || c.type)}</strong> · ${x(Number(c.prix).toLocaleString("fr-FR"))} FCFA/${x(meuble(c) ? c.uniteTarif || "nuit" : "nuit")}</summary>
       <p>${x(c.titre)}<br>${x([c.qualite, c.standing, c.typeLit, c.capacitePersonnes ? c.capacitePersonnes + " personne(s)" : ""].filter(Boolean).join(" · "))}</p>
+      ${c.caution ? `<p>Caution : ${x(Number(c.caution).toLocaleString("fr-FR"))} FCFA</p>` : ""}${c.dureeMin ? `<p>Séjour minimum : ${x(c.dureeMin)} nuit(s)</p>` : ""}
       <p>${x(c.description)}</p><p>${x((c.equipements || []).join(", "))}</p>
       ${(c.photos || []).map((p) => `<img src="${x(p)}" alt="" style="width:100%;border-radius:10px;margin-bottom:6px;">`).join("")}
       ${c.video ? `<video src="${x(c.video)}" controls style="width:100%;"></video>` : ""}
@@ -34,7 +36,7 @@ bloc.addEventListener("click", async (e) => {
   b.disabled = true;
   try {
     if (b.dataset.a === "suppr") {
-      if (!confirm("Supprimer cette chambre ?")) return;
+      if (!confirm("Supprimer ?")) return;
       if (publiques.has(c.id)) await deleteDoc(doc(db, "annonces", c.id));
       await deleteDoc(doc(db, "chambres", c.id));
     } else if (publiques.has(c.id)) {

@@ -184,8 +184,24 @@
             <select id="hotModele"></select>
           </div>
           
+          <div id="blocResidence" style="display:none;">
+            <div class="champ">
+              <label>Tarif par</label>
+              <select id="resUnite"><option value="nuit">Nuit</option><option value="semaine">Semaine</option><option value="mois">Mois</option></select>
+            </div>
+            <div class="grille-2">
+              <div class="champ">
+                <label>Caution (FCFA)</label>
+                <input type="number" id="resCaution" min="0" placeholder="Ex : 50000">
+              </div>
+              <div class="champ">
+                <label>Séjour minimum (nuits)</label>
+                <input type="number" id="resDureeMin" min="1" placeholder="Ex : 2">
+              </div>
+            </div>
+          </div>
           <div class="champ">
-            <label data-i18n>Nombre de chambres disponibles dans cette catégorie</label>
+            <label data-i18n id="labelNbCategorie">Nombre de chambres disponibles dans cette catégorie</label>
             <input type="number" id="hotNbChambresCategorie" min="1" placeholder="Ex : 6">
           </div>
         </div>
@@ -379,7 +395,7 @@
       EAU_OPTIONS, ELECTRICITE_OPTIONS, COMPTEUR_OPTIONS, ETAT_BATIMENT, LIBREVILLE_CENTER,
       ZONES_CARACTERE, MATERIAUX, CUISINE_TYPES, DOUCHE_TYPES, COULEURS_MURALES, VUES, ETAGES,
       MOYENS_PAIEMENT, estResidentiel, TYPES_HEBERGEMENT_HOTEL, estHebergementHotel,
-      EQUIPEMENTS_HOTEL, TYPES_LIT
+      EQUIPEMENTS_HOTEL, TYPES_LIT, TYPE_RESIDENCE, SOUS_TYPES_RESIDENCE, EQUIPEMENTS_RESIDENCE
     } from "./malaga-reference.js";
 
     let utilisateurCourant = null;
@@ -425,8 +441,8 @@
     // les types d'hébergement hôtelier, pour ne pas polluer leurs annonces.
     function initialiserListeType() {
       const estCompteHotel = profilCourant?.compteType === "hotel";
-      const parEtablissement = { "Hôtel": ["Chambre d'hôtel"], "Motel": ["Chambre de motel"], "Auberge": ["Chambre d'auberge"], "Résidence hôtelière": ["Studio meublé (résidence)", "F2 meublé (résidence)", "F3 meublé (résidence)", "F4 meublé (résidence)"] };
-      const options = estCompteHotel ? (parEtablissement[profilCourant.typeEntreprise] || TYPES_HEBERGEMENT_HOTEL) : TYPES_BIEN.filter(t => !estHebergementHotel(t));
+      const parEtablissement = { "Hôtel": ["Chambre d'hôtel"], "Motel": ["Chambre de motel"], "Auberge": ["Chambre d'auberge"], "Résidence hôtelière": [TYPE_RESIDENCE] };
+      const options = estCompteHotel ? (parEtablissement[profilCourant.typeEntreprise] || TYPES_HEBERGEMENT_HOTEL.filter(t => !/meublé \(résidence\)$/.test(t))) : TYPES_BIEN.filter(t => !estHebergementHotel(t));
       selectType.innerHTML = options.map(t => `<option>${t}</option>`).join("");
       adapterFormulaireAuType();
     }
@@ -434,10 +450,13 @@
 
     function adapterFormulaireAuType() {
       const hebergementHotel = estHebergementHotel(selectType.value);
-      const residentiel = !hebergementHotel && estResidentiel(selectType.value);
+      const residence = selectType.value === TYPE_RESIDENCE;
+      const residentiel = residence || (!hebergementHotel && estResidentiel(selectType.value));
       blocPieces.style.display = residentiel ? "" : "none";
       avisTypeNonResidentiel.style.display = (!residentiel && !hebergementHotel) ? "block" : "none";
       blocHotelHebergement.style.display = hebergementHotel ? "block" : "none";
+      document.getElementById("blocResidence").style.display = residence ? "block" : "none";
+      document.getElementById("labelNbCategorie").textContent = residence ? "Nombre de logements disponibles de ce modèle" : "Nombre de chambres disponibles dans cette catégorie";
       setTimeout(() => {
         const chambre = ["Chambre d'hôtel", "Chambre de motel", "Chambre d'auberge"].includes(selectType.value);
         const voir = (id, cache) => document.getElementById(id).closest(".champ").style.display = cache ? "none" : "";
@@ -453,16 +472,17 @@
         if (hebergementHotel) {
           const num = document.getElementById("numeroBien").closest(".champ");
           const cls = document.getElementById("blocHotModele");
-          num.querySelector("label").textContent = "Numéro de chambre *";
-          cls.querySelector("label").textContent = "Classe";
+          num.querySelector("label").textContent = residence ? "Numéro du logement *" : "Numéro de chambre *";
+          cls.querySelector("label").textContent = residence ? "Type de logement" : "Classe";
           document.getElementById("titre").closest(".champ").before(num, cls, document.getElementById("hotQualite").closest(".champ"));
-          document.getElementById("btnPublier").textContent = "Ajouter la chambre";
+          document.getElementById("btnPublier").textContent = residence ? "Ajouter le logement" : "Ajouter la chambre";
         }
       }, 0);
       const grille = {
         "Chambre d'hôtel": [["Standard","Supérieure","Deluxe","Suite"], ["Non classé","1 étoile","2 étoiles","3 étoiles","4 étoiles","5 étoiles"]],
         "Chambre de motel": [["Standard","Confort","Suite"], ["Simple","Confort","Premium"]],
-        "Chambre d'auberge": [["Dortoir","Chambre simple","Chambre double"], ["Simple","Confort"]]
+        "Chambre d'auberge": [["Dortoir","Chambre simple","Chambre double"], ["Simple","Confort"]],
+        [TYPE_RESIDENCE]: [SOUS_TYPES_RESIDENCE, ["Confort","Premium"]]
       };
       const [modeles, qualites] = grille[selectType.value] || [[], ["Confort","Premium"]];
       const options = l => l.map(v => `<option>${v}</option>`).join("");
@@ -470,8 +490,9 @@
       document.getElementById("blocHotModele").style.display = modeles.length ? "" : "none";
       
       
-      labelPrix.textContent = hebergementHotel ? "Prix par nuit (FCFA) *" : "Loyer mensuel (FCFA) *";
-      chipsEquipementsEl.innerHTML = (hebergementHotel ? EQUIPEMENTS_HOTEL : EQUIPEMENTS).map(e =>
+      labelPrix.textContent = residence ? "Prix par " + document.getElementById("resUnite").value + " (FCFA) *" : hebergementHotel ? "Prix par nuit (FCFA) *" : "Loyer mensuel (FCFA) *";
+      if (residence) preremplirPieces();
+      chipsEquipementsEl.innerHTML = (residence ? EQUIPEMENTS_RESIDENCE : hebergementHotel ? EQUIPEMENTS_HOTEL : EQUIPEMENTS).map(e =>
         `<div class="chip" data-val="${e}">${e}</div>`).join("");
       equipementsChoisis.clear();
       document.querySelectorAll("#chipsEquipements .chip").forEach(chip => {
@@ -487,6 +508,14 @@
         ["hotCapacite", "hotNbChambresCategorie"].forEach(id => document.getElementById(id).value = "");
       }
     }
+    function preremplirPieces() {
+      const n = Math.max(0, SOUS_TYPES_RESIDENCE.indexOf(document.getElementById("hotModele").value));
+      document.getElementById("chambres").value = n;
+      document.getElementById("salons").value = 1;
+      document.getElementById("sdb").value = 1;
+    }
+    document.getElementById("hotModele").addEventListener("change", () => { if (selectType.value === TYPE_RESIDENCE) preremplirPieces(); });
+    document.getElementById("resUnite").addEventListener("change", (e) => { if (selectType.value === TYPE_RESIDENCE) labelPrix.textContent = "Prix par " + e.target.value + " (FCFA) *"; });
     selectType.addEventListener("change", adapterFormulaireAuType);
     document.getElementById("etage").innerHTML = ETAGES.map(e => `<option>${e}</option>`).join("");
     document.getElementById("vue").innerHTML = VUES.map(v => `<option>${v}</option>`).join("");
@@ -605,6 +634,7 @@
         window.__modeleResidence = m.nom || "";
         choisir("type", m.type);
         setTimeout(() => {
+          if (m.type === TYPE_RESIDENCE) choisir("hotModele", SOUS_TYPES_RESIDENCE[Math.min(Number(m.chambres) || 0, 4)]);
           remplir("prix", m.loyer); remplir("chambres", m.chambres); remplir("salons", m.salons); remplir("sdb", m.sdb); remplir("surface", m.surface);
           const titre = document.getElementById("titre"); if (titre && !titre.value.trim()) titre.value = `${m.nom || ""} — ${r.nom || ""}`.trim();
           const desc = document.getElementById("description");
@@ -711,7 +741,7 @@
       }
 
       if (estHebergementHotel(document.getElementById("type").value) && !document.getElementById("numeroBien").value.trim()) {
-        erreurMsg.textContent = "Indiquez le numéro de la chambre.";
+        erreurMsg.textContent = document.getElementById("type").value === TYPE_RESIDENCE ? "Indiquez le numéro du logement." : "Indiquez le numéro de la chambre.";
         erreurMsg.classList.add("visible");
         return;
       }
@@ -750,7 +780,8 @@
         const { lat, lng } = marqueur.getLatLng();
         const typeChoisi = document.getElementById("type").value;
         const hebergementHotel = estHebergementHotel(typeChoisi);
-        const residentiel = !hebergementHotel && estResidentiel(typeChoisi);
+        const residence = typeChoisi === TYPE_RESIDENCE;
+        const residentiel = residence || (!hebergementHotel && estResidentiel(typeChoisi));
 
         window.__etapePub = "enregistrement";
         await setDoc(nouvelleRef, {
@@ -803,7 +834,9 @@
           equipements: Array.from(equipementsChoisis),
           moyensPaiement: Array.from(moyensPaiementChoisis),
           // Champs propres aux catégories de chambres d'hôtel/motel (voir estHebergementHotel)
-          uniteTarif: hebergementHotel ? "nuit" : "mois",
+          uniteTarif: residence ? document.getElementById("resUnite").value : hebergementHotel ? "nuit" : "mois",
+          caution: residence ? (Number(document.getElementById("resCaution").value) || null) : null,
+          dureeMin: residence ? (Number(document.getElementById("resDureeMin").value) || null) : null,
           capacitePersonnes: hebergementHotel ? (Number(document.getElementById("hotCapacite").value) || null) : null,
           typeLit: hebergementHotel ? document.getElementById("hotTypeLit").value : "",
           modele: hebergementHotel ? document.getElementById("hotModele").value : "",
