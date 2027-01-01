@@ -1923,6 +1923,8 @@ import { auth, db, doc, getDoc, setDoc, serverTimestamp } from "./firebase-confi
 import { TYPES_BIEN, EQUIPEMENTS, COMMUNES } from "./malaga-reference.js";
 import { initZoomImport } from "./zoom-import.js?v=1798196490";
 initZoomImport({ db, auth, doc, getDoc, setDoc, serverTimestamp, ref: { TYPES_BIEN, EQUIPEMENTS, COMMUNES } });
+import { initSourceImport } from "./source-import.js?v=1";
+initSourceImport({ db, auth, doc, getDoc, setDoc, serverTimestamp, ref: { TYPES_BIEN, EQUIPEMENTS, COMMUNES } });
 </script>
 
 <script src="./nettoyage-annonces.js?v=1796458713"></script>
