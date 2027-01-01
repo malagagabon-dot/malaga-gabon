@@ -102,6 +102,20 @@ export function initSourceImport({ db, auth, doc, getDoc, setDoc, serverTimestam
     net.disabled = false;
   };
 
+  const liens = document.createElement('div'); liens.id = 'siLiens';
+  liens.innerHTML = [['📰 Ouvrir Zoom Hebdo', 'https://www.zoomhebdo.com/'], ['🌍 Ouvrir Expat.com (locations Gabon)', 'https://www.expat.com/fr/immobilier/afrique/gabon/a-louer.html']]
+    .map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener" class="zi-btn" style="text-align:center;text-decoration:none">${t}</a>`).join('');
+  (btn.nextElementSibling || btn).after(liens);
+  const paire = (b, l) => {
+    if (!b || !l) return;
+    const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:8px;align-items:stretch';
+    b.before(r); r.append(b, l); b.style.flex = '1';
+    l.style.cssText += ';width:auto;flex:0 0 auto;display:flex;align-items:center;font-size:14px';
+    l.textContent = '🔗 Site';
+  };
+  const [lienZoom, lienExpat] = liens.querySelectorAll('a');
+  paire(zi[0], lienZoom); paire(btn, lienExpat); liens.remove();
+
   btn.onclick = () => {
     const ov = document.createElement('div'); ov.className = 'zi-ov';
     ov.innerHTML = `<div class="zi-box"><h3>📄 Importer une autre source</h3>
