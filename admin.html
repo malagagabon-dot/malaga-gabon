@@ -90,6 +90,19 @@
     .photo-defaut-cadre.photo-annonce-indiv-ajout:hover { background: #F0F2F5; }
   </style>
 <style>.login-error.hidden,.login-success.hidden{display:none!important}</style>
+<!-- mg-attente -->
+<style>.mg-attente .login-box{visibility:hidden}</style>
+<script>
+(function () {
+  var r = document.documentElement;
+  function montrer() { r.classList.remove("mg-attente"); }
+  r.classList.add("mg-attente");
+  window.addEventListener("load", function () {
+    try { firebase.auth().onAuthStateChanged(montrer); } catch (e) { montrer(); }
+  });
+  setTimeout(montrer, 6000);
+})();
+</script>
 </head>
 <body>
 
