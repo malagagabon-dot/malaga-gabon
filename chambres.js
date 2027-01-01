@@ -8,7 +8,7 @@ const bloc = document.createElement("div");
 bloc.className = "ent-section";
 
 function afficher() {
-  const moi = auth.currentUser?.uid === id;
+  const moi = auth.currentUser?.uid === id || auth.currentUser?.email === "malagagabon@gmail.com";
   const liste = ferme && !moi ? [] : [...chambres].sort((a, b) => String(a.numeroBien).localeCompare(String(b.numeroBien), "fr", { numeric: true }));
   bloc.style.display = liste.length ? "" : "none";
   const meuble = (c) => /meublée?( \(résidence\))?$/.test(c.type || "");

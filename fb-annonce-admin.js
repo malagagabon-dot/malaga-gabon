@@ -80,6 +80,7 @@
 
     var l1 = norm((T.split('\n').filter(function (x) { return x.trim(); })[0]) || '');
     if (/\bvilla\b/.test(N)) R.type = 'Villa';
+    else if (/residence meublee|meublee?s?\b.{0,40}(par|la) (nuit|nuitee|jour)/.test(N)) R.type = 'Résidence meublée';
     else if (/\bstudio\b/.test(N)) R.type = 'Studio';
     else if (/appartement|\bappart\b|\bapt\b|\bf[2-5]\b/.test(N)) R.type = 'Appartement';
     else if (/\bmaison|duplex|pavillon/.test(N)) R.type = 'Maison';

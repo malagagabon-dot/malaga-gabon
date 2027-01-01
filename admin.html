@@ -654,7 +654,7 @@
       </div>
     </div>
     <!-- Champ caché partagé, utilisé par le bouton "📷 Photo" de chaque ligne
-         (voir ouvrirImportPhotoCompte / onFichierImportPhotoCompte dans admin.js?v=1798300001) -->
+         (voir ouvrirImportPhotoCompte / onFichierImportPhotoCompte dans admin.js?v=1798400001) -->
     <input type="file" id="fileImportPhotoCompte" accept="image/*" style="display:none;" onchange="onFichierImportPhotoCompte(this)">
   </div>
 
@@ -1475,7 +1475,18 @@
             <option data-i18n>Bureau</option>
             <option data-i18n>Local commercial</option>
             <option data-i18n>Box</option>
+            <option>Résidence meublée</option>
           </select>
+        </div>
+        <div class="form-group" id="pubGroupeResidence" style="display:none;">
+          <label>Type de logement</label>
+          <select id="pubResModele"><option>Studio</option><option>F2</option><option>F3</option><option>F4</option><option>F5 et plus</option></select>
+          <label>Tarif par (le prix ci-dessous suit ce choix)</label>
+          <select id="pubResUnite"><option value="nuit">Nuit</option><option value="semaine">Semaine</option><option value="mois">Mois</option></select>
+          <label>Caution (FCFA)</label>
+          <input type="number" id="pubResCaution" min="0">
+          <label>Séjour minimum (nuits)</label>
+          <input type="number" id="pubResDureeMin" min="1">
         </div>
         <div class="form-group">
           <label data-i18n>Ville *</label>
@@ -1502,7 +1513,7 @@
           <input type="text" id="pubArrondissement" placeholder="Ex: 2e arrondissement" data-i18n-ph />
         </div>
         <div class="form-group">
-          <label data-i18n>Prix mensuel (FCFA) *</label>
+          <label data-i18n>Prix (FCFA) *</label>
           <input type="number" id="pubPrix" placeholder="Ex: 150000" data-i18n-ph />
         </div>
         <div class="form-group">
@@ -1621,6 +1632,7 @@
           <option data-i18n>Box</option>
           <option data-i18n>Chambre d'hôtel</option>
           <option data-i18n>Chambre de motel</option>
+          <option>Chambre d'auberge</option>
           <option>Résidence meublée</option>
         </select>
       </div>
@@ -1857,16 +1869,16 @@
 
 <!-- Firebase -->
 <!-- Pont ES module → global : expose les listes de référence de malaga-reference.js
-     à admin.js?v=1798300001 (script classique) via window.MALAGA_REF. Les scripts "module" sont
+     à admin.js?v=1798400001 (script classique) via window.MALAGA_REF. Les scripts "module" sont
      différés automatiquement par le navigateur et s'exécutent avant DOMContentLoaded,
-     donc window.MALAGA_REF est garanti disponible quand admin.js?v=1798300001 l'utilise. -->
+     donc window.MALAGA_REF est garanti disponible quand admin.js?v=1798400001 l'utilise. -->
 <script type="module">
   // Branche le moteur de traduction FR/EN partagé : nav.js applique
   // automatiquement la langue mémorisée à tout élément [data-i18n] dès son
   // chargement, puis à chaque bascule (déclenchée depuis Paramètres ou le
   // menu ☰ du site public — la topbar admin n'a plus de bouton dédié depuis
   // que l'icône 🌐 y a été remplacée par la cloche d'alertes 🔔, gérée
-  // directement dans admin.js?v=1798300001). Les autres init (drawer, favoris, centre
+  // directement dans admin.js?v=1798400001). Les autres init (drawer, favoris, centre
   // d'alertes utilisateur...) que nav.js tente au passage sont sans effet ici
   // (aucun élément correspondant dans admin.html) et n'empêchent jamais ce
   // chargement de fonctionner.
@@ -1889,10 +1901,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-check-compat.js"></script>
 <script src="firebase-config-compat.js"></script>
 <script src="categories-couleurs.js?v=1798300001"></script>
-<script src="admin.js?v=1798300001"></script>
-<script src="reservations-admin.js?v=1798300001"></script>
+<script src="admin.js?v=1798400001"></script>
+<script src="reservations-admin.js?v=1798400001"></script>
 <script src="guide.js?v=1792402174" defer></script>
-<script src="admin-sync.js?v=3" defer></script>
+<script src="admin-sync.js?v=1798400001" defer></script>
 <script type="module">
 import { auth, db, doc, getDoc, setDoc, serverTimestamp } from "./firebase-config.js";
 import { TYPES_BIEN, EQUIPEMENTS, COMMUNES } from "./malaga-reference.js";
@@ -1909,8 +1921,8 @@ initZoomImport({ db, auth, doc, getDoc, setDoc, serverTimestamp, ref: { TYPES_BI
 <script src="admin-archives.js?v=1797946489"></script>
 <script src="pub-stabilite.js?v=1"></script>
 <script src="admin-engagement.js?v=1797266413"></script>
-<script src="securite-admin.js?v=1798300001"></script>
-<script src="fb-annonce-admin.js?v=1798300001"></script>
+<script src="securite-admin.js?v=1798400001"></script>
+<script src="fb-annonce-admin.js?v=1798400001"></script>
 <script type="module" src="admin-nettoyage.js?v=1797361859"></script>
 <script type="module" src="fb-annonce-public.js?v=1797940909"></script>
 <script src="admin-paiements.js?v=1797957039228"></script>

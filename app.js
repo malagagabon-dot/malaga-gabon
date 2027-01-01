@@ -107,7 +107,7 @@ const HEBERGEMENT_OPTIONS = {
   "hotel": { vendeur: "hotel", type: "Chambre d'hôtel" },
   "motel": { vendeur: "hotel", type: "Chambre de motel" },
   "auberge": { vendeur: "hotel", type: "Chambre d'auberge" },
-  "residence": { vendeur: "hotel", type: "Résidence meublée" }
+  "residence": { vendeur: "", type: "Résidence meublée" }
 };
 
 function onChangeHebergement() {

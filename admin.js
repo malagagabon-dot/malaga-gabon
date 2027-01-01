@@ -1197,7 +1197,7 @@ function demarrerEcouteLikes() {
    CLASSEMENT DES LIKES
 ══════════════════════════════════════════════════════════ */
 let alUneType = '';
-const TYPES_ALUNE = ['Maison','Villa','Appartement','Studio','Chambre',"Chambre d'hôtel",'Chambre de motel','Bureau','Local commercial','Box',"Chambre d'auberge"];
+const TYPES_ALUNE = ['Résidence meublée','Maison','Villa','Appartement','Studio','Chambre',"Chambre d'hôtel",'Chambre de motel','Bureau','Local commercial','Box',"Chambre d'auberge"];
 function normAlUne(s) { return String(s).toLowerCase().replace(/’/g, "'").trim(); }
 function typeAlUne(a) {
   const cles = ['type','typeBien','typeLogement','categorie','category'];
@@ -1846,7 +1846,7 @@ function republierAnnonce(id) {
 }
 
 function trierEtGrouperAnnonces(data) {
-  const ORDRE = ['Annonces Facebook','Maison','Appartement','Studio','Villa','Chambre','Bureau','Local commercial','Box','Hôtel','Motel','Auberge'];
+  const ORDRE = ['Annonces Facebook','Maison','Appartement','Studio','Villa','Chambre','Bureau','Local commercial','Box','Hôtel','Motel','Auberge','Résidence meublée'];
   const ms = (a) => { const d = a.dateCreation; if (!d) return 0; if (d.toMillis) return d.toMillis(); if (d.seconds) return d.seconds * 1000; const t = new Date(d).getTime(); return isNaN(t) ? 0 : t; };
   const groupes = {};
   data.forEach(a => { const t = String(texte(a, 'type') || '').trim() || (a.sourceFacebook ? 'Annonces Facebook' : 'Autres'); (groupes[t] = groupes[t] || []).push(a); });
@@ -1948,7 +1948,7 @@ function filtrerAnnonces() {
 function voirAnnonce(id) {
   const a = annoncesData.find(x => x.id === id);
   if (!a) return;
-  alert(`${texte(a, 'titre', 'title')}\n${texte(a, 'commune', 'ville')} — ${nombre(a, 'prix', 'prixMensuel', 'loyer').toLocaleString()} FCFA/mois\nStatut : ${texte(a, 'statut', 'disponibilite')}`);
+  alert(`${texte(a, 'titre', 'title')}\n${texte(a, 'commune', 'ville')} — ${nombre(a, 'prix', 'prixMensuel', 'loyer').toLocaleString()} FCFA/${a.type === 'Résidence meublée' ? (a.uniteTarif || 'nuit') : 'mois'}\nStatut : ${texte(a, 'statut', 'disponibilite')}`);
 }
 
 function supprimerAnnonce(id) {
@@ -3171,7 +3171,8 @@ const TYPES_PHOTOS_DEFAUT = [
   { slug: 'box', label: 'Box', icone: '📦' },
   { slug: 'hotel', label: 'Hôtel', icone: '🏨' },
   { slug: 'motel', label: 'Motel', icone: '🅿️' },
-  { slug: 'auberge', label: 'Auberge', icone: '🏘️' }
+  { slug: 'auberge', label: 'Auberge', icone: '🏘️' },
+  { slug: 'residence_meublee', label: 'Résidence meublée', icone: '🛋️' }
 ];
 let photosDefautCache = {};
 let photosDefautChargees = false;
@@ -4374,6 +4375,8 @@ function adapterPubFormulaireAuType() {
   const gSdb = document.getElementById('pubGroupeSdb');
   if (gChambres) gChambres.style.display = residentiel ? '' : 'none';
   if (gSdb) gSdb.style.display = residentiel ? '' : 'none';
+  const gRes = document.getElementById('pubGroupeResidence');
+  if (gRes) gRes.style.display = document.getElementById('pubType').value === 'Résidence meublée' ? '' : 'none';
   if (!residentiel) {
     if (document.getElementById('pubChambres')) document.getElementById('pubChambres').value = '';
     if (document.getElementById('pubSdb')) document.getElementById('pubSdb').value = '';
@@ -4411,6 +4414,12 @@ function publierAnnonce() {
   const residentiel = TYPES_RESIDENTIELS_ADMIN.includes(type);
   const nouvelleAnnonce = {
     titre, type, commune, quartier, arrondissement,
+    ...(type === 'Résidence meublée' ? {
+      modele: document.getElementById('pubResModele').value,
+      uniteTarif: document.getElementById('pubResUnite').value,
+      caution: parseInt(document.getElementById('pubResCaution').value) || null,
+      dureeMin: parseInt(document.getElementById('pubResDureeMin').value) || null
+    } : {}),
     prix: parseInt(prix) || 0,
     surface: parseInt(document.getElementById('pubSurface').value) || 0,
     chambres: residentiel ? (parseInt(document.getElementById('pubChambres').value) || 0) : 0,
@@ -4457,6 +4466,8 @@ function resetForm() {
   document.getElementById('pubSurface').value = '';
   document.getElementById('pubChambres').value = '';
   document.getElementById('pubSdb').value = '';
+  document.getElementById('pubResCaution').value = '';
+  document.getElementById('pubResDureeMin').value = '';
   adapterPubFormulaireAuType();
   document.getElementById('pubProprioNom').value = '';
   document.getElementById('pubProprioEmail').value = '';

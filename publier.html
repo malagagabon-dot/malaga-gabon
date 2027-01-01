@@ -411,7 +411,8 @@
     let profilCourant = null;
     protegerPage(async (user) => {
       utilisateurCourant = user;
-      profilCourant = await getProfil(user.uid);
+      const pour = user.email === "malagagabon@gmail.com" && new URLSearchParams(location.search).get("pour");
+      profilCourant = await getProfil(pour || user.uid);
       initialiserListeType();
     }, "proprietaire");
 

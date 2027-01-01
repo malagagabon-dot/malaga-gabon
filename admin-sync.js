@@ -60,7 +60,7 @@ function review(fresh,u,s){
           chambres:res?(a.chambres||null):null,salons:null,sdb:null,douches:null,cuisineType:'',doucheType:'',
           etat:'Bon état',numeroBien:'',etage:'',vue:'',cloture:!!a.cloture,materiau:'',terrasse:!!a.terrasse,carreaux:false,couleurMurale:'',
           eau:'',electricite:'',compteur:'',equipements:[],moyensPaiement:[],
-          uniteTarif:'mois',capacitePersonnes:null,typeLit:'',nbChambresCategorie:null,
+          uniteTarif:type==='Résidence meublée'?'nuit':'mois',capacitePersonnes:null,typeLit:'',nbChambresCategorie:null,
           photos:[photoUrl(type)],video:'',statut:'disponible',vues:0,dateCreation:ts,dateModification:ts});
       });
       await batch.commit();
