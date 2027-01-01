@@ -185,7 +185,7 @@ export function initSourceImport({ db, auth, doc, getDoc, setDoc, serverTimestam
   };
 
   function preview(out, list, name, url) {
-    const row = (a, i) => `<div class="zi-row"><input type="checkbox" data-i="${i}" ${a.incomplete ? '' : 'checked'}><div style="flex:1;min-width:0">
+    const row = (a, i) => `<div class="zi-row"><input type="checkbox" data-i="${i}" ${!a.incomplete || a.lien ? 'checked' : ''}><div style="flex:1;min-width:0">
       <input type="text" class="zi-t" value="${esc(a.titre)}"><input type="text" class="zi-q" value="${esc(a.quartier)}" placeholder="Quartier ?">
       <select class="zi-c">${TYPES.map(([k, l]) => `<option value="${k}" ${k === a.type ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <select class="zi-m"><option value="location">Location</option><option value="vente" ${a.mode === 'vente' ? 'selected' : ''}>Vente</option></select>
