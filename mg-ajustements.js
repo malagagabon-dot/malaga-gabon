@@ -19,7 +19,14 @@
   }
   document.addEventListener("click", function (e) {
     if (!e.target.closest) return;
-    if (e.target.closest("#alertesPrefsToggle")) { reglages = !reglages; setTimeout(appliquer, 0); }
+    if (e.target.closest("#alertesPrefsToggle")) {
+      if (!document.querySelector("#alertesPrefsBloc input") && window.malagaPrefs) {
+        e.preventDefault(); e.stopImmediatePropagation(); reglages = false;
+        document.getElementById("alertesPanel").classList.remove("ouvert");
+        window.malagaPrefs(); return;
+      }
+      reglages = !reglages; setTimeout(appliquer, 0);
+    }
     else if (e.target.closest("#btnAlertes")) { reglages = false; setTimeout(appliquer, 0); }
     /* 4. Avatar : ouvre le profil si connecte */
     var a = e.target.closest("#btnCompte");
