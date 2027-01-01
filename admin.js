@@ -273,6 +273,7 @@ function onLoginSuccess(user) {
   // directement la page dédiée pour que l'admin puisse valider en un clic
   // après discussion et réception du paiement.
   const paramsAdmin = new URLSearchParams(location.search);
+  if (paramsAdmin.get('page') === 'utilisateurs') showPage('utilisateurs');
   const qrDemandeUid = paramsAdmin.get('qrDemande');
   if (qrDemandeUid) {
     showPage('codesqr');

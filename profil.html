@@ -494,7 +494,7 @@
   <script type="module">
     import { auth, db, doc, getDoc, updateDoc, collection, query, where, onSnapshot, serverTimestamp, addDoc } from "./firebase-config.js";
     import { protegerPage, majProfil, deconnecter, enregistrerVerificationIdentite } from "./auth.js";
-    import { getFavoris } from "./nav.js?v=1796600001";
+    import { getFavoris } from "./nav.js?v=1798500001";
     import { getIconeType, formatPrix, escapeHTML } from "./malaga-reference.js";
     import { numeroMembre, numeroAnnonce, dessinerQRCode, qrCodeVersDataURL } from "./malaga-id.js";
     import { enregistrerVisite } from "./tracking.js";
@@ -1417,9 +1417,9 @@
   <footer class="footer">
     <div class="brand" data-i18n>MALAGA 🇬🇦</div>
   </footer>
-  <script type="module" src="nav.js?v=1796600001"></script>
+  <script type="module" src="nav.js?v=1798500001"></script>
 <script src="malaga-notif-pro.js?v=1796556013" defer></script>
-<script src="malaga-notif-panel.js?v=1796556789" defer></script>
+<script src="malaga-notif-panel.js?v=1798500001" defer></script>
 <script src="malaga-notif-flux.js?v=1" defer></script>
 <script src="identite-import.js?v=1"></script>
 
@@ -1479,6 +1479,7 @@
   }
   if (sp) new MutationObserver(majProprio).observe(sp, { attributes: true, attributeFilter: ["style"] });
   activer(actif); majProprio();
+  if (new URLSearchParams(location.search).get("verifierQR")) { choisi = true; activer("compte"); }
   [["statFavoris", "chercheur", groupes.chercheur[0]], ["statRdv", "chercheur", groupes.chercheur[1]],
    ["statAnnonces", "proprio", sp], ["statLikesRecus", "proprio", $("sectionLikesRecus")]].forEach(([id, k, cible]) => {
     const c = $(id) && $(id).closest(".stat-carte");

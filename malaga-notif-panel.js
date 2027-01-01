@@ -72,13 +72,14 @@
   }
   window.malagaNotifPanel={ouvrir:ouvrir};
 
-  /* intercepte la cloche et le lien du menu avant le code existant */
+  window.malagaPrefs=ouvrir;
+  /* intercepte le lien du menu avant le code existant */
   document.addEventListener('click',function(e){
     if(bypass||!e.target.closest)return;
     if(e.target.closest('#mnPanel'))return;
     var el=e.target.closest('#drawerNotifs,button,a,[role="button"]');if(!el)return;
     var tx=(el.textContent||'').trim();
-    if(el.id==='drawerNotifs'||(tx.indexOf('🔔')===0&&tx.length<=3)){
+    if(el.id==='drawerNotifs'||(el.id!=='btnAlertes'&&tx.indexOf('🔔')===0&&tx.length<=3)){
       e.preventDefault();e.stopImmediatePropagation();ouvrir();
     }
   },true);

@@ -781,9 +781,10 @@ function initCentreAlertesInvite() {
   document.querySelectorAll("#badgeAlertesHeader").forEach(b => { b.textContent = ""; b.style.display = "none"; });
   const panel = construirePanneauAlertes();
   panel.innerHTML = `
-    <div class="alertes-titre">🔔 Alertes</div>
+    <div class="alertes-titre" style="display:flex;align-items:center;justify-content:space-between;"><span>🔔 Alertes</span><button type="button" id="alertesReglagesInvite" aria-label="Paramètres" style="border:0;background:none;font-size:20px;padding:0 4px;cursor:pointer;">⚙️</button></div>
     <div class="alertes-vide">Connectez-vous pour voir vos alertes (likes, demandes de visite...).</div>
   `;
+  document.getElementById("alertesReglagesInvite")?.addEventListener("click", () => window.malagaPrefs?.());
 }
 
 function initCentreAlertes(uid, profil) {
@@ -862,7 +863,7 @@ function rendreCentreAlertes(uid) {
   alertesEtatCourant.comptes.forEach(u => {
     const pro = u.compteType === "hotel" || u.compteType === "entreprise";
     items.push({
-      id: `compte-${u.id}`, lien: pro ? `admin.html?hotel=${encodeURIComponent(u.id)}` : "admin.html", icone: "👤",
+      id: `compte-${u.id}`, lien: pro ? `admin.html?hotel=${encodeURIComponent(u.id)}` : "admin.html?page=utilisateurs", icone: "👤",
       texte: `Nouveau compte : ${u.raisonSociale || u.nom || u.email}${pro ? " (à valider)" : ""}`, date: u.dateCreation
     });
   });
@@ -877,7 +878,7 @@ function rendreCentreAlertes(uid) {
 
   const panel = construirePanneauAlertes();
   panel.innerHTML = `
-    <div class="alertes-titre">🔔 Alertes</div>
+    <div class="alertes-titre" style="display:flex;align-items:center;justify-content:space-between;"><span>🔔 Alertes</span><button type="button" id="alertesPrefsToggle" aria-label="Paramètres" style="border:0;background:none;font-size:20px;padding:0 4px;cursor:pointer;">⚙️</button></div>
     <div class="alertes-liste">
       ${items.length ? items.slice(0, 20).map(it => `
         <a href="${it.lien}" class="alertes-item${vues.has(it.id) ? "" : " non-vue"}" data-alerte-id="${it.id}">
@@ -885,12 +886,13 @@ function rendreCentreAlertes(uid) {
           <span class="alertes-texte">${escapeHTML(it.texte)}</span>
         </a>`).join("") : `<div class="alertes-vide">Aucune alerte pour l'instant.</div>`}
     </div>
-    <button type="button" class="alertes-prefs-toggle" id="alertesPrefsToggle">⚙️ Choisir mes alertes</button>
     <div class="alertes-prefs" id="alertesPrefsBloc" style="display:none;">
       <label><input type="checkbox" id="prefAlerteLikes" ${prefs.likes ? "checked" : ""}> ❤️ Likes reçus</label>
       <label><input type="checkbox" id="prefAlerteVisites" ${prefs.visites ? "checked" : ""}> 📅 Demandes de visite</label>
       <label><input type="checkbox" id="prefAlerteQR" ${prefs.qr ? "checked" : ""}> 🔲 Code QR premium</label>
+      <button type="button" class="alertes-prefs-toggle" id="alertesReglages">📳 Sons et notifications du téléphone</button>
     </div>`;
+  document.getElementById("alertesReglages")?.addEventListener("click", () => window.malagaPrefs?.());
 
   panel.querySelectorAll(".alertes-item").forEach(el => {
     el.addEventListener("click", () => marquerAlerteVue(uid, el.dataset.alerteId));
