@@ -1929,6 +1929,7 @@ function afficherDetail(a) {
           ${numeroWhatsApp ? `<a href="https://wa.me/${numeroWhatsApp}?text=${texteWhatsAppContact}" target="_blank" class="btn btn-vert">💬 WhatsApp</a>` : ""}
           ${(a.proprietaireTel || a.tel || a.whatsapp) ? `<a href="tel:${escapeHTML(a.proprietaireTel || a.tel || a.whatsapp)}" class="btn btn-bleu">📞 Appeler</a>` : ""}
           ${a.proprietaireEmail ? `<a href="mailto:${escapeHTML(a.proprietaireEmail)}" class="btn btn-outline">✉️ Email</a>` : ""}
+          ${a.source === "externe" && !numeroWhatsApp && !a.proprietaireTel && !a.tel && /^https?:\/\//i.test(a.origineUrl || "") ? `<a href="${escapeHTML(a.origineUrl)}" target="_blank" rel="noopener" class="btn btn-vert">🔗 Contacter sur le site d'origine</a>` : ""}
           <button type="button" class="btn btn-outline" onclick="window.ouvrirSignalementAnnonce && window.ouvrirSignalementAnnonce('${escapeHTML(String(a.id))}', ${escapeHTML(JSON.stringify(a.titre || ""))})">🚩 Signaler</button>
         </div>
       </div>

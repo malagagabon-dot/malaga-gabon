@@ -7,10 +7,47 @@ const TYPES = [['studio','Studios',/studio/i],['chambre','Chambres',/chambre/i],
 const PHONE = /(?:(?:\+|00)\s?241[\s.-]?0?|\b0)[1-9]\d?(?:[\s.-]?\d{2}){3}\b/g;
 const PRIX = /(\d{1,3}(?:[\s.,]\d{3})+|\d{4,})\s*(?:F\s?CFA|FCFA|XAF|francs|F\b)/i;
 const QUARTIERS = /\b(Akanda|Angondj[ée]|Owendo|Alenakiri|Louis|Glass|Nzeng[- ]Ayong|PK\s?\d+|Charbonnages|Batterie IV|Lalala|Oloumi|Sotega|Mindoub[ée]|Okala|Sabli[èe]re|London|Nombakele|Akebe|Bikel[ée]|IAI)\b/i;
+const PRIX_FR = /(?:\bFr|FCFA|XAF)\.?[ \t]*(\d{1,3}(?:[\s.,]\d{3})+|\d{4,})/i;
+const PIED = /^(maison|appartement|villa|studio|chambre|terrain|local|bureau|garage)[^,]{0,30} à (louer|vendre), *\d+ *chambres?/i;
+const BRUIT = /^(il y a|la semaine|le mois|l'année|hier|aujourd|trier|dernières|filtrer|recevez|liens utiles|https?:|\d+ *\/ *\d+$)|expat\.com|à (louer|vendre) \d+/i;
+const slug = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/* Pages Expat.com : chaque carte se termine par « Maison à louer, 2 chambres… ». */
+function parseExpat(lines) {
+  const out = []; let card = [];
+  for (const l of lines) {
+    if (!l || BRUIT.test(l)) continue;
+    const f = l.match(PIED);
+    if (!f) { card.push(l); continue; }
+    const noms = card.filter((x) => !PRIX_FR.test(x) && !/^(libreville|port[- ]gentil|franceville)$/i.test(x));
+    const titre = (noms[noms.length - 1] || '').replace(/ *(libreville|port[- ]gentil|franceville)$/i, '').trim();
+    if (titre) {
+      const a = parseOne([titre, ...card.filter((x) => PRIX_FR.test(x)).slice(0, 1), l].join('. '));
+      if (a) {
+        a.titre = titre.slice(0, 70);
+        a.mode = f[2].toLowerCase() === 'vendre' ? 'vente' : 'location';
+        a.slug = slug(titre);
+        out.push(a);
+      }
+    }
+    card = [];
+  }
+  return out;
+}
+
 const NUMS = { un:1, une:1, deux:2, trois:3, quatre:4, cinq:5 };
 
 /* Découpe : une ligne vide ou un titre « N. » sépare ; un téléphone termine une annonce. */
-export function parseAds(text) {
+export function parseAds(text, liens = []) {
+  const lignes = text.split('\n').map((x) => x.replace(/\s+/g, ' ').trim());
+  if (lignes.filter((x) => PIED.test(x)).length >= 2) {
+    const reste = [...liens];
+    return parseExpat(lignes).map((a) => {
+      const i = reste.findIndex((u) => slug(u.split('/').pop().replace(/^\d+-|\.html.*$/g, '')) === a.slug);
+      if (i >= 0) a.lien = reste.splice(i, 1)[0];
+      return a;
+    });
+  }
   const blocks = []; let cur = [], tel = false;
   const push = () => { if (cur.length) blocks.push(cur.join(' ')); cur = []; tel = false; };
   for (const raw of text.split('\n')) {
@@ -31,7 +68,7 @@ function parseOne(b) {
   let type = found[0][0];
   /* « 2 chambres » décrit le logement, ce n'est pas la catégorie */
   if (type === 'chambre' && found[1] && /(\d+|deux|trois|quatre)\s+chambres/i.test(b)) type = found[1][0];
-  const pm = b.match(PRIX);
+  const pm = b.match(PRIX) || b.match(PRIX_FR);
   const prix = pm ? parseInt(pm[1].replace(/\D/g, ''), 10) : null;
   const tels = [...new Set((b.match(PHONE) || []).map(normPhone).filter(Boolean))];
   const num = (re) => { const m = b.match(re); return m ? (+m[1] || NUMS[m[1].toLowerCase()] || null) : null; };
@@ -50,7 +87,7 @@ function parseOne(b) {
   };
 }
 
-async function pdfText(buf) {
+async function pdfText(buf, liens) {
   if (!window.pdfjsLib) await new Promise((ok, ko) => {
     const s = document.createElement('script'); s.src = PDFJS + 'pdf.min.js';
     s.onload = ok; s.onerror = () => ko(new Error('Chargement pdf.js impossible')); document.head.appendChild(s);
@@ -58,7 +95,11 @@ async function pdfText(buf) {
   const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
   const pdf = await lib.getDocument({ data: buf }).promise; let out = '';
   for (let n = 1; n <= pdf.numPages; n++) {
-    const { items } = await (await pdf.getPage(n)).getTextContent();
+    const page = await pdf.getPage(n);
+    for (const an of await page.getAnnotations()) {
+      if (an.url && /expat\.com\/.*\/\d+-[^/]+\.html/.test(an.url) && !liens.includes(an.url)) liens.push(an.url);
+    }
+    const { items } = await page.getTextContent();
     let y = null;
     for (const it of items) {
       if (!it.str.trim()) { out += ' '; continue; }
@@ -133,9 +174,10 @@ export function initSourceImport({ db, auth, doc, getDoc, setDoc, serverTimestam
       if (!name || !file) return say('Indiquez le nom de la source et choisissez un PDF.');
       say('⏳ Lecture du PDF…');
       try {
-        const text = await pdfText(await file.arrayBuffer());
+        const liens = [];
+        const text = await pdfText(await file.arrayBuffer(), liens);
         if (!text.trim()) return say('Ce PDF ne contient que des images : aucun texte à lire.');
-        const list = parseAds(text);
+        const list = parseAds(text, liens);
         if (!list.length) return say('Aucune annonce immobilière détectée.');
         preview(out, list, name, $('siUrl').value.trim());
       } catch (e) { say('❌ ' + e.message); }
@@ -147,7 +189,7 @@ export function initSourceImport({ db, auth, doc, getDoc, setDoc, serverTimestam
       <input type="text" class="zi-t" value="${esc(a.titre)}"><input type="text" class="zi-q" value="${esc(a.quartier)}" placeholder="Quartier ?">
       <select class="zi-c">${TYPES.map(([k, l]) => `<option value="${k}" ${k === a.type ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <select class="zi-m"><option value="location">Location</option><option value="vente" ${a.mode === 'vente' ? 'selected' : ''}>Vente</option></select>
-      <small>${a.incomplete ? '⚠️ ' : ''}${a.prix ? a.prix.toLocaleString('fr-FR') + ' FCFA' : 'prix ?'} · ${esc(a.telephone || 'sans contact')}</small>
+      <small>${a.incomplete ? '⚠️ ' : ''}${a.prix ? a.prix.toLocaleString('fr-FR') + ' FCFA' : 'prix ?'} · ${esc(a.telephone || 'sans contact')}${a.lien ? ' · 🔗 lien trouvé' : ''}</small>
       <details><summary>Texte</summary><small>${esc(a.description)}</small></details></div></div>`;
     out.innerHTML = `<div class="zi-msg"><b>${list.length}</b> annonce(s). Vérifiez, corrigez, cochez. ⚠️ = prix ou contact manquant.</div>` +
       TYPES.map(([k, label]) => {
@@ -167,9 +209,9 @@ export function initSourceImport({ db, auth, doc, getDoc, setDoc, serverTimestam
         try {
           const d = doc(db, 'annonces', 'src-' + a.ref);
           if ((await getDoc(d)).exists()) { dup++; continue; }
-          await setDoc(d, { ...mapDoc(a, { owner, ref, serverTimestamp, sourceUrl: url, meta: {} }),
+          await setDoc(d, { ...mapDoc(a, { owner, ref, serverTimestamp, sourceUrl: a.lien || url, meta: {} }),
             proprietaireNom: 'Annonceur', description: a.description,
-            source: 'externe', sourceNom: '', sourceUrl: '', origineNom: name, origineUrl: url, sourceDate: new Date().toLocaleDateString('fr-FR') });
+            source: 'externe', sourceNom: '', sourceUrl: '', origineNom: name, origineUrl: a.lien || url, sourceDate: new Date().toLocaleDateString('fr-FR') });
           ok++; saved.push(a);
         } catch (e) { console.error(e); ko++; }
       }
