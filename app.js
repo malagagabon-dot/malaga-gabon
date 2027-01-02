@@ -1932,6 +1932,7 @@ function afficherDetail(a) {
           ${a.source === "externe" && !numeroWhatsApp && !a.proprietaireTel && !a.tel && /^https?:\/\//i.test(a.origineUrl || "") ? `<a href="${escapeHTML(a.origineUrl)}" target="_blank" rel="noopener" class="btn btn-vert">🔗 Contacter sur le site d'origine</a>` : ""}
           <button type="button" class="btn btn-outline" onclick="window.ouvrirSignalementAnnonce && window.ouvrirSignalementAnnonce('${escapeHTML(String(a.id))}', ${escapeHTML(JSON.stringify(a.titre || ""))})">🚩 Signaler</button>
         </div>
+        ${a.statut !== "occupe" && !estHebergementHotel(a.type) ? `<button type="button" class="btn btn-outline" style="width:100%;margin-top:10px;" onclick="window.signalerDejaLoue && window.signalerDejaLoue('${escapeHTML(String(a.id))}', ${escapeHTML(JSON.stringify(a.titre || ""))})">Signaler : logement déjà loué</button>` : ""}
       </div>
     </div>
   `;
