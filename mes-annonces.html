@@ -663,13 +663,13 @@
         `;
 
         import("./expiration.js").then(({ exempteur, JOURS }) => {
-          if (a.statut !== "disponible") return;
+          if (a.statut !== "disponible" && !a.archivee) return;
           const zone = document.createElement("div");
           zone.style.cssText = "width:100%;flex-basis:100%;margin-top:8px;font-size:13px";
           const info = document.createElement("div");
           const d = (a.dateConfirmation || a.dateCreation)?.toDate?.();
           const reste = d ? Math.ceil(JOURS - (Date.now() - d.getTime()) / 86400000) : JOURS;
-          if (!exempteur()(a)) {
+          if (a.statut === "disponible" && !exempteur()(a)) {
             info.textContent = reste > 0 ? `⏳ En ligne encore ${reste} jour(s)` : "⚠️ Annonce expirée : confirmez qu'elle est toujours disponible";
             const b = document.createElement("button");
             b.type = "button"; b.className = "btn btn-vert"; b.style.marginTop = "6px";
@@ -693,6 +693,17 @@
           };
           label.appendChild(champ);
           zone.appendChild(label);
+          const arch = document.createElement("button");
+          arch.type = "button"; arch.className = "btn btn-outline"; arch.style.marginTop = "8px";
+          const archivee = a.archivee && a.statut !== "disponible";
+          arch.textContent = archivee ? "♻️ Réactiver" : "🗄️ Archiver";
+          arch.onclick = async () => {
+            if (!confirm(archivee ? "Remettre cette annonce en ligne ?" : "Archiver ? L'annonce ne sera plus publique, sans être supprimée.")) return;
+            const maj = archivee ? { statut: "disponible", archivee: false, dateConfirmation: serverTimestamp() } : { statut: "occupe", archivee: true };
+            try { await updateDoc(doc(db, "annonces", a.id), { ...maj, dateModification: serverTimestamp() }); }
+            catch (err) { console.error(err); alert("Action impossible. Réessayez."); }
+          };
+          zone.appendChild(arch);
           ligne.appendChild(zone);
         });
         ligne.querySelectorAll(".toggle-statut button").forEach(btn => {

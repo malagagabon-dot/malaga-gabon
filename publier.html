@@ -683,6 +683,14 @@
         item.className = "previsu-item";
         item.innerHTML = `<img src="${URL.createObjectURL(f)}"><button type="button" class="suppr">✕</button>`;
         item.querySelector(".suppr").onclick = () => { photosFichiers.splice(i, 1); rafraichirPrevisuPhotos(); };
+        if (i > 0) {
+          const g = document.createElement("button");
+          g.type = "button"; g.textContent = "◀"; g.title = "Avancer cette photo";
+          g.style.cssText = "position:absolute;left:4px;bottom:4px;z-index:2;background:#009E60;color:#fff;border:0;border-radius:8px;padding:4px 9px";
+          g.onclick = (ev) => { ev.stopPropagation(); [photosFichiers[i - 1], photosFichiers[i]] = [photosFichiers[i], photosFichiers[i - 1]]; rafraichirPrevisuPhotos(); };
+          item.style.position = "relative";
+          item.appendChild(g);
+        }
         previsuPhotos.appendChild(item);
       });
     }
@@ -729,6 +737,19 @@
       erreurMsg.classList.remove("visible");
 
       const modeFacebook = typeof window.fbLienCourant === "function" && !!window.fbLienCourant();
+      {
+        const avis = [];
+        if (photosFichiers.length > 0 && photosFichiers.length < 3) avis.push("Moins de 3 photos : l'annonce sera moins convaincante.");
+        if (document.getElementById("description").value.trim().length < 30) avis.push("La description est très courte.");
+        try {
+          const { auth, db, collection, query, where, getDocs } = await import("./firebase-config.js");
+          const snap = await getDocs(query(collection(db, "annonces"), where("proprietaireId", "==", auth.currentUser.uid)));
+          const titre = document.getElementById("titre").value.trim().toLowerCase();
+          const prix = Number(document.getElementById("prix").value);
+          if (snap.docs.some(d => (d.data().titre || "").trim().toLowerCase() === titre && d.data().prix === prix)) avis.push("Vous avez déjà une annonce avec ce titre et ce prix (doublon possible).");
+        } catch (err) { console.warn("Controle doublon :", err); }
+        if (avis.length && !confirm(avis.join("\n") + "\n\nPublier quand même ?")) return;
+      }
       if (photosFichiers.length === 0 && !modeFacebook) {
         erreurMsg.textContent = "Ajoutez au moins une photo.";
         erreurMsg.classList.add("visible");

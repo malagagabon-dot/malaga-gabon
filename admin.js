@@ -4302,7 +4302,7 @@ function loadSignalements() {
     tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Aucun signalement</td></tr>';
     return;
   }
-  tbody.innerHTML = signalementsData.map(s => `
+  tbody.innerHTML = filtrerSignalements(tbody).map(s => `
     <tr>
       <td style="font-size:12px;">${escapeHTML(formaterDate(champ(s, 'dateCreation', 'date')))}</td>
       <td style="font-weight:600;">${escapeHTML(texte(s, 'type'))}</td>
@@ -4318,7 +4318,7 @@ function loadSignalements() {
 
 function actionsSignalement(s) {
   const noms = { loue: '🔴 Confirmé loué', disponible: '🟢 Disponible', rejete: '✖ Rejeté', fonde: '⚠️ Fondé' };
-  if (s.traite) return noms[s.decision] || '✓ Traité';
+  if (s.traite) return (noms[s.decision] || '✓ Traité') + (s.decisionDate?.toDate ? '<br><small>le ' + s.decisionDate.toDate().toLocaleDateString('fr-FR') + ' (admin)</small>' : '');
   const id = idSur(s.id);
   const b = (action, texte, fond) => `<button onclick="${action}" style="display:block;width:100%;margin-bottom:4px;padding:5px 8px;background:${fond};color:#fff;border:none;border-radius:5px;font-size:11px;">${texte}</button>`;
   if (!s.annonceId) return b(`marquerTraite('${id}')`, 'Traiter', '#009E60');
@@ -4359,6 +4359,30 @@ async function contacterProprietaireSignalement(id) {
     const url = 'https://wa.me/' + n + '?text=' + encodeURIComponent('Bonjour, votre annonce « ' + (a.titre || '') + ' » sur MALAGA a été signalée comme déjà louée. Est-elle toujours disponible ?');
     if (fenetre) fenetre.location = url; else location.href = url;
   } catch (err) { console.error(err); if (fenetre) fenetre.close(); toast('❌ Erreur'); }
+}
+
+function filtrerSignalements(tbody) {
+  let barre = document.getElementById('filtresSignalements');
+  if (!barre) {
+    barre = document.createElement('div');
+    barre.id = 'filtresSignalements';
+    barre.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
+    barre.innerHTML = '<select id="fsStatut"><option value="">Tous les statuts</option><option value="ouvert">À vérifier</option><option value="traite">Traités</option></select>' +
+      '<select id="fsMotif"><option value="">Tous les motifs</option>' + ['Fausse annonce', 'Numéro frauduleux', 'Bien déjà loué', 'Photos trompeuses', 'Faux propriétaire', 'Prix suspect', 'Contenu inapproprié', 'Autre'].map(x => '<option>' + x + '</option>').join('') + '</select>' +
+      '<select id="fsDate"><option value="">Toutes les dates</option><option value="7">7 derniers jours</option><option value="30">30 derniers jours</option></select><span id="fsTotal"></span>';
+    const table = tbody.closest('table');
+    table.parentNode.insertBefore(barre, table);
+    barre.addEventListener('change', loadSignalements);
+  }
+  const statut = document.getElementById('fsStatut').value;
+  const motif = document.getElementById('fsMotif').value;
+  const jours = Number(document.getElementById('fsDate').value);
+  const liste = signalementsData.filter(s =>
+    (!statut || (statut === 'traite') === !!s.traite) &&
+    (!motif || s.type === motif) &&
+    (!jours || (s.dateCreation?.toMillis?.() || 0) > Date.now() - jours * 86400000));
+  document.getElementById('fsTotal').textContent = liste.length + ' signalement(s)';
+  return liste;
 }
 
 function marquerTraite(id) {
