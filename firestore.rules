@@ -3,6 +3,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function txt(c, max) {
+      let v = request.resource.data.get(c, null);
+      return v == null || (v is string && v.size() <= max);
+    }
+    function champs(l) { return request.resource.data.keys().hasOnly(l); }
+    function nombre(c) {
+      let v = request.resource.data.get(c, null);
+      return v == null || v is number;
+    }
+
     function estAdmin() {
       return request.auth != null &&
         request.auth.token.email == "malagagabon@gmail.com";
@@ -127,7 +137,9 @@ service cloud.firestore {
              == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("statutEntreprise", ""))
         && nonBloque()
         && (!("dateCreation" in request.resource.data)
-          || request.resource.data.dateCreation == request.time);
+          || request.resource.data.dateCreation == request.time)
+        && request.resource.data.titre.size() <= 200
+        && txt("description", 5000);
       allow update: if request.auth != null
         && resource.data.proprietaireId == request.auth.uid
         && request.resource.data.proprietaireId == resource.data.proprietaireId
@@ -140,7 +152,9 @@ service cloud.firestore {
                 "abonnementExpireLe", "abonnementDepuisLe", "proprietaireStatutEntreprise", "masquee"])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["dateConfirmation"])
           || request.resource.data.dateConfirmation == request.time)
-        && nonBloque();
+        && nonBloque()
+        && request.resource.data.titre.size() <= 200
+        && txt("description", 5000);
       allow update: if
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["vues"])
         && request.resource.data.vues == resource.data.get('vues', 0) + 1;
@@ -204,7 +218,18 @@ service cloud.firestore {
            == get(/databases/$(database)/documents/annonces/$(request.resource.data.annonceId)).data.get("proprietaireId", "")
         && nonBloque()
         && request.resource.data.dateSouhaitee is string
-        && request.resource.data.heureSouhaitee is string;
+        && request.resource.data.heureSouhaitee is string
+        && champs(["chercheurId", "chercheurNom", "chercheurTel", "proprietaireId", "annonceId", "annonceTitre", "typeDemande", "dateSouhaitee", "heureSouhaitee", "dateDepart", "nuits", "montantEstime", "message", "statut", "dateCreation"])
+        && nombre("nuits")
+        && nombre("montantEstime")
+        && txt("chercheurNom", 150)
+        && txt("chercheurTel", 30)
+        && txt("annonceTitre", 300)
+        && txt("typeDemande", 40)
+        && txt("dateSouhaitee", 30)
+        && txt("heureSouhaitee", 30)
+        && txt("dateDepart", 30)
+        && txt("message", 2000);
       allow update: if request.auth != null
         && resource.data.proprietaireId == request.auth.uid
         && resource.data.statut == "en_attente"
@@ -220,7 +245,12 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.proprietaireId == request.auth.uid
         && request.resource.data.statut == "en_attente"
-        && request.resource.data.numeroMalaga is string;
+        && request.resource.data.numeroMalaga is string
+        && champs(["proprietaireId", "proprietaireNom", "proprietaireTel", "numeroMalaga", "typeCompte", "statut", "dateDemande"])
+        && txt("proprietaireNom", 150)
+        && txt("proprietaireTel", 30)
+        && txt("numeroMalaga", 40)
+        && txt("typeCompte", 30);
       allow update, delete: if false;
     }
 
@@ -235,7 +265,14 @@ service cloud.firestore {
         && request.resource.data.telephone is string
         && request.resource.data.positionGPS is map
         && request.resource.data.positionGPS.lat is number
-        && request.resource.data.positionGPS.lng is number;
+        && request.resource.data.positionGPS.lng is number
+        && champs(["proprietaireId", "proprietaireNom", "telephone", "etablissementId", "nomEtablissement", "positionGPS", "photos", "statut", "dateDemande"])
+        && request.resource.data.positionGPS.size() <= 5
+        && request.resource.data.get("photos", []).size() <= 20
+        && txt("proprietaireNom", 150)
+        && txt("telephone", 30)
+        && txt("etablissementId", 150)
+        && txt("nomEtablissement", 200);
       allow update: if false;
       allow delete: if request.auth != null
         && resource.data.proprietaireId == request.auth.uid
@@ -266,7 +303,10 @@ service cloud.firestore {
         && request.resource.data.traite == false
         && request.resource.data.keys().hasOnly(["type", "desc", "traite", "dateCreation", "annonceId", "annonceTitre", "signalePar"])
         && request.resource.data.type.size() <= 60
-        && request.resource.data.desc.size() <= 3000;
+        && request.resource.data.desc.size() <= 3000
+        && txt("annonceId", 150)
+        && txt("annonceTitre", 300)
+        && txt("signalePar", 150);
       allow update, delete: if false;
     }
 
@@ -286,7 +326,14 @@ service cloud.firestore {
         && request.resource.data.annonceId.size() <= 100
         && (request.auth == null
           ? request.resource.data.utilisateurId == null
-          : request.resource.data.utilisateurId == request.auth.uid);
+          : request.resource.data.utilisateurId == request.auth.uid)
+        && champs(["annonceId", "annonceTitre", "proprietaireId", "proprietaireNom", "proprietaireWhatsapp", "utilisateurId", "identifiant", "nomAffiche", "visiteurTel", "vu", "dateVu", "dateLike"])
+        && txt("annonceTitre", 300)
+        && txt("proprietaireId", 150)
+        && txt("proprietaireNom", 150)
+        && txt("proprietaireWhatsapp", 30)
+        && txt("identifiant", 150)
+        && txt("visiteurTel", 30);
       allow delete: if (request.auth != null
           && resource.data.utilisateurId == request.auth.uid)
         || resource.data.utilisateurId == null;
@@ -308,7 +355,16 @@ service cloud.firestore {
         && request.resource.data.statut in ["attente", "signale"]
         && request.resource.data.get('selfieUrl', '').matches('^(https://res[.]cloudinary[.]com/enpphgwu/[A-Za-z0-9_./%,-]+)?$')
         && request.resource.data.get('pieceRectoUrl', '').matches('^(https://res[.]cloudinary[.]com/enpphgwu/[A-Za-z0-9_./%,-]+)?$')
-        && request.resource.data.get('pieceVersoUrl', '').matches('^(https://res[.]cloudinary[.]com/enpphgwu/[A-Za-z0-9_./%,-]+)?$');
+        && request.resource.data.get('pieceVersoUrl', '').matches('^(https://res[.]cloudinary[.]com/enpphgwu/[A-Za-z0-9_./%,-]+)?$')
+        && champs(["nomLegal", "dateNaissance", "typePiece", "numeroPiece", "adresseResidence", "selfieUrl", "pieceRectoUrl", "pieceVersoUrl", "statut", "dateCreation"])
+        && txt("nomLegal", 150)
+        && txt("dateNaissance", 30)
+        && txt("typePiece", 60)
+        && txt("numeroPiece", 60)
+        && txt("adresseResidence", 300)
+        && txt("selfieUrl", 600)
+        && txt("pieceRectoUrl", 600)
+        && txt("pieceVersoUrl", 600);
       allow read: if request.auth != null && request.auth.uid == uid;
       allow update, delete: if false;
     }
@@ -333,7 +389,11 @@ service cloud.firestore {
     // Alertes anti-fraude
     match /alertesFraude/{alerteId} {
       allow read: if false;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && champs(["uid", "nom", "type", "details", "traite", "dateCreation"])
+        && txt("nom", 150)
+        && txt("type", 40)
+        && txt("details", 600);
       allow update, delete: if false;
     }
 
@@ -342,7 +402,14 @@ service cloud.firestore {
       allow read: if false;
       allow create: if request.resource.data.type in ["page", "annonce", "qr", "engagement"]
         && request.resource.data.cible is string
-        && request.resource.data.cible.size() <= 300;
+        && request.resource.data.cible.size() <= 300
+        && champs(["type", "cible", "titre", "uid", "session", "ville", "pays", "region", "appareil", "dateCreation"])
+        && txt("titre", 2000)
+        && txt("uid", 150)
+        && txt("session", 150)
+        && txt("ville", 100)
+        && txt("pays", 100)
+        && txt("region", 100);
       allow update, delete: if false;
     }
 
