@@ -28,7 +28,6 @@ async function demarrer() {
           const ref = window.dbAdmin.collection('profilsPublics').doc(c.doc.id);
           return c.type === 'removed' ? ref.delete() : ref.set(copiePublique(c.doc.data()));
         }));
-        if (annoncer) dire('Profils publics copiés : ' + s.size);
       } catch (e) { console.warn(e); dire('Profils publics : ' + (e.code || e.message)); }
     });
   } catch (e) { setTimeout(demarrer, 5000); }
