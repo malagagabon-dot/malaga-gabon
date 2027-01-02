@@ -886,25 +886,39 @@ function rendreCentreAlertes(uid) {
     });
   });
 
-  alertesGlobales.forEach(n => items.push({
+  const estAdminCloche = auth.currentUser?.email === ADMIN_EMAIL;
+  const inscrit = uid ? Date.parse(auth.currentUser?.metadata?.creationTime || "") || 0 : 0;
+  alertesGlobales.filter(n => !estAdminCloche && (!uid || (n.dateEnvoi?.seconds || 0) * 1000 > inscrit)).forEach(n => items.push({
     id: `globale-${n.id}`, lien: "#", icone: "📢",
     texte: [n.titre, n.message].filter(Boolean).join(" : "), date: n.dateEnvoi
   }));
   if (!uid) items.push(ALERTE_BIENVENUE);
 
   items.sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
-  const nonVues = items.filter(it => !vues.has(it.id));
+  const panel = construirePanneauAlertes();
+  if (!panel.dataset.suivi) {
+    panel.dataset.suivi = "1";
+    new MutationObserver(() => rendreCentreAlertes(alertesUid)).observe(panel, { attributes: true, attributeFilter: ["class"] });
+  }
+  const ouvert = panel.classList.contains("ouvert");
+  const lus = window.__mgLus || (window.__mgLus = new Set());
+  if (!ouvert) lus.clear();
+  const visibles = items.filter(it => !vues.has(it.id) || lus.has(it.id));
+  if (ouvert) visibles.slice(0, 20).forEach(it => {
+    if (!vues.has(it.id)) { lus.add(it.id); marquerAlerteVue(cle, it.id); }
+  });
+  const nonVues = ouvert ? [] : visibles;
 
   document.querySelectorAll("#badgeAlertesHeader").forEach(badge => {
     badge.textContent = nonVues.length || "";
     badge.style.display = nonVues.length ? "flex" : "none";
   });
 
-  const panel = construirePanneauAlertes();
+  
   panel.innerHTML = `
     <div class="alertes-titre" style="display:flex;align-items:center;justify-content:space-between;"><span>🔔 Alertes</span><button type="button" id="alertesPrefsToggle" aria-label="Paramètres" style="border:0;background:none;font-size:20px;padding:0 4px;cursor:pointer;">⚙️</button></div>
     <div class="alertes-liste">
-      ${items.length ? items.slice(0, 20).map(it => `
+      ${visibles.length ? visibles.slice(0, 20).map(it => `
         <a href="${it.lien}" class="alertes-item${vues.has(it.id) ? "" : " non-vue"}" data-alerte-id="${it.id}">
           <span class="alertes-icone">${it.icone}</span>
           <span class="alertes-texte">${escapeHTML(it.texte)}</span>
