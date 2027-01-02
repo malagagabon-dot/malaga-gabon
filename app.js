@@ -1951,6 +1951,15 @@ function afficherDetail(a) {
     };
   });
   rendreBlocReservation(a);
+  if (a.statut === "occupe") {
+    panneau.querySelectorAll('a[href^="https://wa.me/"], a[href^="tel:"], a[href^="mailto:"]').forEach(x => x.remove());
+    panneau.querySelectorAll("a.btn").forEach(x => { if (x.textContent.includes("site d'origine")) x.remove(); });
+    document.getElementById("blocReservationVisite")?.remove();
+    const avis = document.createElement("div");
+    avis.textContent = "Déjà loué : annonce indisponible";
+    avis.style.cssText = "background:#FDECEA;color:#B42318;font-weight:800;text-align:center;padding:12px;border-radius:12px;margin:10px 0";
+    panneau.prepend(avis);
+  }
   initDetailMiniMap(a);
 
   // Comptage des vues, best-effort (n'empêche pas l'affichage si ça échoue)

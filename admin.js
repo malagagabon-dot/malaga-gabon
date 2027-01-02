@@ -4310,12 +4310,52 @@ function loadSignalements() {
       <td>${escapeHTML(texte(s, 'signalePar'))}</td>
       <td style="font-size:12px;">${escapeHTML(texte(s, 'desc', 'description'))}</td>
       <td>
-        <button onclick="marquerTraite('${idSur(s.id)}')" style="padding:4px 8px;background:${s.traite ? '#9CA3AF' : '#009E60'};color:#fff;border:none;border-radius:5px;cursor:${s.traite ? 'default' : 'pointer'};font-size:11px;" ${s.traite ? 'disabled' : ''}>
-          ${s.traite ? '✓ Traité' : 'Traiter'}
-        </button>
+        ${actionsSignalement(s)}
       </td>
     </tr>
   `).join('');
+}
+
+function actionsSignalement(s) {
+  const noms = { loue: '🔴 Confirmé loué', disponible: '🟢 Disponible', rejete: '✖ Rejeté' };
+  if (s.traite) return noms[s.decision] || '✓ Traité';
+  const id = idSur(s.id);
+  const b = (action, texte, fond) => `<button onclick="${action}" style="display:block;width:100%;margin-bottom:4px;padding:5px 8px;background:${fond};color:#fff;border:none;border-radius:5px;font-size:11px;">${texte}</button>`;
+  if (!s.annonceId) return b(`marquerTraite('${id}')`, 'Traiter', '#009E60');
+  return '⏳ À vérifier' +
+    b(`contacterProprietaireSignalement('${id}')`, '💬 Demander au propriétaire', '#3A75C4') +
+    b(`deciderSignalement('${id}','loue')`, 'Confirmé loué', '#d93025') +
+    b(`deciderSignalement('${id}','disponible')`, 'Disponible', '#009E60') +
+    b(`deciderSignalement('${id}','rejete')`, 'Rejeté', '#6B7280');
+}
+
+async function deciderSignalement(id, decision) {
+  const s = signalementsData.find(x => idSur(x.id) === id);
+  if (!s) return;
+  if (decision === 'loue' && !confirm('Marquer cette annonce comme déjà louée ?')) return;
+  try {
+    if (decision === 'loue') await window.dbAdmin.collection('annonces').doc(s.annonceId).update({ statut: 'occupe' });
+    await window.dbAdmin.collection('signalements').doc(s.id).update({
+      traite: true, decision: decision, decisionDate: new Date(), decisionPar: 'admin'
+    });
+    toast('✅ Décision enregistrée');
+  } catch (err) { console.error(err); toast('❌ Erreur'); }
+}
+
+async function contacterProprietaireSignalement(id) {
+  const s = signalementsData.find(x => idSur(x.id) === id);
+  if (!s) return;
+  const fenetre = window.open('about:blank', '_blank');
+  try {
+    const doc = await window.dbAdmin.collection('annonces').doc(s.annonceId).get();
+    const a = doc.data() || {};
+    let n = String(a.whatsapp || a.proprietaireTel || a.tel || '').replace(/\D/g, '');
+    if (n.length === 9 && n.startsWith('0')) n = '241' + n.slice(1);
+    else if (n.length === 8) n = '241' + n;
+    if (!n) { if (fenetre) fenetre.close(); toast('❌ Aucun numéro sur cette annonce'); return; }
+    const url = 'https://wa.me/' + n + '?text=' + encodeURIComponent('Bonjour, votre annonce « ' + (a.titre || '') + ' » sur MALAGA a été signalée comme déjà louée. Est-elle toujours disponible ?');
+    if (fenetre) fenetre.location = url; else location.href = url;
+  } catch (err) { console.error(err); if (fenetre) fenetre.close(); toast('❌ Erreur'); }
 }
 
 function marquerTraite(id) {
