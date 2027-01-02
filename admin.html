@@ -103,6 +103,13 @@
   setTimeout(montrer, 6000);
 })();
 </script>
+<style id="mg-flottants">
+#mg-fermer{left:auto!important;right:12px!important;bottom:12px!important}
+#scrollHaut,#scrollBas{position:fixed!important;right:12px;z-index:8000;width:42px;height:42px;border:0;border-radius:50%;background:#0A7A45;color:#fff;font-size:15px}
+#scrollHaut{bottom:120px}
+#scrollBas{bottom:70px}
+body:has(.modal-overlay:not(.hidden)) :is(#mg-fermer,#btnNettoyage,#scrollHaut,#scrollBas){display:none!important}
+</style>
 </head>
 <body>
 
