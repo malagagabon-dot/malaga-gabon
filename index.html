@@ -390,6 +390,7 @@ afficher();
     </select>
     <select id="filterMeuble"><option value="">Meublé ou non</option><option value="oui">Meublés uniquement</option></select>
     <select id="filterTri"><option value="">Tri : pertinence</option><option value="recent">Plus récentes</option><option value="prix-asc">Prix croissant</option><option value="prix-desc">Prix décroissant</option></select>
+    <button type="button" id="btnAlerteRecherche" class="btn btn-outline">🔔 M'alerter pour cette recherche</button>
     <input type="number" id="filterPrixExact" placeholder="Prix exact FCFA">
     <select id="filterVendeur" style="text-align:center;">
       <option value="">Agences et entreprises</option>
@@ -1511,5 +1512,6 @@ if(Math.abs(y-scrollY)>4)scrollTo({top:y,behavior:"instant"});
 <script type="module" src="admin-abo-accueil.js?v=1"></script>
 <script src="mg-ajustements.js?v=4" defer></script>
   <script type="module" src="signalement-loue.js?v=1798861449"></script>
+  <script type="module" src="alerte-recherche.js?v=1798861752"></script>
 </body>
 </html>
