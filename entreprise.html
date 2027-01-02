@@ -322,7 +322,7 @@
 
     async function chargerEntreprise() {
       try {
-        const snap = await getDoc(doc(db, "users", entrepriseId));
+        const snap = await getDoc(doc(db, "profilsPublics", entrepriseId));
         const compteType = snap.exists() ? snap.data().compteType : null;
         if (!snap.exists() || (compteType !== "entreprise" && compteType !== "hotel")) {
           document.getElementById("entNom").textContent = "Profil introuvable";

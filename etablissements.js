@@ -19,7 +19,7 @@ document.addEventListener("input", (e) => {
 if (grille) onSnapshot(collection(db, "abonnes"), async (s) => {
   const moi = ++tour;
   const ouverts = s.docs.filter((d) => !d.data().suspendu && (d.data().fin?.toMillis?.() || 0) > Date.now());
-  const profils = (await Promise.all(ouverts.map((d) => getDoc(doc(db, "users", d.id))
+  const profils = (await Promise.all(ouverts.map((d) => getDoc(doc(db, "profilsPublics", d.id))
     .then((u) => u.exists() ? { ...u.data(), id: d.id } : null).catch(() => null))))
     .filter((u) => u && (u.compteType === "hotel" || u.compteType === "entreprise"));
   if (moi !== tour) return;
