@@ -93,7 +93,7 @@ async function pdfText(buf, liens) {
     s.onload = ok; s.onerror = () => ko(new Error('Chargement pdf.js impossible')); document.head.appendChild(s);
   });
   const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
-  const pdf = await lib.getDocument({ data: buf }).promise; let out = '';
+  const pdf = await lib.getDocument({ data: buf, isEvalSupported: false }).promise; let out = '';
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n);
     for (const an of await page.getAnnotations()) {

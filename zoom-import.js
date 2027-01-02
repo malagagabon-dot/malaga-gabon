@@ -314,7 +314,7 @@ async function pdfToPages(buf) {
   await loadScript(PDFJS_URL);
   const lib = window.pdfjsLib;
   lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
-  const pdf = await lib.getDocument({ data: buf }).promise;
+  const pdf = await lib.getDocument({ data: buf, isEvalSupported: false }).promise;
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const c = await (await pdf.getPage(n)).getTextContent();
