@@ -1828,11 +1828,22 @@ function alUneAnnonce(id) {
     .then(() => toast('⭐ À la une pendant ' + n + ' jour(s)'))
     .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
 }
+async function voirJournalModeration() {
+  try {
+    const snap = await window.dbAdmin.collection('journalModeration').orderBy('date', 'desc').limit(20).get();
+    const lignes = snap.docs.map(d => { const x = d.data(); return x.date.toDate().toLocaleString('fr-FR') + ' : ' + x.action + ' : ' + (x.titre || x.annonceId) + ' (' + x.role + ')'; });
+    alert(lignes.join('\n') || 'Aucune décision enregistrée.');
+  } catch (err) { console.error(err); toast('❌ Journal illisible'); }
+}
+
 function masquerAnnonce(id) {
   const a = annoncesData.find(x => x.id === id);
   if (!a) return;
   const v = !a.masquee;
-  window.dbAdmin.collection('annonces').doc(id).update({ masquee: v })
+  if (!confirm(v ? 'Masquer cette annonce du site public ?' : 'Rétablir cette annonce ?')) return;
+  window.dbAdmin.collection('annonces').doc(id).update({ masquee: v }).then(() => window.dbAdmin.collection('journalModeration')
+    .add({ annonceId: id, titre: a.titre || '', action: v ? 'masquée' : 'rétablie', role: 'admin', date: new Date() })
+    .catch((err) => console.warn('journal :', err)))
     .then(() => toast(v ? '🙈 Annonce masquée' : '👁️ Annonce de nouveau visible'))
     .catch((err) => { console.error(err); toast('❌ Erreur : ' + (err.code || err.message)); });
 }
