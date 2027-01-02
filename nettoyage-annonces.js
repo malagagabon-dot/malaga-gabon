@@ -111,8 +111,23 @@
       '<br>📞 ' + (tel ? cadre(tel, autres.some((b) => telDe(b) === tel)) : 'pas de numéro') +
       (prix ? '<br>💰 ' + cadre(prix.toLocaleString('fr-FR') + ' FCFA', autres.some((b) => Number(b.prix) === prix)) : '') +
       (desc ? '<br>📝 ' + desc : '') +
+      '<br>🏷️ ' + (a.type ? esc(a.type) : 'type non renseigné') +
+      (manques(a).length ? '<br><span style="color:#d93025">⚠️ Manque : ' + manques(a).join(', ') + '</span>' : '') +
       '<br>' + date + (a.masquee ? ' (déjà masquée)' : '') +
       ' <a href="index.html?annonce=' + encodeURIComponent(a.id) + '" target="_blank">Voir</a></label>';
+  }
+
+  const manques = (a) => [!a.type && 'type de logement', !telDe(a) && 'numéro', !Number(a.prix) && 'prix', !lieuDe(a).precis.length && 'lieu précis'].filter(Boolean);
+  const sur = (g) => g.every((a) => a.type && lieuDe(a).precis.length);
+  const quand = (a) => a.dateCreation && a.dateCreation.toMillis ? a.dateCreation.toMillis() : 0;
+  const score = (a) => (a.masquee ? -100 : 0) + (telDe(a) ? 8 : 0) + (a.type ? 4 : 0) + Math.min(lieuDe(a).precis.length, 3) + (Number(a.prix) ? 2 : 0);
+  const meilleur = (g) => [...g].sort((x, y) => score(y) - score(x) || quand(y) - quand(x))[0];
+  function anomalies(liste) {
+    const n = (m) => liste.filter((a) => manques(a).includes(m)).length;
+    const sansType = liste.filter((a) => !a.type);
+    return '<div class="nt-msg">⚠️ Sur ' + liste.length + ' annonces : ' + ['type de logement', 'numéro', 'prix', 'lieu précis'].map((m) => n(m) + ' sans ' + m).join(', ') + '.</div>' +
+      (sansType.length ? '<details class="nt-liste"><summary>Voir les annonces sans type (' + sansType.length + ')</summary>' +
+        sansType.map((a) => '<div>' + esc(a.titre || a.id) + ' <a href="index.html?annonce=' + encodeURIComponent(a.id) + '" target="_blank">Voir</a></div>').join('') + '</details>' : '');
   }
 
   async function chercherDoublons() {
@@ -123,11 +138,13 @@
       const liste = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       const groupes = groupesDoublons(liste);
       if (!groupes.length) { out.innerHTML = '<div class="nt-msg">✅ Aucun doublon probable sur ' + liste.length + ' annonces.</div>'; return; }
-      const plats = [];
+      const plats = [], auto = [];
       const date = (a) => a.dateCreation && a.dateCreation.toDate ? a.dateCreation.toDate().toLocaleDateString('fr-FR') : 'date inconnue';
-      out.innerHTML = '<div class="nt-msg"><b>' + groupes.length + '</b> groupe(s) de doublons possibles. Vérifiez avant de cocher et gardez-en un par groupe.</div>' +
-        groupes.map((g, n) => '<div class="nt-row"><div class="nt-head"><span>Groupe ' + (n + 1) + '</span><span class="nt-n">' + g.length + '</span></div>' +
-          g.map((a) => { plats.push(a); return ligne(a, g, plats.length - 1, date(a)); }).join('') + '</div>').join('') +
+      out.innerHTML = '<div class="nt-msg"><b>' + groupes.length + '</b> groupe(s) de doublons possibles. Vérifiez avant de cocher et gardez-en un par groupe.</div>' + anomalies(liste) +
+        '<label style="display:block;padding:10px 0;font-weight:700"><input type="checkbox" id="ntTousDbl"> Sélectionner tous les doublons sûrs (<span id="ntNb">0</span>)</label>' +
+        '<div class="nt-act"><button type="button" id="ntMasquerHaut">🙈 Masquer la sélection</button><button type="button" class="nt-del" id="ntEffacerHaut">🗑️ Supprimer la sélection</button></div>' +
+        groupes.map((g, n) => '<div class="nt-row"><div class="nt-head"><span>Groupe ' + (n + 1) + (sur(g) ? ' · sûr' : ' · ⚠️ à vérifier') + '</span><span class="nt-n">' + g.length + '</span></div>' +
+          g.map((a) => { plats.push(a); if (sur(g) && a !== meilleur(g)) auto.push(plats.length - 1); return ligne(a, g, plats.length - 1, date(a)); }).join('') + '</div>').join('') +
         '<div class="nt-act"><button type="button" id="ntMasquer">🙈 Masquer la sélection</button><button type="button" class="nt-del" id="ntEffacer">🗑️ Supprimer la sélection</button></div>';
       const agir = async (effacer) => {
         const sel = Array.from(out.querySelectorAll('.nt-dbl:checked')).map((c) => plats[+c.dataset.k]);
@@ -149,6 +166,12 @@
       };
       out.querySelector('#ntMasquer').onclick = () => agir(false);
       out.querySelector('#ntEffacer').onclick = () => agir(true);
+      out.querySelector('#ntMasquerHaut').onclick = () => agir(false);
+      out.querySelector('#ntEffacerHaut').onclick = () => agir(true);
+      out.querySelector('#ntNb').textContent = auto.length;
+      out.querySelector('#ntTousDbl').onchange = (e) => {
+        out.querySelectorAll('.nt-dbl').forEach((c) => { if (auto.includes(+c.dataset.k)) c.checked = e.target.checked; });
+      };
     } catch (e) { console.error(e); out.innerHTML = '<div class="nt-msg">❌ ' + esc(e.message) + '</div>'; }
   }
 
