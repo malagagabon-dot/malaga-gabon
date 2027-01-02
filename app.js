@@ -1,4 +1,4 @@
-import { annoncesVisibles } from "./expiration.js?v=1797946489";
+import { annoncesVisibles } from "./expiration.js?v=1798861607";
 /* ═══════════════════════════════════════════
    MALAGA — app.js (page publique)
    Liste + carte Leaflet synchronisées en temps réel avec Firestore
@@ -1951,6 +1951,16 @@ function afficherDetail(a) {
     };
   });
   rendreBlocReservation(a);
+  {
+    const maj = (a.dateConfirmation || a.dateModification || a.dateCreation)?.toDate?.();
+    const lignes = [];
+    if (maj) lignes.push("Dernière actualisation : " + maj.toLocaleDateString("fr-FR"));
+    if (a.disponibleLe && a.statut !== "occupe") lignes.push("Disponible à partir du " + a.disponibleLe.split("-").reverse().join("/"));
+    const p = document.createElement("div");
+    p.style.cssText = "font-size:12.5px;color:#5B6472;margin:8px 0;white-space:pre-line";
+    p.textContent = lignes.join("\n");
+    panneau.appendChild(p);
+  }
   if (a.statut === "occupe") {
     panneau.querySelectorAll('a[href^="https://wa.me/"], a[href^="tel:"], a[href^="mailto:"]').forEach(x => x.remove());
     panneau.querySelectorAll("a.btn").forEach(x => { if (x.textContent.includes("site d'origine")) x.remove(); });

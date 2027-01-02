@@ -662,6 +662,39 @@
           </div>
         `;
 
+        import("./expiration.js").then(({ exempteur, JOURS }) => {
+          if (a.statut !== "disponible") return;
+          const zone = document.createElement("div");
+          zone.style.cssText = "width:100%;flex-basis:100%;margin-top:8px;font-size:13px";
+          const info = document.createElement("div");
+          const d = (a.dateConfirmation || a.dateCreation)?.toDate?.();
+          const reste = d ? Math.ceil(JOURS - (Date.now() - d.getTime()) / 86400000) : JOURS;
+          if (!exempteur()(a)) {
+            info.textContent = reste > 0 ? `⏳ En ligne encore ${reste} jour(s)` : "⚠️ Annonce expirée : confirmez qu'elle est toujours disponible";
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "btn btn-vert"; b.style.marginTop = "6px";
+            b.textContent = "✅ Toujours disponible : actualiser";
+            b.onclick = async () => {
+              try {
+                await updateDoc(doc(db, "annonces", a.id), { dateConfirmation: serverTimestamp(), dateModification: serverTimestamp() });
+                info.textContent = `✅ Actualisée : en ligne ${JOURS} jours`;
+              } catch (err) { console.error(err); alert("Actualisation impossible. Réessayez."); }
+            };
+            zone.append(info, b);
+          }
+          const label = document.createElement("label");
+          label.style.cssText = "display:block;margin-top:8px";
+          label.textContent = "Disponible à partir du ";
+          const champ = document.createElement("input");
+          champ.type = "date"; champ.value = a.disponibleLe || "";
+          champ.onchange = async () => {
+            try { await updateDoc(doc(db, "annonces", a.id), { disponibleLe: champ.value, dateModification: serverTimestamp() }); }
+            catch (err) { console.error(err); alert("Enregistrement impossible. Réessayez."); }
+          };
+          label.appendChild(champ);
+          zone.appendChild(label);
+          ligne.appendChild(zone);
+        });
         ligne.querySelectorAll(".toggle-statut button").forEach(btn => {
           btn.onclick = () => changerStatut(a.id, btn.dataset.statut);
         });
