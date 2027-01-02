@@ -42,6 +42,7 @@ if (btn) {
     btn.disabled = true; btn.textContent = "Un instant…";
     try {
       let user = auth.currentUser;
+      if (!user) { await auth.authStateReady(); user = auth.currentUser; }
       if (!user) user = (await signInAnonymously(auth)).user;
       if (user.isAnonymous) {
         const profil = {
