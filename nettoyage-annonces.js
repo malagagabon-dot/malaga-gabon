@@ -58,6 +58,67 @@
 
   let derniers = [];
 
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  function clesDe(a) {
+    const k = [], titre = norm(a.titre), prix = Number(a.prix) || 0;
+    [a.lienFacebook, a.origineUrl].forEach((l) => {
+      if (/\/\d+-[^/]+\.html|\/(share|posts|videos)\/|fbid=/.test(l || '')) k.push('lien:' + String(l).replace(/[?&](mibextid|rdid|share_url)=[^&]*/g, '').replace(/\/$/, ''));
+    });
+    if (titre && titre !== 'annonce facebook') k.push('titre:' + titre + '|' + prix);
+    const tel = String(a.whatsapp || a.proprietaireTel || a.tel || '').replace(/\D/g, '').slice(-8);
+    if (prix && tel.length === 8) k.push('tel:' + tel + '|' + prix + '|' + a.type);
+    if (prix && a.quartier) k.push('lieu:' + a.type + '|' + norm(a.quartier) + '|' + prix);
+    return k;
+  }
+  function groupesDoublons(liste) {
+    const parent = liste.map((_, i) => i), vu = new Map();
+    const racine = (i) => parent[i] === i ? i : (parent[i] = racine(parent[i]));
+    liste.forEach((a, i) => clesDe(a).forEach((k) => { if (vu.has(k)) parent[racine(i)] = racine(vu.get(k)); else vu.set(k, i); }));
+    const g = new Map();
+    liste.forEach((a, i) => { const r = racine(i); if (!g.has(r)) g.set(r, []); g.get(r).push(a); });
+    return [...g.values()].filter((x) => x.length > 1);
+  }
+
+  async function chercherDoublons() {
+    const out = document.getElementById('ntOut');
+    out.innerHTML = '<div class="nt-msg">⏳ Recherche des doublons…</div>';
+    try {
+      const snap = await window.dbAdmin.collection('annonces').get();
+      const liste = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const groupes = groupesDoublons(liste);
+      if (!groupes.length) { out.innerHTML = '<div class="nt-msg">✅ Aucun doublon probable sur ' + liste.length + ' annonces.</div>'; return; }
+      const plats = [];
+      const date = (a) => a.dateCreation && a.dateCreation.toDate ? a.dateCreation.toDate().toLocaleDateString('fr-FR') : 'date inconnue';
+      out.innerHTML = '<div class="nt-msg"><b>' + groupes.length + '</b> groupe(s) de doublons possibles. Vérifiez avant de cocher et gardez-en un par groupe.</div>' +
+        groupes.map((g, n) => '<div class="nt-row"><div class="nt-head"><span>Groupe ' + (n + 1) + '</span><span class="nt-n">' + g.length + '</span></div>' +
+          g.map((a) => { plats.push(a); return '<label style="display:block;padding:6px 0;font-size:13px"><input type="checkbox" class="nt-dbl" data-k="' + (plats.length - 1) + '"> ' +
+            esc(a.titre || a.id) + (a.quartier ? ' — ' + esc(a.quartier) : '') + (a.prix ? ' — ' + Number(a.prix).toLocaleString('fr-FR') + ' FCFA' : '') +
+            ' — ' + date(a) + (a.masquee ? ' (déjà masquée)' : '') +
+            ' <a href="index.html?annonce=' + encodeURIComponent(a.id) + '" target="_blank">Voir</a></label>'; }).join('') + '</div>').join('') +
+        '<div class="nt-act"><button type="button" id="ntMasquer">🙈 Masquer la sélection</button><button type="button" class="nt-del" id="ntEffacer">🗑️ Supprimer la sélection</button></div>';
+      const agir = async (effacer) => {
+        const sel = Array.from(out.querySelectorAll('.nt-dbl:checked')).map((c) => plats[+c.dataset.k]);
+        if (!sel.length) { alert('Cochez au moins une annonce.'); return; }
+        if (!confirm((effacer ? 'Supprimer DÉFINITIVEMENT ' : 'Masquer du site public ') + sel.length + ' annonce(s) ?')) return;
+        try {
+          for (let i = 0; i < sel.length; i += 200) {
+            const lot = window.dbAdmin.batch();
+            sel.slice(i, i + 200).forEach((a) => {
+              const ref = window.dbAdmin.collection('annonces').doc(a.id);
+              if (effacer) lot.delete(ref); else lot.update(ref, { masquee: true });
+              lot.set(window.dbAdmin.collection('journalModeration').doc(), { annonceId: a.id, titre: a.titre || '', action: effacer ? 'supprimée (doublon)' : 'masquée (doublon)', role: 'admin', date: new Date() });
+            });
+            await lot.commit();
+          }
+          alert(sel.length + ' annonce(s) traitée(s).');
+          chercherDoublons();
+        } catch (e) { console.error(e); alert('Erreur : ' + e.message); }
+      };
+      out.querySelector('#ntMasquer').onclick = () => agir(false);
+      out.querySelector('#ntEffacer').onclick = () => agir(true);
+    } catch (e) { console.error(e); out.innerHTML = '<div class="nt-msg">❌ ' + esc(e.message) + '</div>'; }
+  }
+
   function monter() {
     if (document.getElementById('nettoyageCard')) return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -78,6 +139,10 @@
     if (pub) pub.parentNode.insertBefore(card, pub.nextSibling);
     else document.body.appendChild(card);
     card.querySelector('#ntAnalyser').addEventListener('click', analyser);
+    const dbl = document.createElement('button');
+    dbl.type = 'button'; dbl.className = 'nt-btn'; dbl.style.marginTop = '8px'; dbl.textContent = '🔁 Chercher les doublons';
+    dbl.onclick = chercherDoublons;
+    card.querySelector('#ntAnalyser').after(dbl);
   }
 
   async function analyser() {
