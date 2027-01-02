@@ -107,6 +107,7 @@ service cloud.firestore {
         && request.resource.data.prix is number
         && request.resource.data.statut == "disponible"
         && !("miseEnAvantJusqua" in request.resource.data)
+        && !("dateConfirmation" in request.resource.data)
         && !request.resource.data.keys().hasAny(["uneCreneaux", "uneFin", "abonnementExpireLe", "abonnementDepuisLe"])
         && (request.resource.data.get("proprietaireStatutEntreprise", "") in ["", "attente"]
           || request.resource.data.proprietaireStatutEntreprise
@@ -124,7 +125,12 @@ service cloud.firestore {
         && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(["miseEnAvantJusqua", "dateCreation", "uneCreneaux", "uneFin",
                 "abonnementExpireLe", "abonnementDepuisLe", "proprietaireStatutEntreprise", "masquee"])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["dateConfirmation"])
+          || request.resource.data.dateConfirmation == request.time)
         && nonBloque();
+      allow update: if
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["vues"])
+        && request.resource.data.vues == resource.data.get('vues', 0) + 1;
       allow update: if
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nbLikes"])
         && (request.resource.data.nbLikes == resource.data.get('nbLikes', 0) + 1
@@ -237,7 +243,10 @@ service cloud.firestore {
       allow read: if false;
       allow create: if request.resource.data.type is string
         && request.resource.data.desc is string
-        && request.resource.data.traite == false;
+        && request.resource.data.traite == false
+        && request.resource.data.keys().hasOnly(["type", "desc", "traite", "dateCreation", "annonceId", "annonceTitre", "signalePar"])
+        && request.resource.data.type.size() <= 60
+        && request.resource.data.desc.size() <= 3000;
       allow update, delete: if false;
     }
 
