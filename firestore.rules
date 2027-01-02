@@ -13,6 +13,22 @@ service cloud.firestore {
       return v == null || v is number;
     }
 
+    function profilOk() {
+      return txt("nom", 150)
+        && txt("tel", 60)
+        && txt("email", 200)
+        && txt("role", 30)
+        && txt("raisonSociale", 200)
+        && txt("slogan", 300)
+        && txt("typeEntreprise", 60)
+        && txt("entrepriseTel", 60)
+        && txt("entrepriseEmail", 200)
+        && txt("entrepriseAdresse", 400)
+        && txt("checkIn", 30)
+        && txt("checkOut", 30)
+        && nombre("nombreChambresTotal") && nombre("entrepriseLat") && nombre("entrepriseLng");
+    }
+
     function estAdmin() {
       return request.auth != null &&
         request.auth.token.email == "malagagabon@gmail.com";
@@ -78,11 +94,13 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(["qrPremiumActif", "qrPremiumActiveLe", "motifSuspension"])
         && request.resource.data.get("standing", "") in ["", "Non classé"]
         && !("standingCertifie" in request.resource.data)
-        && request.resource.data.get("statutEntreprise", "attente") == "attente";
+        && request.resource.data.get("statutEntreprise", "attente") == "attente"
+        && profilOk();
       allow update: if request.auth != null && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(["qrPremiumActif", "qrPremiumActiveLe", "statutEntreprise", "motifSuspension", "compteType", "typeEntreprise", "standing", "standingCertifie"])
-        && nonBloque();
+        && nonBloque()
+        && profilOk();
       allow delete: if false;
     }
 
@@ -97,7 +115,8 @@ service cloud.firestore {
         && request.resource.data.get("statutEntreprise", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("statutEntreprise", "")
         && request.resource.data.get("typeEntreprise", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("typeEntreprise", "")
         && request.resource.data.get("standing", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("standing", "")
-        && request.resource.data.get("standingCertifie", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("standingCertifie", "");
+        && request.resource.data.get("standingCertifie", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("standingCertifie", "")
+        && profilOk();
     }
 
     // Photos par défaut par type
@@ -171,10 +190,14 @@ service cloud.firestore {
     match /chambres/{chambreId} {
       allow read: if true;
       allow create: if request.auth != null && hotelOuvert() && typeAutorise() && sansEtoiles() && nonBloque()
-        && request.resource.data.proprietaireId == request.auth.uid;
+        && request.resource.data.proprietaireId == request.auth.uid
+        && txt("titre", 200) && txt("description", 5000)
+        && request.resource.data.get("photos", []).size() <= 30;
       allow update: if request.auth != null && typeAutorise() && etoilesInchangees() && nonBloque()
         && resource.data.proprietaireId == request.auth.uid
-        && request.resource.data.proprietaireId == request.auth.uid;
+        && request.resource.data.proprietaireId == request.auth.uid
+        && txt("titre", 200) && txt("description", 5000)
+        && request.resource.data.get("photos", []).size() <= 30;
       allow delete: if request.auth != null && resource.data.proprietaireId == request.auth.uid;
     }
 
