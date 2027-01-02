@@ -741,14 +741,12 @@
         const avis = [];
         if (photosFichiers.length > 0 && photosFichiers.length < 3) avis.push("Moins de 3 photos : l'annonce sera moins convaincante.");
         if (document.getElementById("description").value.trim().length < 30) avis.push("La description est très courte.");
-        try {
-          const { auth, db, collection, query, where, getDocs } = await import("./firebase-config.js");
-          const snap = await getDocs(query(collection(db, "annonces"), where("proprietaireId", "==", auth.currentUser.uid)));
-          const titre = document.getElementById("titre").value.trim().toLowerCase();
-          const prix = Number(document.getElementById("prix").value);
-          if (snap.docs.some(d => (d.data().titre || "").trim().toLowerCase() === titre && d.data().prix === prix)) avis.push("Vous avez déjà une annonce avec ce titre et ce prix (doublon possible).");
-        } catch (err) { console.warn("Controle doublon :", err); }
         if (avis.length && !confirm(avis.join("\n") + "\n\nPublier quand même ?")) return;
+        const { verifier } = await import("./doublons.js?v=1798865752");
+        const val = (id) => (document.getElementById(id)?.value || "").trim();
+        const res = await verifier({ titre: val("titre"), prix: val("prix"), type: val("type"), quartier: val("quartier"), telephone: val("whatsapp"), liens: [window.fbLienCourant?.()] });
+        if (res.annuler) return;
+        document.getElementById("titre").value = res.titre;
       }
       if (photosFichiers.length === 0 && !modeFacebook) {
         erreurMsg.textContent = "Ajoutez au moins une photo.";
@@ -903,7 +901,7 @@
 <script src="malaga-notif-flux.js?v=1" defer></script>
 <script src="pub-stabilite.js?v=1"></script>
 <script type="module" src="engagement.js?v=1797266413"></script>
-<script type="module" src="fb-annonce-public.js?v=1797940909"></script>
+<script type="module" src="fb-annonce-public.js?v=1798865752"></script>
 <script src="publier-type.js?v=1797450011"></script>
 <script type="module" src="abonnement-hotel.js?v=3"></script>
 <script src="fermer.js?v=1"></script>

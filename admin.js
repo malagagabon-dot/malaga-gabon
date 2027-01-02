@@ -4463,6 +4463,13 @@ function adapterPubFormulaireAuType() {
 }
 window.adapterPubFormulaireAuType = adapterPubFormulaireAuType;
 
+async function ajouterSansDoublon(a) {
+  const { verifier } = await import('./doublons.js?v=1798865752');
+  const res = await verifier({ ...a, liens: [a.lienFacebook] });
+  if (res.annuler) throw new Error('Publication annulée (doublon)');
+  return window.dbAdmin.collection('annonces').add({ ...a, titre: res.titre });
+}
+
 function publierAnnonce() {
   if (window.fbPhotosEnCours) { alert('⏳ Des photos sont encore en cours d\'envoi, patientez quelques secondes.'); return; }
   const titre = document.getElementById('pubTitre').value.trim();
@@ -4520,7 +4527,7 @@ function publierAnnonce() {
     dateCreation: firebase.firestore.FieldValue.serverTimestamp()
   };
 
-  window.dbAdmin.collection('annonces').add(nouvelleAnnonce)
+  ajouterSansDoublon(nouvelleAnnonce)
     .then(() => {
       toast('✅ Annonce publiée avec succès !');
       resetForm();

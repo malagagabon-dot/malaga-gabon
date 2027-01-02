@@ -2,6 +2,7 @@
 import { auth, onAuthStateChanged, db } from "./firebase-config.js";
 import { TYPES_BIEN, TYPES_ETABLISSEMENT_HOTEL } from "./malaga-reference.js";
 import { doc, collection, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { verifier } from "./doublons.js?v=1798865752";
 const RESOLVE = "https://malaga-fb-resolve.malagagabon.workers.dev";
 const normType = (t) => String(t || "").toLowerCase().replace(/[\u2019`]/g, "'").trim();
 const TYPE_DEMANDE = normType(new URLSearchParams(location.search).get("type"));
@@ -31,6 +32,9 @@ async function publier() {
       d = await (await fetch(RESOLVE + "/?u=" + encodeURIComponent(u.href) + "&t=" + Date.now())).json();
       if (!d.url && !d.image) throw new Error("Publication inaccessible (est-elle publique ?)");
     }
+    const titreFb = (d.title || (d.description || "").split("\n")[0] || "Annonce Facebook").slice(0, 100);
+    const avis = await verifier({ liens: [u.href, d.url], titre: titreFb, prix: 0, type: TYPE_FB });
+    if (avis.annuler) { etat.textContent = "Publication annulée."; btn.disabled = false; return; }
     let photos = [], note = "";
     if (d.image) { try { photos = [await copierImage(d.image)]; } catch (e) { note = " Image non copiée : " + e.message; } }
     const texte = d.description || "";
@@ -38,7 +42,7 @@ async function publier() {
       proprietaireId: auth.currentUser.uid, proprietaireNom: "Publication Facebook",
       proprietaireCompteType: "particulier", sourceFacebook: true,
       lienFacebook: u.href, lienFacebookIntegre: d.url || u.href,
-      titre: (d.title || texte.split("\n")[0] || "Annonce Facebook").slice(0, 100),
+      titre: avis.titre,
       description: texte, type: TYPE_FB, prix: 0, commune: "Libreville", arrondissement: "", quartier: "",
       whatsapp: "", photos, equipements: [], statut: "disponible", dateCreation: serverTimestamp()
     });
