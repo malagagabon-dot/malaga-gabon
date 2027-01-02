@@ -945,10 +945,10 @@ function rendreCentreAlertes(uid) {
     bloc.style.display = bloc.style.display === "none" ? "flex" : "none";
   });
   const cases = { prefAlerteLikes: "likes", prefAlerteVisites: "visites", prefAlerteQR: "qr" };
-  Object.entries(cases).forEach(([idCase, cle]) => {
+  Object.entries(cases).forEach(([idCase, type]) => {
     document.getElementById(idCase)?.addEventListener("change", (e) => {
       const p = prefsAlertes(cle);
-      p[cle] = e.target.checked;
+      p[type] = e.target.checked;
       enregistrerPrefsAlertes(cle, p);
       rendreCentreAlertes(uid);
     });
