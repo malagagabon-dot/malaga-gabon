@@ -63,8 +63,7 @@ service cloud.firestore {
 
     // Profils utilisateurs
     match /users/{userId} {
-      allow read: if (request.auth != null && request.auth.uid == userId)
-        || resource.data.compteType in ["entreprise", "hotel"];
+      allow read: if request.auth != null && request.auth.uid == userId;
       allow create: if request.auth != null && request.auth.uid == userId
         && !request.resource.data.keys().hasAny(["qrPremiumActif", "qrPremiumActiveLe", "motifSuspension"])
         && request.resource.data.get("standing", "") in ["", "Non classé"]

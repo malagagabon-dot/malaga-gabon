@@ -293,17 +293,13 @@ const URL_WORKER_PUSH = "https://malaga-push-relais.malagagabon.workers.dev";
 export async function envoyerPush(proprietaireId, titre, message, url) {
   try {
     if (!proprietaireId) return;
-    const profilProprio = await getDoc(doc(db, "users", proprietaireId));
-    const token = profilProprio.exists() ? profilProprio.data()?.fcmToken : null;
-    if (!token) return;
-
     const idToken = await auth?.currentUser?.getIdToken();
     if (!idToken) return;
 
     await fetch(URL_WORKER_PUSH, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, titre, message, url, idToken })
+      body: JSON.stringify({ proprietaireId, titre, message, url, idToken })
     });
   } catch (e) {
     console.warn("Envoi du push impossible :", e);
