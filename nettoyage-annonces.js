@@ -59,24 +59,60 @@
   let derniers = [];
 
   const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  function clesDe(a) {
-    const k = [], titre = norm(a.titre), prix = Number(a.prix) || 0;
-    [a.lienFacebook, a.origineUrl].forEach((l) => {
-      if (/\/\d+-[^/]+\.html|\/(share|posts|videos)\/|fbid=/.test(l || '')) k.push('lien:' + String(l).replace(/[?&](mibextid|rdid|share_url)=[^&]*/g, '').replace(/\/$/, ''));
-    });
-    if (titre && titre !== 'annonce facebook') k.push('titre:' + titre + '|' + prix);
-    const tel = String(a.whatsapp || a.proprietaireTel || a.tel || '').replace(/\D/g, '').slice(-8);
-    if (prix && tel.length === 8) k.push('tel:' + tel + '|' + prix + '|' + a.type);
-    if (prix && a.quartier) k.push('lieu:' + a.type + '|' + norm(a.quartier) + '|' + prix);
-    return k;
+  /* ---------- Doublons : on juge sur tous les éléments ---------- */
+  const COMMUNES = ['akanda', 'owendo', 'ntoum'];
+  const VIDES = new Set('libreville estuaire gabon komo mondah arrondissement quartier rue avenue boulevard voie impasse route rond point de du des d la le les l er eme 1er 2eme 3eme'.split(' '));
+  const nomDe = (a) => { const n = norm(String(a.titre || '').replace(/à compléter/i, '')); return n === 'annonce facebook' ? '' : n; };
+  const telDe = (a) => { const t = String(a.whatsapp || a.proprietaireTel || a.telephone || a.tel || '').replace(/\D/g, '').slice(-8); return t.length === 8 ? t : ''; };
+  const liensDe = (a) => [a.lienFacebook, a.origineUrl].filter((l) => /\/\d+-[^/]+\.html|\/(share|posts|videos)\/|fbid=/.test(l || ''))
+    .map((l) => String(l).replace(/[?&](mibextid|rdid|share_url)=[^&]*/g, '').replace(/\/$/, ''));
+  function lieuDe(a) {
+    const nom = nomDe(a);
+    const mots = String(a.quartier || '').split(',').map(norm).filter((s) => s && s !== nom).join(' ').split(' ')
+      .filter((m) => m && !VIDES.has(m) && !/^\d+$/.test(m));
+    return { communes: mots.filter((m) => COMMUNES.includes(m)), precis: mots.filter((m) => !COMMUNES.includes(m)) };
   }
+  const differe = (x, y) => Boolean(x && y && x !== y);
+  const commun = (x, y) => x.some((v) => y.includes(v));
+  function estDoublon(a, b) {
+    if (differe(Number(a.prix) || 0, Number(b.prix) || 0) || differe(a.type, b.type) || differe(a.numeroBien, b.numeroBien)) return false;
+    if (differe(telDe(a), telDe(b))) return false;
+    const la = lieuDe(a), lb = lieuDe(b);
+    if (la.communes.length && lb.communes.length && !commun(la.communes, lb.communes)) return false;
+    const flou = !la.precis.length || !lb.precis.length;
+    if (!flou && !commun(la.precis, lb.precis)) return false;
+    if (commun(liensDe(a), liensDe(b))) return true;
+    if (nomDe(a) && nomDe(a) === nomDe(b)) return true;
+    // noms différents : même numéro, même prix et même lieu obligatoires
+    return Boolean(telDe(a) && telDe(a) === telDe(b) && Number(a.prix) && Number(a.prix) === Number(b.prix) && !flou);
+  }
+  // chaque membre doit être compatible avec TOUS les autres
   function groupesDoublons(liste) {
-    const parent = liste.map((_, i) => i), vu = new Map();
-    const racine = (i) => parent[i] === i ? i : (parent[i] = racine(parent[i]));
-    liste.forEach((a, i) => clesDe(a).forEach((k) => { if (vu.has(k)) parent[racine(i)] = racine(vu.get(k)); else vu.set(k, i); }));
-    const g = new Map();
-    liste.forEach((a, i) => { const r = racine(i); if (!g.has(r)) g.set(r, []); g.get(r).push(a); });
-    return [...g.values()].filter((x) => x.length > 1);
+    const groupes = [];
+    const poids = (a) => lieuDe(a).precis.length + (telDe(a) ? 100 : 0);
+    [...liste].sort((x, y) => poids(y) - poids(x)).forEach((a) => {
+      const g = groupes.find((m) => m.every((b) => estDoublon(a, b)));
+      if (g) g.push(a); else groupes.push([a]);
+    });
+    return groupes.filter((g) => g.length > 1);
+  }
+  // encadre ce qui est identique chez un autre membre du groupe
+  function ligne(a, g, k, date) {
+    const autres = g.filter((b) => b !== a);
+    const cadre = (txt, pareil) => pareil ? '<span style="display:inline-block;border:2px solid #f59e0b;border-radius:6px;padding:0 4px;margin:1px">' + esc(txt) + '</span>' : esc(txt);
+    const morceaux = (t, sep) => String(t || '').split(sep).map((s) => s.trim()).filter(Boolean);
+    const utile = (s) => norm(s).split(' ').some((m) => !VIDES.has(m));
+    const parties = (champ, sep, joint) => morceaux(a[champ], sep).map((s) => cadre(s, utile(s) && autres.some((b) => morceaux(b[champ], sep).map(norm).includes(norm(s))))).join(joint);
+    const tel = telDe(a), prix = Number(a.prix) || 0;
+    const desc = /^Établissement importé/.test(a.description || '') ? '' : parties('description', /(?<=[.!?])\s+|\n+/, ' ');
+    return '<label style="display:block;padding:8px 0;font-size:13px;text-align:left"><input type="checkbox" class="nt-dbl" data-k="' + k + '"> ' +
+      cadre(a.titre || a.id, autres.some((b) => nomDe(a) && nomDe(a) === nomDe(b))) +
+      '<br>📍 ' + (parties('quartier', ',', ', ') || 'lieu non renseigné') +
+      '<br>📞 ' + (tel ? cadre(tel, autres.some((b) => telDe(b) === tel)) : 'pas de numéro') +
+      (prix ? '<br>💰 ' + cadre(prix.toLocaleString('fr-FR') + ' FCFA', autres.some((b) => Number(b.prix) === prix)) : '') +
+      (desc ? '<br>📝 ' + desc : '') +
+      '<br>' + date + (a.masquee ? ' (déjà masquée)' : '') +
+      ' <a href="index.html?annonce=' + encodeURIComponent(a.id) + '" target="_blank">Voir</a></label>';
   }
 
   async function chercherDoublons() {
@@ -91,10 +127,7 @@
       const date = (a) => a.dateCreation && a.dateCreation.toDate ? a.dateCreation.toDate().toLocaleDateString('fr-FR') : 'date inconnue';
       out.innerHTML = '<div class="nt-msg"><b>' + groupes.length + '</b> groupe(s) de doublons possibles. Vérifiez avant de cocher et gardez-en un par groupe.</div>' +
         groupes.map((g, n) => '<div class="nt-row"><div class="nt-head"><span>Groupe ' + (n + 1) + '</span><span class="nt-n">' + g.length + '</span></div>' +
-          g.map((a) => { plats.push(a); return '<label style="display:block;padding:6px 0;font-size:13px"><input type="checkbox" class="nt-dbl" data-k="' + (plats.length - 1) + '"> ' +
-            esc(a.titre || a.id) + (a.quartier ? ' — ' + esc(a.quartier) : '') + (a.prix ? ' — ' + Number(a.prix).toLocaleString('fr-FR') + ' FCFA' : '') +
-            ' — ' + date(a) + (a.masquee ? ' (déjà masquée)' : '') +
-            ' <a href="index.html?annonce=' + encodeURIComponent(a.id) + '" target="_blank">Voir</a></label>'; }).join('') + '</div>').join('') +
+          g.map((a) => { plats.push(a); return ligne(a, g, plats.length - 1, date(a)); }).join('') + '</div>').join('') +
         '<div class="nt-act"><button type="button" id="ntMasquer">🙈 Masquer la sélection</button><button type="button" class="nt-del" id="ntEffacer">🗑️ Supprimer la sélection</button></div>';
       const agir = async (effacer) => {
         const sel = Array.from(out.querySelectorAll('.nt-dbl:checked')).map((c) => plats[+c.dataset.k]);
