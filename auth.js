@@ -1,3 +1,4 @@
+import { publierProfil } from "./profil-public.js";
 /* ═══════════════════════════════════════════
    MALAGA — auth.js
    Fonctions d'authentification et de gestion du profil utilisateur,
@@ -64,6 +65,7 @@ export async function inscrire({ email, motDePasse, nom, tel, role, compteType, 
   }
 
   await setDoc(doc(db, "users", uid), donnees);
+  await publierProfil(uid, { db, doc, getDoc, setDoc });
 
   try { await sendEmailVerification(credentiels.user, { url: "https://malagagabon-dot.github.io/malaga-gabon/connexion.html" }); } catch (e) { console.warn("E-mail de confirmation non envoyé :", e.code || e.message); }
 
@@ -132,6 +134,7 @@ export async function getProfil(uid) {
    Met à jour tout ou partie du document /users/{uid} (nom, tel, photoURL...). */
 export async function majProfil(uid, donnees) {
   await setDoc(doc(db, "users", uid), donnees, { merge: true });
+  await publierProfil(uid, { db, doc, getDoc, setDoc });
 }
 
 /* ══════════════════════════════════════════════════════════

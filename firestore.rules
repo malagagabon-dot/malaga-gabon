@@ -77,6 +77,20 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Copie publique des hotels et entreprises (sans donnees privees)
+    match /profilsPublics/{userId} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && nonBloque()
+        && request.resource.data.keys().hasOnly(["compteType","statutEntreprise","typeEntreprise","raisonSociale","slogan","logoUrl","entrepriseTel","entrepriseEmail","entrepriseAdresse","entrepriseLat","entrepriseLng","checkIn","checkOut","nombreChambresTotal","equipementsHotel","standing","standingCertifie","dateCreation"])
+        && request.resource.data.compteType in ["hotel", "entreprise"]
+        && request.resource.data.compteType == get(/databases/$(database)/documents/users/$(userId)).data.get("compteType", "")
+        && request.resource.data.get("statutEntreprise", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("statutEntreprise", "")
+        && request.resource.data.get("typeEntreprise", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("typeEntreprise", "")
+        && request.resource.data.get("standing", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("standing", "")
+        && request.resource.data.get("standingCertifie", "") == get(/databases/$(database)/documents/users/$(userId)).data.get("standingCertifie", "");
+    }
+
     // Photos par défaut par type
     match /parametres/photosDefaut {
       allow read: if true;

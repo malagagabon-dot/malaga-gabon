@@ -266,6 +266,7 @@
           const optimisee = await compresserImageProfil(fichier);
           const url = await uploaderVersCloudinary(optimisee);
           await updateDoc(doc(db, "users", entrepriseId), { logoUrl: url });
+          await updateDoc(doc(db, "profilsPublics", entrepriseId), { logoUrl: url }).catch(() => {});
           document.getElementById("entLogoImg").innerHTML = `<img src="${url}" alt="">`;
         } catch (err) {
           console.error("Erreur import photo de profil :", err);
