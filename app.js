@@ -848,6 +848,16 @@ function initFiltres() {
   const selectPhotos = document.getElementById("filterPhotos");
   if (selectPhotos) selectPhotos.onchange = () => { filtres.photos = selectPhotos.value; rendreTout(); };
   selectPrix.onchange = () => { filtres.prixMax = selectPrix.value; rendreTout(); };
+  const selectTri = document.getElementById("filterTri");
+  const selectMeuble = document.getElementById("filterMeuble");
+  if (selectTri) selectTri.onchange = () => { filtres.tri = selectTri.value; rendreTout(); };
+  if (selectMeuble) selectMeuble.onchange = () => { filtres.meuble = selectMeuble.value; rendreTout(); };
+  document.getElementById("btnReinitialiserFiltres")?.addEventListener("click", () => {
+    filtres.tri = filtres.meuble = "";
+    if (selectTri) selectTri.value = "";
+    if (selectMeuble) selectMeuble.value = "";
+    rendreTout();
+  });
   if (inputPrixExact) {
     inputPrixExact.oninput = () => {
       filtres.prixExact = inputPrixExact.value;
@@ -856,7 +866,22 @@ function initFiltres() {
   }
 }
 
+function trierResultat(liste) {
+  let r = liste;
+  if (filtres.meuble) r = r.filter(a => {
+    const t = [a.type, a.titre, (a.equipements || []).join(" "), a.description].join(" ").replace(/non[ -]meubl\S*/gi, "");
+    return /meubl/i.test(t);
+  });
+  const date = a => (a.dateConfirmation || a.dateCreation)?.toMillis?.() || 0;
+  if (filtres.tri === "recent") r = [...r].sort((x, y) => date(y) - date(x));
+  if (filtres.tri === "prix-asc") r = [...r].sort((x, y) => (x.prix || Infinity) - (y.prix || Infinity));
+  if (filtres.tri === "prix-desc") r = [...r].sort((x, y) => (y.prix || 0) - (x.prix || 0));
+  return r;
+}
 function appliquerFiltres(liste) {
+  return trierResultat(filtrerListe(liste));
+}
+function filtrerListe(liste) {
   const resultat = liste.filter(a => {
     const okCommune = !filtres.commune || a.commune === filtres.commune;
     const okArr = (!filtres.arrondissement || a.arrondissement === filtres.arrondissement) && (!filtres.province || getProvince(a.commune) === filtres.province);
