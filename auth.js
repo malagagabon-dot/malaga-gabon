@@ -183,6 +183,11 @@ export function calculerAge(dateNaissance) {
   return age;
 }
 
+async function lireIndex(ref) {
+  try { return (await getDoc(ref)).exists() ? "a_moi" : "libre"; }
+  catch (e) { if (e.code === "permission-denied") return "pris"; throw e; }
+}
+
 /* Vérifie les anomalies, écrit les index (sans jamais écraser l'entrée
    d'un autre utilisateur), crée les alertes dans "alertesFraude" s'il y a
    lieu, puis enregistre le dossier complet dans verificationsIdentite/{uid}.
@@ -202,28 +207,21 @@ export async function enregistrerVerificationIdentite(uid, donnees) {
 
   // 2) Numéro de pièce déjà utilisé par un autre compte
   const refPiece = doc(db, "identitePieceIndex", pieceHash);
-  const snapPiece = await getDoc(refPiece);
-  if (snapPiece.exists() && snapPiece.data().uid !== uid) {
-    anomalies.push({ type: "doublon_piece", details: `Numéro de pièce déjà associé au compte ${snapPiece.data().uid}` });
-  } else {
-    await setDoc(refPiece, { uid, dateCreation: serverTimestamp() });
-  }
+  const etatPiece = await lireIndex(refPiece);
+  if (etatPiece === "pris") anomalies.push({ type: "doublon_piece", details: "Numéro de pièce déjà associé à un autre compte" });
+  else if (etatPiece === "libre") await setDoc(refPiece, { uid, dateCreation: serverTimestamp() });
 
-  // 3) Même téléphone, nom différent
+  // 3) Téléphone déjà utilisé par un autre compte
   if (telNormalise) {
     const refTel = doc(db, "identiteTelIndex", telNormalise);
-    const snapTel = await getDoc(refTel);
-    if (snapTel.exists() && snapTel.data().nomNormalise !== nomNormalise && snapTel.data().uid !== uid) {
-      anomalies.push({ type: "doublon_tel", details: `Téléphone déjà utilisé par « ${snapTel.data().nomNormalise} » (compte ${snapTel.data().uid})` });
-    } else {
-      await setDoc(refTel, { nomNormalise, uid, dateCreation: serverTimestamp() });
-    }
+    const etatTel = await lireIndex(refTel);
+    if (etatTel === "pris") anomalies.push({ type: "doublon_tel", details: "Téléphone déjà utilisé par un autre compte" });
+    else if (etatTel === "libre") await setDoc(refTel, { nomNormalise, uid, dateCreation: serverTimestamp() });
   }
 
-  // 4) Nom déjà signalé/suspendu par l'admin
-  const snapSuspect = await getDoc(doc(db, "identiteNomSuspect", nomNormalise));
-  if (snapSuspect.exists()) {
-    anomalies.push({ type: "nom_suspect", details: `Nom déjà signalé le : ${snapSuspect.data().motif || "motif non précisé"}` });
+  // 4) Nom déjà signalé par l'admin
+  if (await lireIndex(doc(db, "identiteNomSuspect", nomNormalise)) !== "libre") {
+    anomalies.push({ type: "nom_suspect", details: "Nom présent dans la liste des noms signalés" });
   }
 
   // Création des alertes
