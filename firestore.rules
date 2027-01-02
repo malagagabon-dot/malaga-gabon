@@ -134,7 +134,8 @@ service cloud.firestore {
       allow update: if
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nbLikes"])
         && (request.resource.data.nbLikes == resource.data.get('nbLikes', 0) + 1
-          || request.resource.data.nbLikes == resource.data.get('nbLikes', 0) - 1);
+          || request.resource.data.nbLikes == resource.data.get('nbLikes', 0) - 1)
+        && request.resource.data.nbLikes >= 0;
       allow delete: if request.auth != null
         && resource.data.proprietaireId == request.auth.uid;
     }
@@ -234,6 +235,9 @@ service cloud.firestore {
       allow create: if request.resource.data.nom is string
         && request.resource.data.tel is string
         && request.resource.data.msg is string
+        && request.resource.data.msg.size() <= 3000
+        && request.resource.data.nom.size() <= 100
+        && request.resource.data.tel.size() <= 30
         && request.resource.data.lu == false;
       allow update, delete: if false;
     }
@@ -255,6 +259,8 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.resource.data.annonceId is string
         && request.resource.data.nomAffiche is string
+        && request.resource.data.nomAffiche.size() <= 100
+        && request.resource.data.annonceId.size() <= 100
         && (request.auth == null
           ? request.resource.data.utilisateurId == null
           : request.resource.data.utilisateurId == request.auth.uid);
@@ -312,7 +318,8 @@ service cloud.firestore {
     match /visites/{visiteId} {
       allow read: if false;
       allow create: if request.resource.data.type in ["page", "annonce", "qr", "engagement"]
-        && request.resource.data.cible is string;
+        && request.resource.data.cible is string
+        && request.resource.data.cible.size() <= 300;
       allow update, delete: if false;
     }
 
@@ -330,8 +337,8 @@ service cloud.firestore {
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(["userId", "annonceId", "option", "statut", "dateCreation", "duree", "montant", "conditions"])
-        && (!("montant" in request.resource.data)
-          || (request.resource.data.duree == 1 && request.resource.data.montant == 1000)
+        && "montant" in request.resource.data
+        && ((request.resource.data.duree == 1 && request.resource.data.montant == 1000)
           || (request.resource.data.duree == 7 && request.resource.data.montant == 5000)
           || (request.resource.data.duree == 30 && request.resource.data.montant == 50000))
         && request.resource.data.duree in [1, 7, 30]
