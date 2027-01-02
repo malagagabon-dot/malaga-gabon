@@ -1961,6 +1961,12 @@ function afficherDetail(a) {
     p.textContent = lignes.join("\n");
     panneau.appendChild(p);
   }
+  {
+    const c = document.createElement("div");
+    c.style.cssText = "background:#FFF8E6;border:1px solid #FDE7B0;color:#6b551a;border-radius:12px;padding:12px;margin:10px 0;font-size:12.5px;line-height:1.5;white-space:pre-line";
+    c.textContent = "🛡️ Conseils de sécurité\n• Visitez le logement avant tout engagement.\n• Vérifiez l'identité du propriétaire et les documents.\n• N'envoyez aucune avance avant ces vérifications.";
+    panneau.appendChild(c);
+  }
   if (a.statut === "occupe") {
     panneau.querySelectorAll('a[href^="https://wa.me/"], a[href^="tel:"], a[href^="mailto:"]').forEach(x => x.remove());
     panneau.querySelectorAll("a.btn").forEach(x => { if (x.textContent.includes("site d'origine")) x.remove(); });

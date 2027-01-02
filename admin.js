@@ -4317,11 +4317,14 @@ function loadSignalements() {
 }
 
 function actionsSignalement(s) {
-  const noms = { loue: '🔴 Confirmé loué', disponible: '🟢 Disponible', rejete: '✖ Rejeté' };
+  const noms = { loue: '🔴 Confirmé loué', disponible: '🟢 Disponible', rejete: '✖ Rejeté', fonde: '⚠️ Fondé' };
   if (s.traite) return noms[s.decision] || '✓ Traité';
   const id = idSur(s.id);
   const b = (action, texte, fond) => `<button onclick="${action}" style="display:block;width:100%;margin-bottom:4px;padding:5px 8px;background:${fond};color:#fff;border:none;border-radius:5px;font-size:11px;">${texte}</button>`;
   if (!s.annonceId) return b(`marquerTraite('${id}')`, 'Traiter', '#009E60');
+  if (s.type !== 'Bien déjà loué') return '⏳ À vérifier' +
+    b(`deciderSignalement('${id}','fonde')`, 'Fondé', '#d93025') +
+    b(`deciderSignalement('${id}','rejete')`, 'Rejeté', '#6B7280');
   return '⏳ À vérifier' +
     b(`contacterProprietaireSignalement('${id}')`, '💬 Demander au propriétaire', '#3A75C4') +
     b(`deciderSignalement('${id}','loue')`, 'Confirmé loué', '#d93025') +
