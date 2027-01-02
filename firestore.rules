@@ -251,7 +251,10 @@ service cloud.firestore {
         && request.resource.data.msg.size() <= 3000
         && request.resource.data.nom.size() <= 100
         && request.resource.data.tel.size() <= 30
-        && request.resource.data.lu == false;
+        && request.resource.data.lu == false
+        && request.resource.data.keys().hasOnly(["nom", "tel", "sujet", "msg", "lu", "dateCreation"])
+        && request.resource.data.get("sujet", "") is string
+        && request.resource.data.get("sujet", "").size() <= 150;
       allow update, delete: if false;
     }
 
@@ -269,7 +272,14 @@ service cloud.firestore {
 
     // Likes
     match /likes/{likeId} {
-      allow read: if true;
+      allow get: if resource == null
+        || resource.data.utilisateurId == null
+        || (request.auth != null
+          && (resource.data.utilisateurId == request.auth.uid
+            || resource.data.proprietaireId == request.auth.uid));
+      allow list: if request.auth != null
+        && (resource.data.proprietaireId == request.auth.uid
+          || resource.data.identifiant == request.auth.uid);
       allow create: if request.resource.data.annonceId is string
         && request.resource.data.nomAffiche is string
         && request.resource.data.nomAffiche.size() <= 100
